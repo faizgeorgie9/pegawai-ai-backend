@@ -1,9 +1,10 @@
+import os
 import urllib.request
 import json
 import ssl
 
 BASE_URL = "https://139.190.107.151.sslip.io"
-BFF_KEY = "mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI"
+BFF_KEY = os.environ.get("BFF_API_KEY", "")
 
 # Disable SSL verification for sslip.io self-signed or Let's Encrypt testing
 ctx = ssl.create_default_context()
@@ -51,7 +52,7 @@ def run_tests():
     # 0. Login as Owner to get Bearer Token
     status, body = request("/bff/api/auth/login", method="POST", data={
         "email": "owner@colorbox.co.id",
-        "password": "Admin1234!"
+        "password": os.environ.get("QA_PASSWORD", "")
     })
     assert status == 200, f"Login failed: {body}"
     token = body.get("token") or body.get("access_token")

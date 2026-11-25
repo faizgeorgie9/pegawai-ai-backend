@@ -151,7 +151,7 @@ MASTER_ROLES: Dict[str, Dict[str, Any]] = {
         "division": "Content & Creative",
         "icon": "image",
         "color": "rose",
-        "description": "Merancang konsep visual, tata letak carousel, panduan safe-zone 4:5, dan prompt generator gambar berkualitas tinggi.",
+        "description": "Merancang konsep visual, tata letak carousel yang rapi di layar HP, dan arahan pembuatan gambar promosi.",
         "default_model": "deepseek/deepseek-chat",
         "default_provider": "deepseek",
         "default_reasoning_effort": "low",

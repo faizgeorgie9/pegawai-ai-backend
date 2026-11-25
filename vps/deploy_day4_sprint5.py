@@ -8,8 +8,8 @@ import time
 VPS_IP = '139.190.107.151'
 KEY_FILE = 'vps/key-pegawai-ai.pem'
 BASE_URL = 'https://139.190.107.151.sslip.io'
-BFF_API_KEY = 'mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI'
-TELEGRAM_SECRET = 'pegawai_ai_telegram_secret_token_2026'
+BFF_API_KEY = os.environ.get("BFF_API_KEY", "")
+TELEGRAM_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 
 def main():
     print("=== SPRINT 5 DAY 4: DEPLOYMENT & VERIFICATION ===")

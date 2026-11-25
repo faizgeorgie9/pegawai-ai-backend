@@ -7,7 +7,7 @@ import ssl
 VPS_IP = '139.190.107.151'
 KEY_FILE = 'vps/key-pegawai-ai.pem'
 BASE_URL = 'https://139.190.107.151.sslip.io'
-BFF_API_KEY = 'mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI'
+BFF_API_KEY = os.environ.get("BFF_API_KEY", "")
 
 def main():
     print("=== SPRINT 5 DAY 3: DEPLOYMENT & VERIFICATION ===")

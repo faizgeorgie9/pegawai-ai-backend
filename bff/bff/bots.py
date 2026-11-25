@@ -14,16 +14,16 @@ log = logging.getLogger(__name__)
 
 COLORS = {"amber", "teal", "indigo", "sky", "rose", "green", "red", "slate", "plain"}  # same names as the frontend swatches
 TEMPLATES = {
-    "bimo": "Memimpin alur kerja multi-agent, memecah brief, dan mengalirkan pekerjaan otomatis.",
-    "meda": "Meriset tren Gen Z, 3 pilar gaya Colorbox, dan merumuskan opsi konsep konten.",
-    "raka": "Meneliti fakta katalog resmi, riset ukuran fitting, dan kurasi gambar produk anti-halusinasi.",
-    "bram": "Menulis naskah per slide, caption Instagram resmi, dan prompt visual Midjourney/FLUX.",
-    "vina": "Merancang sketsa visual wireframe 5 slide carousel, safe-zone 4:5, dan panduan layout.",
+    "bimo": "Mengatur alur kerja tim, memecah arahan proyek, dan membagi tugas agar berjalan rapi.",
+    "meda": "Meriset tren Gen Z, 3 pilar gaya Colorbox, dan merumuskan pilihan konsep konten.",
+    "raka": "Memeriksa detail katalog resmi, panduan ukuran, dan memilih gambar produk yang akurat.",
+    "bram": "Menulis naskah per slide, caption Instagram resmi, dan deskripsi gambar untuk keperluan visual.",
+    "vina": "Merancang tata letak 5 slide carousel agar rapi di layar HP serta panduan desainnya.",
     "siti": "Membalas pelanggan dengan empatik, jelas, dan sopan.",
-    "hendra": "Memimpin tim CS dan mengaudit mutu balasan sebelum dikirim.",
+    "hendra": "Memimpin tim layanan pelanggan dan memeriksa mutu balasan sebelum dikirim.",
     "rian": "Menulis naskah dan caption yang santai, jujur, dan enak dibaca di HP.",
     "diana": "Menilai mutu naskah dan memberi skor serta catatan perbaikan.",
-    "budi": "Merancang arah visual dan menyusun prompt aset gambar.",
+    "budi": "Merancang arah visual dan menyusun deskripsi aset gambar.",
 }
 HOUSE_SOUL = """# {name} — {role}, Colorbox
 

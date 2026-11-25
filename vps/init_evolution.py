@@ -1,9 +1,10 @@
+import os
 import urllib.request
 import json
 import ssl
 
 EVOLUTION_API_URL = "http://127.0.0.1:8080"
-EVOLUTION_API_KEY = "pegawai_ai_evolution_secret_key_2026"
+EVOLUTION_API_KEY = os.environ.get("EVOLUTION_API_KEY", "")
 INSTANCE_NAME = "colorbox"
 WEBHOOK_URL = "https://139.190.107.151.sslip.io/bff/api/whatsapp/webhook"
 

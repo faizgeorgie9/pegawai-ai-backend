@@ -1,12 +1,13 @@
+import os
 import json
 import urllib.request
 import paramiko
 
 BASE_URL = "https://139.190.107.151.sslip.io"
-BFF_KEY = "mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI"
+BFF_KEY = os.environ.get("BFF_API_KEY", "")
 VPS_HOST = "139.190.107.151"
 VPS_USER = "ubuntu"
-VPS_PASS = "@Baruk516"
+VPS_PASS = os.environ.get("VPS_PASS", "")
 
 results = {}
 
@@ -202,7 +203,7 @@ def main():
     try:
         ssh = paramiko.SSHClient()
         ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        ssh.connect(VPS_HOST, port=22, username=VPS_USER, password=VPS_PASS, timeout=10)
+        ssh.connect(VPS_HOST, port=22, username=VPS_USER, key_filename=os.environ.get("SSH_KEY_PATH", os.path.expanduser("~/.ssh/pegawai-ai.pem")), timeout=10)
         
         stdin, stdout, stderr = ssh.exec_command("free -m; uptime; df -h /")
         sys_info = stdout.read().decode('utf-8')
