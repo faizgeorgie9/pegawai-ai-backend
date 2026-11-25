@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from . import catalog, costs, cs_schema, db, hermes, kb, knowledge, settings, versions
+from . import artifacts, catalog, costs, cs_schema, db, hermes, kb, knowledge, settings, versions
 from .errors import ApiError
 from .redact import redact
 
@@ -69,6 +69,8 @@ class Live:
     clarify: dict | None = None  # the question Hermes waits on (identity needed to answer it), until settled
     approval: dict | None = None  # the approval Hermes waits on: {request_id, execution_generation}, until answered
     params: dict = field(default_factory=dict)  # model / provider / model_options sent with the run (reused by the repair retry)
+    user_id: str = ""
+    media_paths: list[str] = field(default_factory=list)
 
 
 
@@ -173,7 +175,7 @@ async def start_run(user_id: str, bot: str, session_id: str, input_: str, kind: 
     hid = r.json()["run_id"]
     row = await db.q1("update runs set status = 'running', hermes_run_id = %s, started_at = now() "
                       "where id = %s returning *", hid, rid)
-    lv = Live(rid, bot, hid, kind, group_id, session_id, input=input_, t0=time.monotonic(), params=params)
+    lv = Live(rid, bot, hid, kind, group_id, session_id, input=input_, t0=time.monotonic(), params=params, user_id=user_id)
     if context:
         lv.workflow, lv.instructions = context.get("workflow"), instructions
     LIVE[rid] = lv
@@ -283,6 +285,13 @@ async def _handle(lv: Live, seq: int, ev: dict) -> str | None:
         hub.publish(lv.id, "delta", {"text": text, "end": sum(len(p) for p in lv.out)})
         await _flush(lv)
     elif name.startswith("tool."):
+        if name == "tool.completed":
+            extracted = artifacts.extract_paths_from_tool_payload(
+                {"preview": ev.get("preview"), "output": ev.get("output"), "path": ev.get("path")},
+                tool_name=ev.get("tool"),
+            )
+            if extracted:
+                lv.media_paths.extend(extracted)
         await _store_event(lv, seq, ev)
         if name == "tool.started":
             lv.activity = ev.get("tool")
@@ -410,8 +419,8 @@ async def _poll_final(lv: Live) -> tuple[str, dict]:
     return "interrupted", {}
 
 
-async def _turn_steps(lv: Live) -> list[str]:
-    """Reasoning of every assistant message of this turn (after the user message that carries the run input)."""
+async def _turn_session_messages(lv: Live) -> list[dict]:
+    """Messages of this turn (after the user message that carries the run input)."""
     try:
         r = await hermes.call(lv.bot, "GET", f"/api/sessions/{lv.session_id}/messages")
         if r.status_code != 200:
@@ -421,17 +430,32 @@ async def _turn_steps(lv: Live) -> list[str]:
         want = lv.input.strip()
         start = next((i for i in range(len(msgs) - 1, -1, -1)
                       if msgs[i].get("role") == "user" and str(msgs[i].get("content") or "").strip() == want), None)
-        if start is None:
-            return []  # Hermes has not stored this turn's user message yet: never mix in an earlier turn
-        out = []
-        for m in msgs[start + 1:]:
-            if m.get("role") == "assistant":
-                t = m.get("reasoning") or m.get("reasoning_content") or ""
-                if isinstance(t, str) and t.strip():
-                    out.append(t.strip())
-        return out
+        return [] if start is None else msgs[start + 1:]
     except Exception:
         return []
+
+
+async def _turn_steps(lv: Live) -> list[str]:
+    """Reasoning of every assistant message of this turn (after the user message that carries the run input)."""
+    out = []
+    for m in await _turn_session_messages(lv):
+        if m.get("role") == "assistant":
+            t = m.get("reasoning") or m.get("reasoning_content") or ""
+            if isinstance(t, str) and t.strip():
+                out.append(t.strip())
+    return out
+
+
+async def _turn_media_paths(lv: Live) -> list[str]:
+    """Best-effort extraction of full untruncated media/file paths from this turn's session tool messages."""
+    found: list[str] = []
+    for m in await _turn_session_messages(lv):
+        role = m.get("role")
+        if role == "tool":
+            found.extend(artifacts.extract_paths_from_tool_payload(m.get("content"), tool_name=m.get("name")))
+        elif role == "assistant" and isinstance(m.get("content"), str):
+            found.extend(artifacts.extract_media_tags(m["content"]))
+    return found
 
 
 async def _emit_reasoning(lv: Live, text: str, step: int, persist: bool = True) -> None:
@@ -466,11 +490,13 @@ async def poll_reasoning(lv: Live) -> None:
 
 
 def done_extra(meta: dict) -> dict:
-    """Workflow results that ride along with the `done` SSE event and the finished-run snapshot."""
-    if not meta.get("workflow"):
-        return {}
-    return {"structured": meta.get("structured"), "validation": meta.get("validation"),
-            "context_refs": meta.get("context_refs") or []}
+    """Workflow results and non-text attachments that ride along with the `done` SSE event and the finished-run snapshot."""
+    meta = meta or {}
+    out: dict = {"attachments": list(meta.get("attachments") or [])}
+    if meta.get("workflow"):
+        out.update({"structured": meta.get("structured"), "validation": meta.get("validation"),
+                    "context_refs": meta.get("context_refs") or []})
+    return out
 
 
 async def _workflow_result(lv: Live, status: str, output: str) -> dict:
@@ -498,7 +524,8 @@ async def finalize(lv: Live, status: str, ev: dict) -> None:
     if lv.finished:
         return
     lv.finished = True
-    output = _output_of(lv, ev)
+    raw_output = _output_of(lv, ev)
+    output = artifacts.strip_data_urls(raw_output)
     usage = ev.get("usage") or {}
     err = ev.get("error")
     if isinstance(err, dict):
@@ -513,7 +540,31 @@ async def finalize(lv: Live, status: str, ev: dict) -> None:
     own_total = int(usage.get("total_tokens") or int(usage.get("input_tokens") or 0) + int(usage.get("output_tokens") or 0))
     total = own_total + pr.get("total_tokens", 0)
     cache = int(usage.get("cache_read_tokens") or 0) + pr.get("cache_read_tokens", 0)
+    session_media = await _turn_media_paths(lv) if status == "completed" else []
+    candidate_media = [
+        *lv.media_paths,
+        *artifacts.extract_paths_from_tool_payload(ev),
+        *artifacts.extract_media_tags(raw_output),
+        *session_media,
+    ]
+    user_id = lv.user_id
+    if not user_id and status == "completed" and candidate_media:
+        urow = await db.q1("select user_id from runs where id = %s", lv.id)
+        user_id = (urow or {}).get("user_id") or ""
+    saved_attachments = (
+        await artifacts.save_from_run(
+            user_id=user_id,
+            bot_id=lv.bot,
+            run_id=lv.id,
+            session_id=lv.session_id,
+            candidate_paths=candidate_media,
+        )
+        if status == "completed" and candidate_media and user_id
+        else []
+    )
     patch = await _workflow_result(lv, status, output)
+    if saved_attachments:
+        patch["attachments"] = saved_attachments
     rt = ev.get("runtime") if isinstance(ev.get("runtime"), dict) else {}
     if rt.get("model") and rt.get("provider"):  # the model Hermes actually served, the one the run is priced with
         patch.update(model=rt["model"], provider=rt["provider"])
@@ -632,7 +683,7 @@ async def recover() -> None:
             continue
         lv = Live(rid, row["bot_id"], row["hermes_run_id"], row["kind"],
                   str(row["group_id"]) if row["group_id"] else None, row["session_id"], input=row["input"],
-                  last_seq=row["last_seq"], workflow=(row["meta"] or {}).get("workflow"))
+                  last_seq=row["last_seq"], workflow=(row["meta"] or {}).get("workflow"), user_id=row["user_id"])
         lv.out.append(row["output"] or "")  # replay from last_seq would repeat deltas already flushed
         try:
             r = await hermes.call(lv.bot, "GET", f"/v1/runs/{lv.hid}")

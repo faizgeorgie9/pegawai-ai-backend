@@ -11,12 +11,12 @@ import re
 import time
 import uuid
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-from . import auth, bots, config, cs_schema, db, engine
+from . import artifacts, auth, bots, config, cs_schema, db, engine
 from .errors import ApiError
 
 log = logging.getLogger("bff.telegram")
@@ -25,6 +25,8 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "mock_telegram_bot_tok
 TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "pegawai_ai_telegram_secret_token_2026")
 TELEGRAM_API_BASE = os.environ.get("TELEGRAM_API_BASE", "https://api.telegram.org").rstrip("/")
 MAX_TELEGRAM_MESSAGE_CHARS = 4096
+MAX_TELEGRAM_PHOTO_BYTES = 10 * 1024 * 1024  # Telegram sendPhoto cap (10 MB)
+MAX_TELEGRAM_MEDIA_BYTES = 50 * 1024 * 1024  # Telegram Bot API upload cap (50 MB)
 # The employee a brand-new chat talks to; its owner (auth.service_user) is the identity of the run.
 DEFAULT_BOT = os.environ.get("TELEGRAM_DEFAULT_BOT", "siti").strip().lower() or "siti"
 RUN_TIMEOUT_S = 120
@@ -210,6 +212,95 @@ async def send_telegram_message(
     return {"ok": True, "parts_sent": len(results), "chunks": results}
 
 
+async def send_telegram_media(
+    chat_id: int,
+    attachment: Dict[str, Any],
+    caption: Optional[str] = None,
+    mock: bool = False,
+) -> Dict[str, Any]:
+    """Send a generated run artifact to Telegram using Bot API media methods or fallback link if oversized."""
+    aid = str(attachment.get("id") or "")
+    name = str(attachment.get("name") or "file")
+    mime = str(attachment.get("mime") or "application/octet-stream")
+    storage_path = attachment.get("storage_path")
+    if not storage_path and aid:
+        try:
+            row = await db.q1("select storage_path, name, mime, bytes from artifacts where id = %s", aid)
+            if row:
+                storage_path = row.get("storage_path")
+                name = str(row.get("name") or name)
+                mime = str(row.get("mime") or mime)
+        except Exception:
+            row = None
+
+    file_path = None
+    if storage_path:
+        try:
+            file_path = artifacts._verified_storage_path(str(storage_path))
+        except ApiError:
+            file_path = None
+
+    size = int(attachment.get("bytes") or (file_path.stat().st_size if file_path else 0))
+
+    if size > MAX_TELEGRAM_MEDIA_BYTES or file_path is None:
+        base = config.PUBLIC_BASE_URL.rstrip("/") if getattr(config, "PUBLIC_BASE_URL", "") else ""
+        link = f"{base}/bff/api/artifacts/{aid}" if (base and aid) else str(attachment.get("url") or f"/api/artifacts/{aid}")
+        mb = size / (1024 * 1024) if size else 0.0
+        fallback_msg = (
+            f"Berkas {name} ({mb:.1f} MB) melebihi batas ukuran Telegram. "
+            f"Silakan unduh lewat dasbor: {link}"
+            if size > MAX_TELEGRAM_MEDIA_BYTES
+            else f"Berkas {name} tersedia di dasbor: {link}"
+        )
+        msg_res = await send_telegram_message(chat_id, fallback_msg, parse_mode=None, mock=mock)
+        return {"ok": True, "method": "link_fallback", "fallback": msg_res}
+
+    if mime.startswith("image/") and size <= MAX_TELEGRAM_PHOTO_BYTES:
+        method, field = "sendPhoto", "photo"
+    elif mime.startswith("video/"):
+        method, field = "sendVideo", "video"
+    elif mime.startswith("audio/"):
+        method, field = "sendAudio", "audio"
+    else:
+        method, field = "sendDocument", "document"
+
+    bot_token = _bot_token()
+    if mock or _mocked():
+        _outbox_log.append({
+            "chat_id": chat_id,
+            "method": method,
+            "field": field,
+            "artifact_id": aid,
+            "name": name,
+            "mime": mime,
+            "bytes": size,
+            "caption": caption,
+            "timestamp": time.time(),
+        })
+        return {"ok": True, "method": method, "field": field, "mocked": True}
+
+    url = f"{TELEGRAM_API_BASE}/bot{bot_token}/{method}"
+    data: Dict[str, Any] = {"chat_id": str(chat_id)}
+    if caption:
+        data["caption"] = caption[:1024]
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            with file_path.open("rb") as f:
+                resp = await client.post(url, data=data, files={field: (name, f, mime)})
+            res_json = resp.json()
+            _outbox_log.append({
+                "chat_id": chat_id,
+                "method": method,
+                "artifact_id": aid,
+                "response": res_json,
+                "timestamp": time.time(),
+            })
+            return res_json
+    except Exception as e:
+        log.error("Failed to send Telegram media (%s) to chat %s: %s", method, chat_id, e)
+        return {"ok": False, "method": method, "error": str(e)}
+
+
 # ---------- chat state (Postgres, migration 023) ----------
 
 @dataclass
@@ -219,6 +310,7 @@ class ChatState:
     owner_id: str
     bot: Dict[str, Any]
     session_id: Optional[str]
+    attachments: List[Dict[str, Any]] = field(default_factory=list)
 
     @property
     def bot_id(self) -> str:
@@ -438,8 +530,17 @@ async def _agent_turn(state: ChatState, text: str) -> str:
         log.warning("Telegram run %s for chat %s ended %s: %s", run_id, state.chat_id,
                     row.get("status"), row.get("error"))
         return _unavailable(state)
-    answer = _answer_text(row.get("output") or "")
-    if not answer:
+
+    raw_output = artifacts.strip_media_tags(row.get("output") or "")
+    answer = _answer_text(raw_output) or ""
+    atts = list((row.get("meta") or {}).get("attachments") or row.get("attachments") or [])
+    if not atts:
+        try:
+            atts = await artifacts.list_for_run(run_id, state.owner_id)
+        except Exception:
+            atts = []
+    state.attachments = atts
+    if not answer and not atts:
         log.warning("Telegram run %s for chat %s produced no usable answer", run_id, state.chat_id)
         return _unavailable(state)
     return answer
@@ -484,6 +585,7 @@ async def process_telegram_update(update_payload: Dict[str, Any], secret_token: 
                             "bot_id": state.bot_id, "reply": reply_text}
 
             log.info("Telegram chat %s -> %s", chat_id, state.bot_id)
+            state.attachments = []
             reply_text = await _agent_turn(state, text)
         except ApiError as e:
             log.warning("Telegram chat %s could not start a turn: %s", chat_id, e.message)
@@ -496,7 +598,10 @@ async def process_telegram_update(update_payload: Dict[str, Any], secret_token: 
             log.warning("Telegram chat %s failed: %s", chat_id, type(e).__name__)
             reply_text = _unavailable(state) if state else "Maaf, layanan sedang sibuk. Coba lagi sebentar lagi."
 
-        await send_telegram_message(chat_id, reply_text)
+        if reply_text:
+            await send_telegram_message(chat_id, reply_text)
+        for att in (getattr(state, "attachments", None) or []):
+            await send_telegram_media(chat_id, att)
 
     return {"ok": True, "status": "message_routed", "chat_id": chat_id,
             "bot_id": state.bot_id if state else None, "user_message": text, "agent_reply": reply_text}

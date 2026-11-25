@@ -7,6 +7,7 @@ from typing import Optional
 import uuid
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Header, Request, UploadFile
@@ -15,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, apps, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
+from . import actions, apps, artifacts, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -579,10 +580,92 @@ async def _run_events(rid: str) -> list[dict]:
                       "and (type like 'tool.%%' or type like 'approval.%%') order by seq, id", rid)
 
 
+def _stream_artifact_response(
+    row: dict,
+    path: Path,
+    request: Request,
+    *,
+    force_download: bool = False,
+    cache_control: str = "private, max-age=3600",
+) -> Response:
+    """Serve an artifact file with nosniff headers, safe Content-Disposition, and HTTP Range playback support."""
+    size = path.stat().st_size
+    mime = row["mime"]
+    name = row["name"]
+    disp_type = "attachment" if (force_download or mime not in artifacts.INLINE_SAFE_MIMES) else "inline"
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": f"{disp_type}; filename*=UTF-8''{quote(name)}",
+        "Accept-Ranges": "bytes",
+        "Cache-Control": cache_control,
+    }
+    try:
+        byte_range = artifacts.parse_byte_range(request.headers.get("range"), size)
+    except ValueError:
+        return Response(
+            status_code=416,
+            headers={
+                "Content-Range": f"bytes */{size}",
+                "Accept-Ranges": "bytes",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    if byte_range is not None:
+        start, end = byte_range
+        length = end - start + 1
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        headers["Content-Length"] = str(length)
+
+        async def _partial():
+            with path.open("rb") as f:
+                f.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = f.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    yield chunk
+
+        return StreamingResponse(_partial(), status_code=206, media_type=mime, headers=headers)
+
+    headers["Content-Length"] = str(size)
+
+    async def _full():
+        with path.open("rb") as f:
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                yield chunk
+
+    return StreamingResponse(_full(), status_code=200, media_type=mime, headers=headers)
+
+
+@api.get("/artifacts")
+async def list_artifacts(bot_id: Optional[str] = None, limit: int = 30):
+    return await artifacts.list_artifacts(current_user(), bot_id=bot_id, limit=limit)
+
+
+@api.get("/artifacts/{aid}")
+async def get_artifact(aid: str, request: Request, download: bool = False):
+    row, path = await artifacts.get_owned_artifact(aid, current_user())
+    return _stream_artifact_response(row, path, request, force_download=download, cache_control="private, max-age=3600")
+
+
+@public.get("/public/artifacts/{token}")
+async def get_public_artifact(token: str, request: Request):
+    row, path = await artifacts.get_public_artifact(token)
+    return _stream_artifact_response(row, path, request, force_download=False, cache_control="public, max-age=300")
+
+
 @api.get("/runs/{rid}")
 async def get_run(rid: str):
     row = await _owned_run(rid)
-    return {**engine.run_view(row), "events": await _run_events(rid)}
+    atts = await artifacts.list_for_run(rid, current_user())
+    if not atts:
+        atts = list((row.get("meta") or {}).get("attachments") or [])
+    return {**engine.run_view(row), "events": await _run_events(rid), "attachments": atts}
 
 
 @api.get("/runs/{rid}/stream")
