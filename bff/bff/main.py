@@ -15,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, apps, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, tasks, telegram, usage, whatsapp
+from . import actions, apps, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -53,6 +53,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Pegawai AI BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 _current_user_var: ContextVar[str | None] = ContextVar("current_user", default=None)
+_current_role_var: ContextVar[str | None] = ContextVar("current_role", default=None)
 
 
 @app.middleware("http")
@@ -64,18 +65,24 @@ async def auth_context_middleware(request: Request, call_next):
     database through require_user().
     """
     user_id = None
+    user_role = None
     token = auth.bearer_token(request.headers.get("Authorization"))
     if token:
         try:
-            user_id = auth.decode_token(token).get("sub")
+            payload = auth.decode_token(token)
+            user_id = payload.get("sub")
+            user_role = payload.get("role")
         except ApiError:
             user_id = None
+            user_role = None
     token_reset = _current_user_var.set(user_id)
+    role_reset = _current_role_var.set(user_role)
     try:
         response = await call_next(request)
         return response
     finally:
         _current_user_var.reset(token_reset)
+        _current_role_var.reset(role_reset)
 
 
 @app.exception_handler(ApiError)
@@ -103,6 +110,7 @@ async def require_user(authorization: str | None = Header(default=None)) -> str:
     """Every `api` route: a valid, still-active session. Missing/expired/logged-out tokens get 401."""
     user = await auth.authenticate_header(authorization)
     _current_user_var.set(user["id"])
+    _current_role_var.set(user.get("role"))
     return user["id"]
 
 
@@ -112,6 +120,11 @@ def current_user() -> str:
     if not user_id:
         raise ApiError(401, "Silakan login terlebih dahulu untuk membuka halaman ini.")
     return user_id
+
+
+def current_role() -> str | None:
+    """Role of the authenticated user for this request (populated from DB session by require_user)."""
+    return _current_role_var.get()
 
 
 # Public endpoints, by design: health, login, register (403 unless ALLOW_REGISTER), logout (best effort),
@@ -335,6 +348,61 @@ async def agent_skills(slug: str):
 async def agent_skill_set(slug: str, request: Request):
     b = await body_of(request)
     return {"skills": await apps.set_skill(current_user(), slug, b.get("name"), b.get("enabled") is True)}
+
+
+# ---- R5: Custom SKILL.md files per agent (Hermes profile skills/<cat>/<name>/SKILL.md) ----
+
+@api.get("/agents/{slug}/skill-files")
+async def agent_skill_files_list(slug: str):
+    return await skill_files.list_skill_files(current_user(), slug)
+
+
+@api.get("/agents/{slug}/skill-files/{name}")
+async def agent_skill_file_get(slug: str, name: str):
+    return await skill_files.get_skill_file(current_user(), slug, name)
+
+
+@api.post("/agents/{slug}/skill-files", status_code=201)
+async def agent_skill_file_create(slug: str, request: Request):
+    ctype = (request.headers.get("content-type") or "").lower()
+    if ctype.startswith("multipart/form-data"):
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not hasattr(up, "read"):
+            raise ApiError(422, "Berkas SKILL.md wajib diunggah.")
+        fname = (getattr(up, "filename", None) or "").lower()
+        if fname and not fname.endswith((".md", ".txt")):
+            raise ApiError(422, "Hanya berkas teks .md yang diizinkan pada versi ini.")
+        raw = await up.read(skill_files.MAX_FILE_BYTES + 1)
+        if len(raw) > skill_files.MAX_FILE_BYTES:
+            raise ApiError(422, "Ukuran berkas skill melebihi batas maksimal 64 KB.")
+        cat = form.get("category")
+        body = {"category": str(cat) if cat is not None else None, "content": raw}
+    else:
+        body = await body_of(request)
+    return await skill_files.create_skill_file(current_user(), slug, body, role=current_role())
+
+
+@api.put("/agents/{slug}/skill-files/{name}")
+async def agent_skill_file_update(slug: str, name: str, request: Request):
+    return await skill_files.update_skill_file(current_user(), slug, name, await body_of(request), role=current_role())
+
+
+@api.put("/agents/{slug}/skill-files/{name}/enabled")
+async def agent_skill_file_toggle(slug: str, name: str, request: Request):
+    b = await body_of(request)
+    return await skill_files.set_skill_enabled(current_user(), slug, name, b.get("enabled"), role=current_role())
+
+
+@api.delete("/agents/{slug}/skill-files/{name}", status_code=204)
+async def agent_skill_file_delete(slug: str, name: str):
+    await skill_files.delete_skill_file(current_user(), slug, name, role=current_role())
+
+
+@api.post("/agents/{slug}/skill-files/{name}/restore")
+async def agent_skill_file_restore(slug: str, name: str, request: Request):
+    b = await body_of(request)
+    return await skill_files.restore_skill_version(current_user(), slug, name, b.get("version_id", ""), role=current_role())
 
 
 @api.delete("/bots/{bot_id}", status_code=204)
