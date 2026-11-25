@@ -5,7 +5,8 @@ MASK = "[disensor]"
 MAX_LEN = 2048
 
 _JWT = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
-_SK = re.compile(r"sk-(?:(?:or|ant)-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{16,})")
+_SK = re.compile(r"sk-(?:(?:or|ant|proj|svcacct)-[A-Za-z0-9_-]{8,}|[A-Za-z0-9_-]{16,})")
+_OPENCODE_KEY = re.compile(r"\b(?:opencode|zen|go|oc)[_-][A-Za-z0-9_-]{12,}\b", re.I)
 _AIZA = re.compile(r"\bAIza[0-9A-Za-z_-]{16,}\b")
 _IGAA = re.compile(r"\bIGAA[0-9A-Za-z_-]{12,}\b")
 _TG_TOKEN = re.compile(r"(?<![0-9:])\d{8,12}:[A-Za-z0-9_-]{25,}\b")
@@ -35,6 +36,7 @@ def redact(text: str | None, limit: int = MAX_LEN) -> str:
     s = str(text)
     s = _JWT.sub(MASK, s)
     s = _SK.sub(MASK, s)
+    s = _OPENCODE_KEY.sub(MASK, s)
     s = _AIZA.sub(MASK, s)
     s = _IGAA.sub(MASK, s)
     s = _TG_TOKEN.sub(MASK, s)

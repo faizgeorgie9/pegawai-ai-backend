@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, apps, artifacts, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -727,8 +727,45 @@ async def clarify_run(rid: str, request: Request):
 # ---------- settings ----------
 
 @api.get("/models")
-async def models():
-    return await settings.catalog(current_user())
+async def models(bot_id: str | None = None):
+    return await settings.catalog(current_user(), bot_id=bot_id)
+
+
+@api.get("/model/options")
+async def model_options(bot_id: str | None = None):
+    return await settings.catalog(current_user(), bot_id=bot_id)
+
+
+# ---------- R4: User-Owned AI Accounts ----------
+
+@api.get("/ai-accounts")
+async def ai_accounts_list():
+    return await ai_accounts.list_accounts(current_user())
+
+
+@api.get("/ai-accounts/openrouter/start")
+async def ai_accounts_openrouter_start():
+    return await ai_accounts.start_openrouter_oauth(current_user())
+
+
+@public.get("/ai-accounts/openrouter/callback")
+async def ai_accounts_openrouter_callback(request: Request):
+    return RedirectResponse(await ai_accounts.openrouter_callback(dict(request.query_params)), status_code=303)
+
+
+@api.post("/ai-accounts/{provider}")
+async def ai_accounts_connect(provider: str, request: Request):
+    return await ai_accounts.save_api_key(current_user(), provider, await body_of(request))
+
+
+@api.post("/ai-accounts/{provider}/test")
+async def ai_accounts_test(provider: str):
+    return await ai_accounts.test_account(current_user(), provider)
+
+
+@api.delete("/ai-accounts/{provider}", status_code=204)
+async def ai_accounts_delete(provider: str):
+    await ai_accounts.disconnect_account(current_user(), provider)
 
 
 @api.get("/settings")

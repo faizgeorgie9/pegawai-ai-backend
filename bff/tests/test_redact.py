@@ -3,8 +3,11 @@ from bff.redact import MASK, redact
 
 def test_secret_patterns():
     assert MASK in redact("key sk-abcdefghijklmnop1234")
+    assert MASK in redact("key sk-proj-abc123def4567890")
     assert MASK in redact("key sk-or-v1-abc123def4567890")
     assert MASK in redact("key sk-ant-api03-abc123def456")
+    assert MASK in redact("key oc_live_abc123def456")
+    assert MASK in redact("key zen_secret1234567890")
     assert MASK in redact("key AIzaSyDummyGoogleKey123456")
     assert MASK in redact("tok IGAAInstagramToken1234567")
     assert MASK in redact("https://api.telegram.org/bot123456789:AAG_dummyTelegramBotToken_12345/getMe")

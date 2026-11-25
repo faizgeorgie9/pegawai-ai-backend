@@ -7,7 +7,7 @@ import subprocess
 import time
 import unicodedata
 
-from . import config, db, engine, groups, harden, hermes, settings
+from . import ai_accounts, config, db, engine, groups, harden, hermes, settings
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -167,6 +167,7 @@ async def create_bot(user_id: str, body: dict) -> dict:
     try:
         await asyncio.to_thread(_hermes_cli, "profile", "create", slug, "--clone-from", template or "rian", "--no-alias")
         await asyncio.to_thread(_rewrite_key, slug)
+        await ai_accounts.sync_profile_credentials(user_id, slug)
         (hermes.profile_dir(slug) / "SOUL.md").write_text(_soul(name, role, team, template, persona), encoding="utf-8")
         await asyncio.to_thread(harden.harden, slug)
         await _wait_served(slug)
@@ -246,7 +247,7 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
     b = await get_bot(user_id, bot_id)
     ch = validate_edit(body, b["builtin"])
     if "model" in ch:
-        await settings.check_model(user_id, ch["model"], ch["provider"])
+        await settings.check_model(user_id, ch["model"], ch["provider"], bot_id=bot_id)
     new = {**b, **ch}
     if "persona" in ch:
         new["template"] = None  # a custom persona replaces the template text
@@ -299,6 +300,7 @@ async def delete_bot(user_id: str, bot_id: str) -> None:
     await groups.remove_bot_from_groups(bot_id)
     await db.ex("delete from chat_sessions where bot_id = %s", bot_id)
     await db.ex("update bots set deleted_at = now(), delete_error = null where id = %s", bot_id)
+    settings.invalidate_model_cache(user_id, bot_id)
     # shortcut: if the BFF stops before this task ends, the profile stays on disk (the slug stays reserved); clean it by hand
     t = asyncio.create_task(_remove_profile(bot_id))
     _BG.add(t)
