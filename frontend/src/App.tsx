@@ -1,10 +1,9 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import { useActions } from './ActionCard'
+import { useActions } from './actions'
 import { isAdminRole, setAuthRole, useAdminMode, useIsAdmin } from './adminMode'
 import { ApiError, api, canWhatsApp, errText, onSessionEnd } from './bff'
 import type { AuthUser } from './bff'
-import Dashboard from './Dashboard'
 import { DataProvider, useData } from './data'
 import { useHandoverQueue } from './handover'
 import { LoginModal } from './LoginModal'
@@ -12,7 +11,7 @@ import { botPath, go, groupPath, useRoute } from './router'
 import type { Route } from './router'
 import { onLinkIntent } from './session-cache'
 import { BotAvatar, CLOSE, ErrorLine, I, Icon, MENU, elapsed } from './ui'
-import { Loading } from './ui-extra'
+import { Loading } from './ui-basic'
 
 // Pages load when first opened. The shell, Dashboard, login and the small shared pieces stay in the
 // first chunk, so Beranda paints without paying for chat, the board or the admin screens.
@@ -22,6 +21,7 @@ const lazyNamed = <T, K extends keyof T>(load: () => Promise<T>, key: K) =>
   lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType<any> })))
 
 const Marketing = lazy(() => import('./Marketing'))
+const Dashboard = lazy(() => import('./Dashboard'))
 const Uji = lazy(() => import('./Uji'))
 const CS = lazy(() => import('./CS'))
 const Activity = lazy(() => import('./Activity'))
@@ -92,6 +92,12 @@ const storedToken = () => {
     return null
   }
 }
+
+// Beranda is the default screen and its chunk carries the page stylesheets it needs. Starting that chunk
+// while the stored session is validated lets the first frame paint as soon as the data is in, instead of
+// paying for one more round trip after it. Only on the home route and only with a token, so Login and a
+// direct link to another screen fetch nothing extra.
+if (storedToken() && (location.hash === '' || location.hash === '#' || location.hash === '#/')) void import('./Dashboard')
 
 // Everything this browser kept about the signed-in account goes on logout, so the next account starts clean.
 function clearSession() {
@@ -243,23 +249,9 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
     onLinkIntent('a[href="#/pelanggan"]', () => void import('./Pelanggan'))
   }, [])
 
-  // After Beranda has painted, fill idle time with the two screens a day usually starts with.
-  const warmed = useRef(false)
-  useEffect(() => {
-    if (route.name !== 'home' || warmed.current) return
-    const warm = () => {
-      warmed.current = true
-      void import('./Kanban')
-      void import('./Settings')
-    }
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warm, { timeout: 4000 })
-      return () => window.cancelIdleCallback(id)
-    }
-    const id = window.setTimeout(warm, 2000)
-    return () => window.clearTimeout(id)
-  }, [route.name])
-
+  // Nothing is fetched in idle time: every page chunk starts downloading on hover/focus of its menu link
+  // (the onLinkIntent calls above), so the click lands on content without the first screen paying for
+  // Kanban's markdown renderer (48,7 KB gzip) or the settings forms.
   // A member who reaches an admin route (old link, typed hash, restored tab) goes back to Beranda.
   useEffect(() => {
     if (!isAdmin && ADMIN_ROUTES[route.name]) go('/', true)

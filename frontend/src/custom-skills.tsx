@@ -8,7 +8,7 @@ import type { SkillFile, SkillFileDetail, SkillFileList, SkillScan } from './bff
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { ago, Dialog, ErrorLine, stamp } from './ui'
-import { Empty, Loading, ProgressLine } from './ui-extra'
+import { Empty, Loading, ProgressLine } from './ui-basic'
 import { sizeText } from './attachments'
 import { forgetReads } from './session-cache'
 import { TEMPLATES } from './skill-templates'

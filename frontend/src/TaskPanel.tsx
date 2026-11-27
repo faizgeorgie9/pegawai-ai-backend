@@ -6,7 +6,7 @@ import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { Md } from './rich'
 import { BotAvatar, Dialog, ErrorLine, Icon, stamp } from './ui'
-import { Loading } from './ui-extra'
+import { Loading } from './ui-basic'
 
 export type Ask = (a: { text: string; ok: string; run: () => Promise<unknown>; danger?: boolean }) => void
 

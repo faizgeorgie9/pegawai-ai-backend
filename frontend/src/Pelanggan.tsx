@@ -9,8 +9,9 @@ import { useData } from './data'
 import { HANDOVER_LABEL, HANDOVER_REASON, useHandoverQueue } from './handover'
 import { agenPath, pelangganPath } from './router'
 import { ErrorLine, ago, clock } from './ui'
-import { Empty, Loading, PageHead } from './ui-extra'
+import { Empty, Loading, PageHead } from './ui-basic'
 import './handover.css'
+import './pages.css'
 
 type Filter = 'needs_human' | 'human' | 'all'
 const FILTERS: { id: Filter; label: string }[] = [

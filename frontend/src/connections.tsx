@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppLogo } from './app-logos'
 import { createPortal } from 'react-dom'
 import { api, canWhatsApp, errText } from './bff'
+import { useConnections } from './connections-data'
 import { useAdminMode } from './adminMode'
 import type { ConnProvider, Connection, HermesApp } from './bff'
 import { useData } from './data'
@@ -9,7 +10,9 @@ import { go } from './router'
 import { SourcePicker } from './pick-ui'
 import { SkillsSection, primeSkills } from './skills-ui'
 import { Dialog, ErrorLine } from './ui'
-import { CapChip, PageHead, Spinner, useLoad } from './ui-extra'
+import { CapChip, PageHead, Spinner, useLoad } from './ui-basic'
+import './pages.css'
+import './workspace.css'
 import { cachedRead, forgetReads, onLinkIntent } from './session-cache'
 import { InstagramGuide, SocialPostList } from './social-ui'
 import { WhatsAppAppCard } from './whatsapp-ui'
@@ -67,11 +70,6 @@ function readResult(): { ok: boolean; text: string; app: ConnProvider | null; re
 export function forwardOldConnectLink() {
   const q = location.hash.split('?')[1]
   if (q && new URLSearchParams(q).has('connect')) go(`/aplikasi?${q}`, true)
-}
-
-export function useConnections() {
-  const fn = useCallback(() => cachedRead('connections', () => api.connections()), [])
-  return useLoad(fn)
 }
 
 // One read, shared by the menu prefetch and the page. The BFF caches its app catalog for 60 s; this keeps
@@ -354,9 +352,9 @@ function ConnectDialog({ app, onClose, onDone }: { app: HermesApp; onClose: () =
   )
 }
 
-// Each part of the page waits for its own read. The connections answer in tens of milliseconds; the catalog runs
-// two Hermes CLI calls in the BFF (up to ~10 s on a cold cache). One page-wide skeleton hid the connected apps
-// behind the slow catalog, so every part now shows the shape of its own block instead.
+// One card-sized slot for the apps connected through Hermes: their name and account only arrive with the
+// catalog (two CLI calls in the BFF, up to ~10 s on a cold cache). The slot is the height of a real connected
+// row, so replacing it with those cards does not move the groups below.
 function LinkedRowSkeleton() {
   return (
     <li className="app-card app-row skel-app-row" aria-hidden="true">
@@ -382,6 +380,9 @@ function LinkedSkeleton() {
 }
 
 // Keeps the search row's real height while the category names, which come with the catalog, are on the way.
+// The pill widths mirror the category chips the BFF sends (Dokumen & catatan, Desain & konten, …) so the row
+// wraps exactly like the real one and the list below does not jump when the chips land.
+const TOOL_PILLS = [65, 143, 122, 132, 124, 92, 114, 111, 82, 102, 70]
 function ToolsSkeleton() {
   return (
     <div className="skel skel-apps" aria-hidden="true">
@@ -389,7 +390,7 @@ function ToolsSkeleton() {
         <div className="skel-app-tools">
           <i className="skel-search" />
           <span className="skel-pills">
-            {[70, 132, 106, 118, 104, 88].map((w, i) => (
+            {TOOL_PILLS.map((w, i) => (
               <i key={i} className="skel-pill" style={{ width: w }} />
             ))}
           </span>
@@ -399,26 +400,33 @@ function ToolsSkeleton() {
   )
 }
 
+// The first page of the catalog is twelve cards at the real card height, in the same auto-fill grid.
+function CatalogGridSkeleton() {
+  return (
+    <ul className="app-grid app-mini-grid" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <li key={i} className="app-card app-mini skel-app-mini">
+          <span className="skel-head">
+            <i className="skel-mark sm" />
+            <i className="skel-bar w40" />
+          </span>
+          <i className="skel-btn sm" />
+          <span className="skel-desc">
+            <i className="skel-bar w70 thin" />
+            <i className="skel-bar w40 thin" />
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function CatalogSkeleton() {
   return (
     <div className="skel skel-apps" role="status" aria-busy="true">
       <span className="sr">Sedang memuat daftar aplikasi…</span>
       <div className="skel-body" aria-hidden="true">
-        <ul className="app-grid app-mini-grid">
-          {Array.from({ length: 9 }, (_, i) => (
-            <li key={i} className="app-card app-mini skel-app-mini">
-              <span className="skel-head">
-                <i className="skel-mark sm" />
-                <i className="skel-bar w40" />
-              </span>
-              <i className="skel-btn sm" />
-              <span className="skel-desc">
-                <i className="skel-bar w70 thin" />
-                <i className="skel-bar w40 thin" />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <CatalogGridSkeleton />
       </div>
     </div>
   )
@@ -429,7 +437,7 @@ export function AppsPage() {
   const catFn = useCallback(() => cachedRead('apps-catalog', () => api.appsCatalog()), [])
   const cat = useLoad(catFn)
   const admin = useAdminMode()
-  const { bots } = useData()
+  const { bots, loadState } = useData()
   const [result, setResult] = useState(readResult)
   const personal = !!result && !result.ok && result.app === 'instagram' && result.reason === 'personal'
   const [problem, setProblem] = useState('')
@@ -782,6 +790,13 @@ export function AppsPage() {
   const connsFailed = !conns.data && conns.state === 'error'
   const catReady = !!cat.data
   const catFailed = !cat.data && cat.state === 'error'
+  // The top groups (connected rows, the reconnects, the WhatsApp card) depend only on the connections and the
+  // account data, so they are drawn as soon as those answer — no waiting for the catalog. The catalog only adds
+  // the categories and the apps connected through Hermes; it keeps its own skeleton and one card-sized slot
+  // above, so the groups painted earlier do not move when it lands (CLS 0.11 before this).
+  const connsAreaReady = (connsReady || connsFailed) && loadState !== 'loading'
+  const catPending = !catReady && !catFailed
+  const showLinked = connsFailed || linkedCount > 0 || catPending
 
   return (
     <section className="page apps" data-tab={tab}>
@@ -831,7 +846,8 @@ export function AppsPage() {
       )}
       {tab === 'apps' && (
         <>
-          {/* The category names arrive with the catalog: hold the row's height instead of hiding it. */}
+          {/* The category names arrive with the catalog: the stand-in keeps the row's real height and wraps
+              like the real chips, so the list below does not jump when they land. */}
           {catReady ? (
             <div className="apps-tools apps-tools-row">
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aplikasi" aria-label="Cari aplikasi" />
@@ -849,82 +865,94 @@ export function AppsPage() {
           ) : catFailed ? null : (
             <ToolsSkeleton />
           )}
-          <div className="apps-scroll">
-            {(!catFailed || linkedCount > 0 || connsFailed) && (
-              <section className="apps-group apps-linked-sec" aria-labelledby="g-linked">
-                <header>
-                  <h2 id="g-linked">
-                    Tersambung
-                    {catReady && !connsFailed && <span className="quiet"> · {linkedCount}</span>}
-                    {!connsFailed && !catFailed && (!connsReady || !catReady) && <span className="slow-note"> · Sedang memuat…</span>}
-                  </h2>
-                </header>
-                {connsFailed && <ErrorLine text={conns.error} onRetry={() => conns.retry()} />}
-                {!connsFailed && !connsReady ? (
-                  <LinkedSkeleton />
-                ) : linkedCount > 0 || (!catReady && !catFailed && !connsFailed) ? (
-                  <ul className="app-rows">
-                    {connectedOauth.map((id) => oauthCard(id, 'row'))}
-                    {linkedHermes.map((a) => appCard(a, 'row'))}
-                    {/* Connected Hermes apps arrive with the catalog: one row keeps their place until then. */}
-                    {!catReady && !catFailed && !connsFailed && <LinkedRowSkeleton />}
-                  </ul>
-                ) : catReady && !connsFailed ? (
-                  <p className="quiet">Belum ada aplikasi tersambung. Pilih salah satu di bawah.</p>
-                ) : null}
-              </section>
-            )}
-            {problemCount > 0 && (
-              <section className="apps-group" aria-labelledby="g-problem">
-                <header>
-                  <h2 id="g-problem">
-                    Perlu dihubungkan ulang<span className="quiet"> · {problemCount}</span>
-                  </h2>
-                </header>
-                <ul className="app-rows">{problemOauth.map((id) => oauthCard(id, 'row'))}</ul>
-              </section>
-            )}
-            <section className="apps-group" aria-labelledby="g-catalog">
-              <header>
-                <h2 id="g-catalog">
-                  Aplikasi lain{catReady && <span className="quiet"> · {catalog.length}</span>}
-                </h2>
-              </header>
-              {catFailed ? (
-                <ErrorLine text={cat.error} onRetry={() => cat.retry()} />
-              ) : !catReady ? (
-                <CatalogSkeleton />
-              ) : (
-                <>
-                  {shown.length > 0 && (
-                    <ul className="app-grid app-mini-grid">
-                      {shown.map((x) => (x.k === 'o' ? oauthCard(x.id, 'mini') : x.k === 'a' ? appCard(x.a, 'mini') : <WhatsAppAppCard key="whatsapp" />))}
+          {connsAreaReady ? (
+            <div className="apps-scroll">
+              {showLinked && (
+                <section className="apps-group apps-linked-sec" aria-labelledby="g-linked">
+                  <header>
+                    <h2 id="g-linked">
+                      Tersambung
+                      {catReady && !connsFailed && <span className="quiet"> · {linkedCount}</span>}
+                      {!catFailed && catPending && !connsFailed && <span className="slow-note"> · Sedang memuat…</span>}
+                    </h2>
+                  </header>
+                  {connsFailed ? (
+                    <ErrorLine text={conns.error} onRetry={() => conns.retry()} />
+                  ) : linkedCount > 0 || catPending ? (
+                    <ul className="app-rows">
+                      {connectedOauth.map((id) => oauthCard(id, 'row'))}
+                      {linkedHermes.map((a) => appCard(a, 'row'))}
+                      {/* An app connected through Hermes only appears in the catalog answer: one card-sized
+                          slot holds its place (replaced in the same paint, nothing below moves). */}
+                      {catPending && <LinkedRowSkeleton />}
                     </ul>
+                  ) : (
+                    <p className="quiet">Belum ada aplikasi tersambung. Pilih salah satu di bawah.</p>
                   )}
-                  {catalog.length > limit && (
-                    <button type="button" className="btn soft apps-more" onClick={() => setLimit((n) => n + 12)}>
-                      Tampilkan lebih banyak ({catalog.length - limit} lagi)
-                    </button>
-                  )}
-                  {catalog.length === 0 && (term || only) && (
-                    <p className="quiet">
-                      Tidak ada aplikasi yang cocok.{' '}
-                      <button
-                        type="button"
-                        className="btn link small"
-                        onClick={() => {
-                          setQ('')
-                          setOnly('')
-                        }}
-                      >
-                        Hapus pencarian
-                      </button>
-                    </p>
-                  )}
-                </>
+                </section>
               )}
-            </section>
-          </div>
+              {problemCount > 0 && (
+                <section className="apps-group" aria-labelledby="g-problem">
+                  <header>
+                    <h2 id="g-problem">
+                      Perlu dihubungkan ulang<span className="quiet"> · {problemCount}</span>
+                    </h2>
+                  </header>
+                  <ul className="app-rows">{problemOauth.map((id) => oauthCard(id, 'row'))}</ul>
+                </section>
+              )}
+              <section className="apps-group" aria-labelledby="g-catalog">
+                <header>
+                  <h2 id="g-catalog">
+                    Aplikasi lain{catReady && <span className="quiet"> · {catalog.length}</span>}
+                  </h2>
+                </header>
+                {catFailed ? (
+                  <ErrorLine text={cat.error} onRetry={() => cat.retry()} />
+                ) : !catReady ? (
+                  <CatalogSkeleton />
+                ) : (
+                  <>
+                    {shown.length > 0 && (
+                      <ul className="app-grid app-mini-grid">
+                        {shown.map((x) => (x.k === 'o' ? oauthCard(x.id, 'mini') : x.k === 'a' ? appCard(x.a, 'mini') : <WhatsAppAppCard key="whatsapp" />))}
+                      </ul>
+                    )}
+                    {catalog.length > limit && (
+                      <button type="button" className="btn soft apps-more" onClick={() => setLimit((n) => n + 12)}>
+                        Tampilkan lebih banyak ({catalog.length - limit} lagi)
+                      </button>
+                    )}
+                    {catalog.length === 0 && (term || only) && (
+                      <p className="quiet">
+                        Tidak ada aplikasi yang cocok.{' '}
+                        <button
+                          type="button"
+                          className="btn link small"
+                          onClick={() => {
+                            setQ('')
+                            setOnly('')
+                          }}
+                        >
+                          Hapus pencarian
+                        </button>
+                      </p>
+                    )}
+                  </>
+                )}
+              </section>
+            </div>
+          ) : (
+            /* Connections and the account data decide the shape of the top groups; until they answer, one
+               placeholder holds the list (the catalog may still be loading behind it, and does not block it). */
+            <div className="skel skel-apps" role="status" aria-busy="true">
+              <span className="sr">Sedang memuat daftar aplikasi…</span>
+              <div className="skel-body" aria-hidden="true">
+                <LinkedSkeleton />
+                <CatalogGridSkeleton />
+              </div>
+            </div>
+          )}
         </>
       )}
       {picker && createPortal(<SourcePicker provider={picker} onClose={() => setPicker(null)} onDone={(ok) => setSaved(`${ok.length} item disimpan ke Pengetahuan.`)} />, document.body)}

@@ -5,7 +5,8 @@ import { useData } from './data'
 import { INDUSTRIES, industryById } from './industry-catalog'
 import type { CatalogDivision, CatalogEmployee } from './industry-catalog'
 import { BotAvatar, ErrorLine, roleLabel } from './ui'
-import { Empty, Loading, PageHead, useLoad } from './ui-extra'
+import { Empty, Loading, PageHead, useLoad } from './ui-basic'
+import './pages.css'
 import './start.css'
 
 // Onboarding by business type (#/mulai, owner only): pick the kind of business, tick the suggested employees,

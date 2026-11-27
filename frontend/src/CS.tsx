@@ -8,8 +8,9 @@ import type { ContextRef, Cs21, CsResult, Validation } from './results'
 import { SCENARIOS } from './scenarios'
 import { useRun } from './useRun'
 import { ErrorLine } from './ui'
-import { Empty, Loading, PageHead } from './ui-extra'
+import { Empty, Loading, PageHead } from './ui-basic'
 import { AgentSelect, ConfirmSwitch, OpenInChat, RunBar, Switch, hhmm, teamBots } from './ws-common'
+import './workspace.css'
 
 interface Turn {
   id: number

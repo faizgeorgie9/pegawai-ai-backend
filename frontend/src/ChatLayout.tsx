@@ -8,7 +8,8 @@ import GroupChat from './Group'
 import { botPath, go, groupPath } from './router'
 import type { Route } from './router'
 import { BotAvatar, CLOSE, DOTS, ErrorLine, I, Icon, PENCIL, PLUS, TRASH, ago, botColor, roleLabel, teamLabel } from './ui'
-import { PageState, statusText } from './ui-extra'
+import { PageState, statusText } from './ui-basic'
+import './chat.css'
 import './telegram.css'
 
 // Chat and Grup: a left column with the list (agents by team, or groups) and the conversation on the right.

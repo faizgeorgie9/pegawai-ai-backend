@@ -8,7 +8,7 @@ import type { AiProvider, AiProviderId, AiUnavailable } from './bff'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { ErrorLine } from './ui'
-import { CapChip, Loading } from './ui-extra'
+import { CapChip, Loading } from './ui-basic'
 import './ai-accounts.css'
 
 type KeyProvider = (typeof AI_KEY_PROVIDERS)[number]

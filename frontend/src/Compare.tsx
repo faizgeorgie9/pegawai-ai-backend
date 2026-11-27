@@ -3,7 +3,8 @@ import remarkGfm from 'remark-gfm'
 import { useMemo, useState } from 'react'
 import type { RunMeta } from './bff'
 import { diffWords } from './ResultCards'
-import { ProgressLine } from './ui-extra'
+import { ProgressLine } from './ui-basic'
+import './markdown.css'
 
 // Pieces of the Evaluasi page: side-by-side run columns (with a word-level diff against the first column) and the
 // collapsible "Versi & konfigurasi" snapshot.

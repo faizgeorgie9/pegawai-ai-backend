@@ -5,7 +5,8 @@ import type { ActivityRow, Scope } from './bff'
 import { useData } from './data'
 import { toolLabel } from './steps'
 import { ErrorLine, cleanTaskText, stamp } from './ui'
-import { Loading } from './ui-extra'
+import { Loading } from './ui-basic'
+import './pages.css'
 
 const PAGE = 20
 const dur = (s: number) => (s <= 0 ? '–' : s < 1 ? `${Math.round(s * 1000)} md` : `${s.toFixed(1).replace('.', ',')} dtk`)

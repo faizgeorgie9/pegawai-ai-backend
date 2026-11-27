@@ -3,6 +3,7 @@ import type { ToolChip } from './bff'
 import { toolLabel } from './steps'
 import { useSmoothText } from './useSmoothText'
 import { I, Icon } from './ui'
+import './steps.css'
 
 // Live step list while a run works: one step per tool event, "Berpikir" while nothing else is running, "Menulis jawaban" once
 // text arrives. When the run ends it folds into one quiet line ("3 langkah · 14 dtk") that expands again.

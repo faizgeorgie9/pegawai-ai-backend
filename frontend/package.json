@@ -11,7 +11,6 @@
     "logos": "node scripts/gen-app-logos-extra.mjs"
   },
   "dependencies": {
-    "@fontsource/dm-sans": "^5.3.0",
     "@iconify-json/devicon": "1.2.82",
     "@iconify-json/logos": "1.2.20",
     "react": "^19.3.1",
@@ -28,6 +27,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vite-plugin-compression2": "^2.5.4"
   }
 }

@@ -3,7 +3,7 @@ import { useIsAdmin } from './adminMode'
 import { useData } from './data'
 import { agenPath, botPath } from './router'
 import { BotAvatar, botColor, roleLabel } from './ui'
-import { Empty, statusText } from './ui-extra'
+import { Empty, statusText } from './ui-basic'
 
 // Beranda's employee list: who works for this business, what they are doing, and the two things a user does with them.
 export function TimAnda() {

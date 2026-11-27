@@ -7,7 +7,7 @@ import type { ReactElement } from 'react'
 import { ApiError, api, errText } from './bff'
 import type { Attachment } from './bff'
 import { CLOSE, Icon } from './ui'
-import { ProgressLine } from './ui-extra'
+import { ProgressLine } from './ui-basic'
 import './attachments.css'
 
 type Kind = 'image' | 'video' | 'audio' | 'table' | 'document'

@@ -6,7 +6,7 @@ import { useData } from './data'
 import { useHandoverQueue } from './handover'
 import { agenPath } from './router'
 import { CHEVRON, ErrorLine, Icon, nf } from './ui'
-import { CapChip, Loading, useLoad } from './ui-extra'
+import { CapChip, Loading, useLoad } from './ui-basic'
 import './whatsapp.css'
 
 // Item 2: only customer-service employees answer WhatsApp. The tab, the Ringkasan row and the Aplikasi

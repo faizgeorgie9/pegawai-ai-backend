@@ -1,13 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource/dm-sans/400.css'
-import '@fontsource/dm-sans/500.css'
-import '@fontsource/dm-sans/600.css'
-import '@fontsource/dm-sans/700.css'
 import './styles.css'
-import './chat.css'
-import './pages.css'
-import './workspace.css'
 import App from './App'
 
 // A tab left open across a deploy asks for a chunk name that no longer exists. Reload once per tab so

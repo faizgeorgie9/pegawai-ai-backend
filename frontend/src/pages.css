@@ -137,26 +137,6 @@ td.st-col { min-width: 170px; }
   .kpis.k4 > div:nth-child(n+3) { border-top: 1px solid var(--border); }
 }
 
-/* skeleton loader: flat blocks, one slow opacity pulse (stopped by the global reduced-motion rule) */
-@keyframes skel { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
-.skel-body { display: flex; flex-direction: column; gap: var(--s-3); animation: skel 1.6s ease-in-out infinite; }
-.skel-bar, .skel-block { display: block; background: var(--accent-track); border-radius: var(--radius-control); }
-.skel-bar { height: 14px; }
-.skel-bar.thin { height: 12px; }
-.skel-bar.tall { height: 28px; }
-.skel-block { height: 120px; border-radius: var(--radius-card); }
-.w15 { width: 15%; } .w40 { width: 40%; } .w60 { width: 60%; } .w70 { width: 70%; }
-.skel-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 48px; padding: var(--s-2) 0; border-bottom: 1px solid var(--rule); }
-.skel-row:last-child { border-bottom: 0; }
-.skel-main { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
-.skel-main .w40 { width: 40%; } .skel-main .w70 { width: 70%; }
-.skel-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
-.skel-page .skel-block:first-of-type { height: 84px; }
-.skel-table, .skel-ledger { padding: 0 var(--s-3); }
-.panel-card > .skel { padding: 0; }
-.skel-ledger .skel-body, .skel-table .skel-body { gap: 0; }
-@media (max-width: 640px) { .hide-sm { display: none; } .skel-two { grid-template-columns: minmax(0, 1fr); } }
-
 /* indeterminate progress line (2px, accent) and "Bekerja · 12 dtk" */
 @keyframes pline { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 .pline { position: relative; display: block; height: 2px; overflow: hidden; background: var(--accent-track); border-radius: 2px; }
@@ -365,6 +345,9 @@ td.st-col { min-width: 170px; }
 .onb-ctrl { display: flex; align-items: center; gap: var(--s-3); flex: none; }
 .onboard-row .onb-list { margin-top: var(--s-2); border-top: 1px solid var(--rule); }
 .onb-skel { min-height: 74px; }
+/* On a phone the guide's controls wrap to a second line (measured 116 px at 412 and 640 px wide); the
+   stand-in must reserve that height or the real card pushes every row below it down when it arrives. */
+@media (max-width: 640px) { .onb-skel { min-height: 116px; } }
 @media (max-width: 640px) {
   .onb-bar { flex-wrap: wrap; row-gap: var(--s-2); }
   .onb-bar .onb-text b { white-space: normal; }

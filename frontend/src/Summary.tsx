@@ -1,7 +1,7 @@
 import type { EvalSummary } from './bff'
 import { ALL_DIMENSIONS } from './results'
 import { SCENARIOS } from './scenarios'
-import { Empty } from './ui-extra'
+import { Empty } from './ui-basic'
 
 // Experiment summary at the top of Evaluasi. All numbers come from GET /api/evaluations/summary (real evaluations, latest one per case).
 export default function Summary({ data }: { data: EvalSummary }) {

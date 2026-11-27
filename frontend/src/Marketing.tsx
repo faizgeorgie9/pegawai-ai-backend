@@ -12,7 +12,9 @@ import { LiveDraft } from './LiveSteps'
 import type { ContextRef, MarketingKind, MarketingResult, Parsed } from './results'
 import { useRun } from './useRun'
 import { Dialog, ErrorLine, I, Icon } from './ui'
-import { Empty, Loading, PageHead } from './ui-extra'
+import { Empty, Loading, PageHead } from './ui-basic'
+import './pages.css'
+import './workspace.css'
 import { ConfirmSwitch, OpenInChat, RunBar, Switch, hhmm, teamBots } from './ws-common'
 
 const STAGES = [

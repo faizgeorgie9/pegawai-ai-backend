@@ -8,9 +8,10 @@ import { api, errText } from './bff'
 import type { Attachment, PendingAction, SocialActionPayload, SocialPost } from './bff'
 import { attachmentKind, AttachmentCard, useArtifactSrc } from './attachments'
 import { ago, stamp, ErrorLine } from './ui'
-import { Loading, ProgressLine, useLoad } from './ui-extra'
+import { Loading, ProgressLine, useLoad } from './ui-basic'
 import { botPath } from './router'
 import './social.css'
+import './pages.css'
 
 const CAPTION_LIMIT = 2200
 const CAPTION_FOLD = 280

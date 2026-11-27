@@ -1,7 +1,35 @@
 import { defineConfig, loadEnv } from 'vite'
-import type { ProxyOptions } from 'vite'
+import type { Plugin, ProxyOptions } from 'vite'
 import type { ServerResponse } from 'node:http'
 import react from '@vitejs/plugin-react'
+import { compression } from 'vite-plugin-compression2'
+
+// index.html cannot name the hashed DM Sans file, and a plain preload would be a second (wasted) download. This hook
+// runs once the bundle is known and inserts one <link rel="preload"> for it with the configured base, so the latin
+// font starts downloading with the HTML instead of after the render-blocking CSS.
+function preloadLatinFont(): Plugin {
+  let base = '/'
+  return {
+    name: 'pegawai-preload-font',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const font = Object.values(ctx.bundle ?? {}).find(
+          (a) => a.type === 'asset' && /dm-sans-latin-wght[^/]*\.woff2$/.test(a.fileName),
+        )
+        if (!font) return html
+        return html.replace(
+          '</head>',
+          `    <link rel="preload" href="${base}${font.fileName}" as="font" type="font/woff2" crossorigin>\n  </head>`,
+        )
+      },
+    },
+  }
+}
 
 // The browser only talks to /bff/api/... (bff-spec section 9). This dev/preview proxy strips the /bff prefix, forwards to
 // the BFF on 127.0.0.1:8090 and adds the shared key. The key has no VITE_ prefix and is never passed to `define`,
@@ -41,10 +69,19 @@ export default defineConfig(({ mode }) => {
   }
   return {
     base: './',
-    plugins: [react()],
+    plugins: [
+      react(),
+      preloadLatinFont(),
+      // Pre-compress at build time so nginx serves .gz/.br straight from disk (gzip_static) without per-request CPU.
+      // Files below 1 KB gain nothing and keep chunked encoding; images and fonts are already compressed by format.
+      compression({ algorithms: ['gzip', 'brotliCompress'], threshold: 1024 }),
+    ],
     server: { proxy },
     preview: { proxy },
     build: {
+      // Off on purpose: maps are not shipped, and nginx returns 404 for *.map anyway. Turn on `hidden` only when an
+      // error reporter needs symbolised stacks, and keep the nginx block in vps/nginx-pegawai-ai.conf.
+      sourcemap: false,
       // Vendor chunks shared by every page. Rolldown 1.x names this option `codeSplitting`
       // (`advancedChunks` is its deprecated former name); `manualChunks` does not exist here.
       rolldownOptions: {

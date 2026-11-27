@@ -9,7 +9,10 @@ import { AgentSkills } from './skills-ui'
 import { TelegramRow, TelegramTab } from './telegram-ui'
 import { WhatsAppRow, WhatsAppTab } from './whatsapp-ui'
 import { TIERS, tierOf } from './modelTiers'
-import { Empty, EffortSelect, Loading, ModelSelect, PageHead, Opt, defaultEffortLabel, defaultModelLabel, effortWord, modelKey, splitModel, statusText, useLoad } from './ui-extra'
+import { EffortSelect, ModelSelect, defaultEffortLabel, defaultModelLabel, effortWord, modelKey, splitModel } from './ui-extra'
+import { Empty, Loading, Opt, PageHead, statusText, useLoad } from './ui-basic'
+import './pages.css'
+import './workspace.css'
 
 // ---------- Daftar ----------
 export function AgentList() {

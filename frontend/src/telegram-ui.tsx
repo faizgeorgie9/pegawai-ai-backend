@@ -4,7 +4,7 @@ import type { Bot, TelegramInfo, TelegramPairing, TelegramPerson, TelegramState 
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { CHEVRON, ErrorLine, Icon, useMedia } from './ui'
-import { CopyButton, Loading, Spinner } from './ui-extra'
+import { CopyButton, Loading, Spinner } from './ui-basic'
 import './telegram.css'
 
 // R3: connect the employee's own Telegram bot from its page. The bot is created in Telegram itself,

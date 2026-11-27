@@ -1,31 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { api, errText, isSocialAction } from './bff'
 import type { PendingAction } from './bff'
-import { useData } from './data'
-import { PostApprovalCard } from './social-ui'
+import './action-card.css'
 
-// Approval cards for risky agent actions (delete a file, send an email): the agent only asks, the user decides here.
-// One list for the whole app: the BFF announces every change on the global stream, so every card stays current.
-export function useActions(): PendingAction[] {
-  const { on } = useData()
-  const [items, setItems] = useState<PendingAction[]>([])
-  const load = useCallback(() => {
-    api.actions().then(setItems, () => undefined) // a failed refresh keeps what is on screen
-  }, [])
-  useEffect(() => {
-    load()
-    return on('action', load)
-  }, [load, on])
-  return items
-}
+// The Instagram/Canva card is only needed once a publish request is on screen. Loading it lazily also keeps
+// social-ui, attachments and their two stylesheets out of the first load (they were 20 KB JS + 11 KB CSS there).
+const PostApprovalCard = lazy(() => import('./social-ui').then((m) => ({ default: m.PostApprovalCard })))
 
-const RECENT = 60 * 60 * 1000 // a decided card stays visible for an hour so the result can be read
-const isRecent = (a: PendingAction) => a.status === 'pending' || (!!a.decided_at && Date.now() - new Date(a.decided_at).getTime() < RECENT)
-
-// What to show where: pending ones and just-decided ones. `match` narrows to one chat or team.
-export function useVisibleActions(match?: (a: PendingAction) => boolean): PendingAction[] {
-  return useActions().filter((a) => isRecent(a) && (!match || match(a)))
-}
+// The pending card is a preview block plus two buttons; the skeleton reserves the same height so the list
+// below it does not jump when the chunk arrives.
+const SocialCardSkeleton = () => (
+  <div className="approval action-card action-skel" data-s="pending" role="status" aria-busy="true">
+    <span className="sr">Memuat kartu unggahan...</span>
+    <div className="skel-body" aria-hidden="true">
+      <i className="skel-bar w40" />
+      <i className="skel-block" />
+      <div className="skel-two"><i className="skel-bar w15" /><i className="skel-bar w15" /></div>
+    </div>
+  </div>
+)
 
 // An email card shows what is stored for sending (recipients, subject, full body), never the agent's own description of it.
 function emailOf(a: PendingAction) {
@@ -42,7 +35,12 @@ function emailOf(a: PendingAction) {
 
 // A publish request has its own preview and words; every other action keeps the card below.
 export function ActionCard({ action }: { action: PendingAction }) {
-  if (isSocialAction(action)) return <PostApprovalCard action={action} />
+  if (isSocialAction(action))
+    return (
+      <Suspense fallback={<SocialCardSkeleton />}>
+        <PostApprovalCard action={action} />
+      </Suspense>
+    )
   return <GenericActionCard action={action} />
 }
 

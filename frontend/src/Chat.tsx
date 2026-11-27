@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api, asStr, errText, isAbort, newKey, subscribe, toAttachments, toClarify, usageOf } from './bff'
 import type { Attachment, Bot, ChatMessage, Session, SseState } from './bff'
 import { AttachmentList } from './attachments'
-import { ActionCard, useVisibleActions } from './ActionCard'
+import { ActionCard } from './ActionCard'
+import { useVisibleActions } from './actions'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { Cs21Card } from './ResultCards'
@@ -14,9 +15,12 @@ import { Md } from './rich'
 import type { Cs21 } from './results'
 import { go, botPath } from './router'
 import { GmailDraftButton } from './gmail-ui'
-import { KbAttach, KbLines, KbTrayView, asksToSave, useKbTray } from './kb-ui'
-import { RUNNING_HINT, RUNNING_PLACEHOLDER, STEER_KEY, STEER_TIP, isSteerKey } from './composerKeys'
-import { ClarifyCard, CopyButton, RunProgress, statusText } from './ui-extra'
+import { KbLines, asksToSave } from './kb-ui'
+import { ChatComposer } from './ChatComposer'
+import type { ChatComposerHandle } from './ChatComposer'
+import { STEER_TIP } from './composerKeys'
+import { ClarifyCard, RunProgress } from './ui-extra'
+import { CopyButton, statusText } from './ui-basic'
 import { PanelButtons, SidePanel, Split } from './Panel'
 import { MakeTaskButton } from './TaskPanel'
 import { BotAvatar, CLOSE, DOTS, Icon, PENCIL, ThinkingBlock, botColor, cleanTaskText, isTaskPrompt, nf, roleLabel, useMedia } from './ui'
@@ -47,19 +51,21 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
   const [conn, setConn] = useState<SseState>('open')
   const [queue, setQueue] = useState<{ text: string; kb: string[] }[]>([])
   const [problem, setProblem] = useState<Problem>(null)
-  const [draft, setDraft] = useState('')
-  const kb = useKbTray(draft)
+  const composer = useRef<ChatComposerHandle>(null)
   const [showThink, setShowThink] = useState(readThink)
   const [more, setMore] = useState(false)
   const moreBtn = useRef<HTMLButtonElement>(null)
   const sidRef = useRef(sid)
   const ownSid = useRef<string | undefined>(undefined) // a session this view created itself: already on screen, do not reload
   const live = useRef('') // key of the assistant message being filled
+  const runIdRef = useRef('') // the same value as run?.id, for callbacks that must not change identity per render
+  useEffect(() => {
+    runIdRef.current = run?.id ?? ''
+  }, [run?.id])
   const unstream = useRef<(() => void) | null>(null)
   const epoch = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
-  const box = useRef<HTMLTextAreaElement>(null)
   const active = sessions.find((s) => s.id === sid)
 
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     return () => viewing('')
   }, [bot.id, sid, viewing])
 
-  const edit = (key: string, fn: (m: ChatMessage) => ChatMessage) => setMessages((cur) => cur.map((m) => (m.key === key ? fn(m) : m)))
+  const edit = useCallback((key: string, fn: (m: ChatMessage) => ChatMessage) => setMessages((cur) => cur.map((m) => (m.key === key ? fn(m) : m))), [])
 
   // Durations come from /thinking; a message only gets one when its reasoning text matches exactly one run.
   function loadTimes(forSid: string | undefined) {
@@ -180,7 +186,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
       setRun(null)
       setMessages((cur) => cur.filter((m) => m.key !== u.key && m.key !== a.key))
       setProblem({ text: errText(e), upgrade: e instanceof ApiError && e.upgrade })
-      setDraft((d) => d || text)
+      composer.current?.restore(text)
     }
   }
 
@@ -283,12 +289,6 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     const el = scroller.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
   }, [messages, queue])
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = Math.min(el.scrollHeight, 200) + 'px'
-  }, [draft])
 
   function toggleThink() {
     const v = !showThink
@@ -300,36 +300,41 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     }
   }
 
-  function send() {
-    const text = draft.trim()
-    if (!text) return
-    setDraft('')
+  // A message from the composer: it goes out now, or waits its turn behind the run in flight.
+  function sendMessage(text: string, kbIds: string[]) {
     askNotify()
-    const ids = kb.take()
-    if (run) setQueue((q) => [...q, { text, kb: ids }])
-    else void startRun(text, ids)
+    if (run) setQueue((q) => [...q, { text, kb: kbIds }])
+    else void startRun(text, kbIds)
   }
 
-  // Sends text to the running agent now. From the composer (no argument) it uses the draft; from a queued chip it uses that chip's text.
-  async function steer(queuedAt?: number) {
-    const fromQueue = queuedAt !== undefined
-    const text = fromQueue ? queue[queuedAt]?.text : draft.trim()
-    if (!text || !run) return
-    if (fromQueue) setQueue((q) => q.filter((_, n) => n !== queuedAt))
-    else setDraft('')
-    if (!run.id) return setQueue((q) => [...q, { text, kb: [] }])
+  // Sends text to the running agent now. `false` means it did not go out, so the composer puts the text back.
+  async function steerText(text: string): Promise<boolean> {
+    if (!text || !run) return false
+    if (!run.id) {
+      setQueue((q) => [...q, { text, kb: [] }])
+      return true
+    }
     try {
       await api.steerRun(run.id, text)
       edit(live.current, (m) => ({ ...m, notes: [...(m.notes ?? []), text] }))
+      return true
     } catch (e) {
       // 409: the bot already finished, so the message goes out as a new one.
-      if (e instanceof ApiError && e.status === 409) setQueue((q) => [...q, { text, kb: [] }])
-      else {
-        setProblem({ text: errText(e) })
-        if (fromQueue) setQueue((q) => [{ text, kb: [] }, ...q])
-        else setDraft(text)
+      if (e instanceof ApiError && e.status === 409) {
+        setQueue((q) => [...q, { text, kb: [] }])
+        return true
       }
+      setProblem({ text: errText(e) })
+      return false
     }
+  }
+
+  // A queued chip's "Kirim sekarang": it leaves the queue and comes back at the front if it could not be delivered.
+  async function steerQueued(i: number) {
+    const text = queue[i]?.text
+    if (!text || !run) return
+    setQueue((q) => q.filter((_, n) => n !== i))
+    if (!(await steerText(text))) setQueue((q) => [{ text, kb: [] }, ...q])
   }
 
   async function stopRun() {
@@ -341,31 +346,37 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     }
   }
 
-  async function approve(m: ChatMessage, deny: boolean) {
-    const a = m.approval
-    if (!a || !run?.id) return
-    const choice = deny
-      ? (a.choices.find((c) => /deny|tolak|reject|no/i.test(c)) ?? 'deny')
-      : (a.choices.find((c) => /once|allow|izin|approve|yes/i.test(c)) ?? a.choices[0] ?? 'once')
-    edit(m.key, (x) => ({ ...x, approval: undefined }))
-    try {
-      await api.approve(run.id, choice)
-    } catch (e) {
-      edit(m.key, (x) => ({ ...x, approval: a }))
-      setProblem({ text: errText(e) })
-    }
-  }
+  // Approval and clarification answers keep a stable identity so a streamed delta re-renders one message row, not all.
+  const approve = useCallback(
+    async (m: ChatMessage, deny: boolean) => {
+      const a = m.approval
+      if (!a || !runIdRef.current) return
+      const choice = deny
+        ? (a.choices.find((c) => /deny|tolak|reject|no/i.test(c)) ?? 'deny')
+        : (a.choices.find((c) => /once|allow|izin|approve|yes/i.test(c)) ?? a.choices[0] ?? 'once')
+      edit(m.key, (x) => ({ ...x, approval: undefined }))
+      try {
+        await api.approve(runIdRef.current, choice)
+      } catch (e) {
+        edit(m.key, (x) => ({ ...x, approval: a }))
+        setProblem({ text: errText(e) })
+      }
+    },
+    [edit],
+  )
 
-  async function answer(m: ChatMessage, text: string) {
-    const c = m.clarify
-    if (!c || !run?.id) return
-    try {
-      await api.clarify(run.id, text)
-      edit(m.key, (x) => ({ ...x, clarify: undefined }))
-    } catch (e) {
-      setProblem({ text: errText(e) })
-    }
-  }
+  const answer = useCallback(
+    async (m: ChatMessage, text: string) => {
+      if (!m.clarify || !runIdRef.current) return
+      try {
+        await api.clarify(runIdRef.current, text)
+        edit(m.key, (x) => ({ ...x, clarify: undefined }))
+      } catch (e) {
+        setProblem({ text: errText(e) })
+      }
+    },
+    [edit],
+  )
 
   const running = !!run
   const asked = useVisibleActions((a) => !!sid && a.source?.session_id === sid) // cards for what this agent asked in this chat
@@ -494,8 +505,8 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
               showThink={showThink}
               live={running && i === messages.length - 1 && m.role === 'assistant'}
               reconnecting={conn === 'retry' && running && i === messages.length - 1}
-              onApprove={(deny) => void approve(m, deny)}
-              onAnswer={(t) => answer(m, t)}
+              onApprove={approve}
+              onAnswer={answer}
             />
           ))}
           {sessionFiles.length > 0 && !messages.some((m) => m.attachments?.length) && (
@@ -517,7 +528,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
               <li key={i} className="queue-row">
                 <span className="queue-text">{t.text}</span>
                 <small>Menunggu giliran</small>
-                <button type="button" className="btn link" disabled={!run?.id} onClick={() => void steer(i)} title={STEER_TIP}>
+                <button type="button" className="btn link" disabled={!run?.id} onClick={() => void steerQueued(i)} title={STEER_TIP}>
                   Kirim sekarang
                 </button>
                 <button type="button" className="icon-btn tiny" aria-label="Hapus pesan ini dari antrean" onClick={() => setQueue((q) => q.filter((_, n) => n !== i))}>
@@ -537,51 +548,15 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
             )}
           </p>
         )}
-        <form
-          className="composer"
-          onSubmit={(e) => {
-            e.preventDefault()
-            send()
-          }}
-        >
-          <KbTrayView kb={kb} />
-          <label className="sr" htmlFor="msg">
-            Pesan untuk {bot.name}
-          </label>
-          <textarea
-            id="msg"
-            ref={box}
-            rows={1}
-            value={draft}
-            placeholder={running ? RUNNING_PLACEHOLDER : `Tulis pesan untuk ${bot.name}`}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                if (running && isSteerKey(e)) void steer()
-                else send()
-              }
-            }}
-          />
-          <div className="composer-actions">
-            <KbAttach kb={kb} />
-            {running && (
-              <>
-                <button type="button" className="btn stop" onClick={() => void stopRun()} disabled={!run?.id}>
-                  <span className="square" aria-hidden="true" />
-                  Berhenti
-                </button>
-                <button type="button" className="btn soft" onClick={() => void steer()} disabled={!draft.trim()} title={STEER_TIP}>
-                  Kirim sekarang <kbd>{STEER_KEY}</kbd>
-                </button>
-              </>
-            )}
-            <button type="submit" className="btn primary" disabled={!draft.trim()}>
-              {running ? <>Kirim setelah selesai <kbd>Enter</kbd></> : 'Kirim'}
-            </button>
-          </div>
-        </form>
-        <p className="composer-note">{running ? RUNNING_HINT : 'Enter untuk kirim, Shift+Enter untuk baris baru.'}</p>
+        <ChatComposer
+          handleRef={composer}
+          botName={bot.name}
+          running={running}
+          canStop={!!run?.id}
+          onSend={sendMessage}
+          onSteer={steerText}
+          onStop={() => void stopRun()}
+        />
       </div>
     </section>
     </Split>
@@ -601,15 +576,16 @@ function csFromText(text: string): Cs21 | null {
   }
 }
 
-function Message(p: {
+// Memoised: a delta edits one message object, so only that row re-renders; a keystroke never reaches it.
+const Message = memo(function Message(p: {
   m: ChatMessage
   bot: Bot
   model?: string
   showThink: boolean
   live: boolean
   reconnecting: boolean
-  onApprove: (deny: boolean) => void
-  onAnswer: (text: string) => Promise<void>
+  onApprove: (m: ChatMessage, deny: boolean) => void
+  onAnswer: (m: ChatMessage, text: string) => Promise<void>
 }) {
   const { m, bot, live } = p
   const { bots } = useData()
@@ -688,16 +664,16 @@ function Message(p: {
             <p className="approval-title">Pegawai meminta izin</p>
             <p>{m.approval.description || 'Pegawai ingin menjalankan satu tindakan.'}</p>
             <div className="approval-actions">
-              <button className="btn primary" onClick={() => p.onApprove(false)}>
+              <button className="btn primary" onClick={() => p.onApprove(m, false)}>
                 Izinkan sekali
               </button>
-              <button className="btn soft" onClick={() => p.onApprove(true)}>
+              <button className="btn soft" onClick={() => p.onApprove(m, true)}>
                 Tolak
               </button>
             </div>
           </div>
         )}
-        {m.clarify && <ClarifyCard key={m.clarify.request_id} c={m.clarify} onAnswer={p.onAnswer} />}
+        {m.clarify && <ClarifyCard key={m.clarify.request_id} c={m.clarify} onAnswer={(t) => p.onAnswer(m, t)} />}
         {m.notes?.map((n, i) => (
           <p key={i} className="meta">
             Anda mengarahkan: {n}
@@ -718,4 +694,4 @@ function Message(p: {
       </div>
     </div>
   )
-}
+})
