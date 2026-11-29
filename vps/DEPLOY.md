@@ -83,6 +83,9 @@ Yang perlu diketahui:
   `apply_security_hardening.py`; jangan edit langsung di server). Berkas itu memuat `gzip_static`, header cache
   `/assets/` (1 tahun, immutable), `index.html` `no-cache`, MIME `font/woff2`, dan proxy `/bff` tanpa buffering.
   Perubahan vhost baru berlaku setelah salah satu skrip itu dijalankan dan `sudo nginx -t` lolos.
+  Di server ini `sites-enabled/default` adalah **file biasa, bukan symlink**: yang dibaca nginx adalah file itu,
+  jadi salin ke `sites-available/default` **dan** `sites-enabled/default` (skrip sudah melakukannya).
+  Berkas vhost tidak boleh memuat kunci atau rahasia apa pun; nginx tidak menyuntik kunci layanan ke BFF.
 - Bila skrip tidak bisa dipakai, pulihkan dari backup di server (lihat di bawah) dan laporkan.
 
 ## Backup dan retensi

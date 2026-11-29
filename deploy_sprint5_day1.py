@@ -66,7 +66,8 @@ def main():
         f.write(nginx_conf)
     sftp.close()
 
-    ssh.exec_command("sudo cp /tmp/nginx_default_s5 /etc/nginx/sites-available/default && sudo nginx -t")
+    # sites-enabled/default on this server is a regular file, not a symlink: write both so the active one changes.
+    ssh.exec_command("sudo cp /tmp/nginx_default_s5 /etc/nginx/sites-available/default && sudo cp /tmp/nginx_default_s5 /etc/nginx/sites-enabled/default && sudo nginx -t")
     ssh.exec_command("sudo systemctl reload nginx")
 
     # 7. Restart BFF daemon on VPS

@@ -55,7 +55,8 @@ def main():
         f.write(nginx_site)
     sftp.close()
 
-    stdin, stdout, stderr = ssh.exec_command("sudo cp /tmp/nginx_default /etc/nginx/sites-available/default && sudo nginx -t")
+    # sites-enabled/default on this server is a regular file, not a symlink: write both so the active one changes.
+    stdin, stdout, stderr = ssh.exec_command("sudo cp /tmp/nginx_default /etc/nginx/sites-available/default && sudo cp /tmp/nginx_default /etc/nginx/sites-enabled/default && sudo nginx -t")
     t_out = stdout.read().decode('utf-8')
     t_err = stderr.read().decode('utf-8')
     print("Nginx syntax test:", t_out, t_err)
