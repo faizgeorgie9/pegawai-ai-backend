@@ -16,6 +16,39 @@ npm run build               # tsc --noEmit + vite build
 `npm run dev:mock` tetap **butuh BFF hidup**: login, daftar pegawai, dan halaman dasar dibaca dari BFF.
 Mode contoh hanya menjawab endpoint baru dan menambahkan field baru pada jawaban BFF.
 
+## Uji & batas ukuran
+
+```bash
+npm test            # Vitest + jsdom; tidak perlu BFF, server, atau Postgres
+npm run build       # jalankan dulu: size-limit membaca hasil build
+npm run check:size  # pemeriksaan anggaran ukuran (gzip)
+```
+
+`npm test` memuat regresi untuk temuan code review `bd17731`: antrean Pelanggan lintas akun
+(jawaban basi 200/401, 404 terminal, penyidik sekali untuk akun tanpa pegawai CS), kegagalan
+pemuatan akhir di Mulai, Ambil alih/Kembalikan di Pelanggan, daftar cara kerja khusus, kembali dari
+halaman izin Aplikasi lewat `hashchange`, klik ulang filter Output, pratinjau PDF yang menolak isi
+non-PDF, pratinjau Instagram (video carousel, URL blob setelah unmount), dan berkas tugas yang baru
+selesai saat panel terbuka. Setiap tes memalsukan `./bff`/`./data` lewat `vi.mock`; keadaan modul
+seperti antrean handover diisolasi dengan `vi.resetModules()`. Tes berjalan di jsdom, jadi perilaku
+khusus browser (mis. Chromium menutup dialog bersarang dengan satu Escape) tidak diuji di sini.
+
+Batas ukuran ada di `.size-limit.json`. Angkanya adalah ukuran terukur + sekitar 10% ruang, supaya
+kenaikan kecil tidak langsung menggagalkan pemeriksaan:
+
+| Bagian | Batas (gzip) | Terukur |
+|---|---|---|
+| entry `index` JS + CSS | 19 kB | ±17,3 kB |
+| vendor `react` | 74,5 kB | ±67,4 kB |
+| vendor `markdown` | 53 kB | ±48,1 kB |
+| rute `connections` (Aplikasi) | 30 kB | ±26,8 kB |
+| rute `ChatLayout` | 20,7 kB | ±18,7 kB |
+| rute `Dashboard` (Beranda) | 5 kB | ±4,5 kB |
+
+`npm run check:size` tidak membangun ulang. Setelah mengubah kode, jalankan `npm run build` lebih
+dulu agar `dist/` cocok. Bila sebuah chunk memang perlu tumbuh, ukur ulang, naikkan angka di
+`.size-limit.json`, dan jelaskan alasannya di PR — jangan menaikkan tanpa pengukuran.
+
 ## Mode contoh (`dev:mock`)
 
 Saat aktif, pojok kiri bawah menampilkan lencana **“Mode contoh: data palsu”** (`role="status"`).

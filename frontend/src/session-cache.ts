@@ -33,6 +33,12 @@ export function forgetReads(...keys: string[]): void {
   for (const k of keys) store.delete(k)
 }
 
+// Drops every read, in flight ones included. A session that ended (401, logout) must not leave reads that
+// were started for it behind; a late reply cannot put its entry back because the entry is already gone.
+export function clearReads(): void {
+  store.clear()
+}
+
 // Starts a slow read while the pointer or keyboard focus is still on the menu link, so the click
 // lands on data instead of an empty page. Attached once per selector *and purpose* (the data attribute
 // survives HMR): two purposes on the same link (warming the code chunk, warming the data) each need

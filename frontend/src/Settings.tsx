@@ -13,6 +13,7 @@ import './workspace.css'
 import { cachedRead, onLinkIntent } from './session-cache'
 import { Switch } from './ws-common'
 import { AiAccounts } from './ai-accounts'
+import { useFeatures } from './features'
 
 // #/pengaturan/<bagian>. Left: the sections (a scrolling row on small screens). Right: the section, one sentence per option.
 const SECTIONS = [
@@ -27,7 +28,10 @@ const SECTIONS = [
 const ZONES: [string, string][] = [['Asia/Jakarta', 'WIB (Asia/Jakarta)'], ['Asia/Makassar', 'WITA (Asia/Makassar)'], ['Asia/Jayapura', 'WIT (Asia/Jayapura)']]
 
 export default function Settings({ section }: { section?: string }) {
-  const cur = SECTIONS.find((s) => s.id === section)?.id ?? 'umum'
+  const features = useFeatures()
+  // Akun AI is hidden until the backend serves /ai-accounts; the rest of Pengaturan is unchanged.
+  const sections = SECTIONS.filter((s) => s.id !== 'akun-ai' || features.aiAccounts)
+  const cur = sections.find((s) => s.id === section)?.id ?? 'umum'
   const nav = useRef<HTMLElement>(null)
   // On a phone the tab row scrolls sideways; keep the open section's tab out from under the edge fade.
   useEffect(() => {
@@ -42,7 +46,7 @@ export default function Settings({ section }: { section?: string }) {
       <PageHead title="Pengaturan" sub="Atur ruang kerja Anda." />
       <div className="set-layout">
         <nav ref={nav} className="set-nav" aria-label="Bagian pengaturan">
-          {SECTIONS.map((s) => (
+          {sections.map((s) => (
             <a key={s.id} href={`#/pengaturan/${s.id}`} aria-current={s.id === cur ? 'page' : undefined} aria-label={s.label}>
               {s.id === 'paket' ? (
                 <>

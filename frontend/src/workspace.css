@@ -71,6 +71,27 @@
 .plain-answer > header { background: var(--plain-bg); }
 .cs-top { display: flex; gap: 6px; flex-wrap: wrap; }
 
+/* Task panel (TaskPanel.tsx): the detail dialog opened from Jadwal & tugas. Its CSS lives here with the board. */
+.tp { gap: var(--s-3); }
+.tp h3 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.tp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+.tp-line { margin: 0; color: var(--muted); }
+.tp-line.wait { color: var(--st-wait-ink); font-weight: 500; }
+.tp-sec { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.tp-sec > * { max-width: 100%; }
+.tp-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-edit { display: flex; flex-direction: column; gap: var(--s-3); }
+.tp-edit .field input, .tp-edit .field select, .tp-edit .field textarea, .tp-reply textarea { width: 100%; }
+.tp-kids, .tp-thread, .tp-hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); width: 100%; }
+.tp-kids li, .tp-thread li { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-3); border-radius: var(--radius-control); background: var(--raised); }
+.tp-thread li[data-me] { background: var(--active); }
+.tp-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-reply { display: flex; flex-direction: column; gap: var(--s-2); width: 100%; align-items: flex-end; }
+.tp-acts { flex-wrap: wrap; }
+/* "Hasil terakhir" reads at body size, like the instructions above it. */
+.tp-result { width: 100%; min-width: 0; }
+.tp-result .md, .tp-result .md p { font-size: var(--t-body); }
+
 /* CS */
 .cs-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s-5); align-items: start; }
 .cs-conv, .cs-result { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

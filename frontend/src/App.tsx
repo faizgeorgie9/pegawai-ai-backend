@@ -4,12 +4,13 @@ import { useActions } from './actions'
 import { isAdminRole, setAuthRole, useAdminMode, useIsAdmin } from './adminMode'
 import { ApiError, api, canWhatsApp, errText, onSessionEnd } from './bff'
 import type { AuthUser } from './bff'
-import { DataProvider, useData } from './data'
+import { DataProvider, useData, warmBerandaReads } from './data'
+import { resetFeatures, useFeatures, warmFeatures } from './features'
 import { useHandoverQueue } from './handover'
 import { LoginModal } from './LoginModal'
-import { botPath, go, groupPath, useRoute } from './router'
+import { botPath, go, groupPath, parse, useRoute } from './router'
 import type { Route } from './router'
-import { onLinkIntent } from './session-cache'
+import { clearReads, onLinkIntent } from './session-cache'
 import { BotAvatar, CLOSE, ErrorLine, I, Icon, MENU, elapsed } from './ui'
 import { Loading } from './ui-basic'
 
@@ -68,6 +69,22 @@ const pageFallback = (
   </section>
 )
 
+// A gated screen opened by an old link or a typed address while the backend does not serve it yet. It is not an
+// error: just a plain statement and the way back home.
+function FeatureOff() {
+  return (
+    <section className="page">
+      <div className="empty" style={{ margin: '12vh auto 0' }}>
+        <h1>Fitur ini belum tersedia.</h1>
+        <p>Fitur ini belum bisa dipakai di ruang kerja Anda.</p>
+        <a className="btn soft" href="#/">
+          Kembali ke Beranda
+        </a>
+      </div>
+    </section>
+  )
+}
+
 const TOKEN_KEY = 'pegawai_ai_token'
 const SESSION_ENDED = 'Sesi Anda berakhir, silakan masuk lagi.'
 // Routes behind the Admin sidebar group. A member is sent back to Beranda instead of seeing them.
@@ -95,9 +112,17 @@ const storedToken = () => {
 
 // Beranda is the default screen and its chunk carries the page stylesheets it needs. Starting that chunk
 // while the stored session is validated lets the first frame paint as soon as the data is in, instead of
-// paying for one more round trip after it. Only on the home route and only with a token, so Login and a
-// direct link to another screen fetch nothing extra.
-if (storedToken() && (location.hash === '' || location.hash === '#' || location.hash === '#/')) void import('./Dashboard')
+// paying for one more round trip after it. The page's own reads (task board, knowledge items, connections)
+// start in the same moment, beside /auth/me, so the guide and both panels fill in parallel with validation
+// rather than one round trip behind it. Only on the home route and only with a token, so Login and a direct
+// link to another screen fetch nothing extra. A 401 clears the session and these reads with it.
+const bootBeranda = !!storedToken() && parse(location.hash).name === 'home'
+if (bootBeranda) {
+  void import('./Dashboard')
+  warmBerandaReads()
+}
+// The gated-entry check runs beside the boot screen's token validation, not after the shell mounts.
+if (storedToken()) warmFeatures()
 
 // Everything this browser kept about the signed-in account goes on logout, so the next account starts clean.
 function clearSession() {
@@ -111,6 +136,8 @@ function clearSession() {
     /* private mode: nothing persisted */
   }
   setAuthRole(null)
+  clearReads() // a session that ended drops what it read, so nothing is served to the next account
+  resetFeatures() // the next account starts with its own menu, never the previous one's
 }
 
 // The app is only mounted after the stored session is validated, so no data or event stream is fetched before login.
@@ -234,6 +261,7 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
   const { conn, toasts, dismissToast, notifyAsk, answerNotify, dialog } = useData()
   const [drawer, setDrawer] = useState(false)
   const isAdmin = useIsAdmin()
+  const features = useFeatures()
 
   useEffect(() => setDrawer(false), [route])
 
@@ -320,9 +348,10 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
             {isAdmin && route.name === 'marketing' && <Marketing />}
             {isAdmin && route.name === 'cs' && <CS />}
             {isAdmin && route.name === 'uji' && <Uji />}
-            {route.name === 'pengaturan' && <Settings section={route.section} />}
-            {route.name === 'output' && <Output />}
-            {route.name === 'pelanggan' && <Pelanggan id={route.id} />}
+            {route.name === 'pengaturan' && !features.ready && pageFallback}
+            {route.name === 'pengaturan' && features.ready && (route.section === 'akun-ai' && !features.aiAccounts ? <FeatureOff /> : <Settings section={route.section} />)}
+            {route.name === 'output' && (!features.ready ? pageFallback : features.output ? <Output /> : <FeatureOff />)}
+            {route.name === 'pelanggan' && (!features.ready ? pageFallback : features.pelanggan ? <Pelanggan id={route.id} /> : <FeatureOff />)}
             {isAdmin && route.name === 'mulai' && <Mulai />}
           </Suspense>
         </RouteBoundary>
@@ -375,14 +404,19 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
 // is readable); the Admin group (developer and QA screens) belongs to admin roles and can be decluttered with
 // the Mode admin switch. Members are redirected away from those routes in Shell.
 function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUser: AuthUser | null; onLogout: () => void; onClose: () => void }) {
-  const { settings, bots } = useData()
+  const { settings, bots, loadState } = useData()
   // The Sidebar is where the Pelanggan entry is decided. With a CS employee on the list the queue also feeds
   // the badge, so it polls; without one the entry is hidden and the first read is only a probe: if the endpoint
   // answers (a staff member may not see the employees they hand over to) the entry appears and polling starts,
   // and if it does not exist it is not asked again this session.
   const hasCs = bots.some(canWhatsApp)
   const hv = useHandoverQueue(hasCs)
-  const showPelanggan = hasCs || hv.ready
+  const features = useFeatures()
+  const showPelanggan = features.pelanggan && (hasCs || hv.ready)
+  // The menu paints its final shape once: the account's own data has landed (the CS employee decides whether
+  // Pelanggan belongs) and the gated entries are decided. No item is inserted after the first paint, so the
+  // links never move under the pointer.
+  const navReady = features.ready && loadState !== 'loading' && (!features.pelanggan || hasCs || hv.settled)
   const admin = useAdminMode()
   const waiting = useActions().filter((a) => a.status === 'pending').length // risky agent actions (delete a file, send an email) waiting for the user
   return (
@@ -401,59 +435,74 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
       </div>
 
       <nav className="side-scroll" aria-label="Halaman">
-        <NavGroup>
-          <NavItem href="#/" icon={I.home} current={route.name === 'home'} badge={waiting}>
-            Beranda
-          </NavItem>
-          <NavItem href="#/grup" icon={I.group} current={route.name === 'grup-list' || route.name === 'grup'}>
-            Tim
-          </NavItem>
-          <NavItem href="#/chat" icon={I.chat} current={route.name === 'chat' || route.name === 'bot'}>
-            Chat
-          </NavItem>
-          {showPelanggan && (
-            <NavItem href="#/pelanggan" icon={I.support} current={route.name === 'pelanggan'} badge={hv.counts.needs_human} badgeLabel="pelanggan menunggu manusia">
-              Pelanggan
-            </NavItem>
-          )}
-          <NavItem href="#/kanban" icon={I.board} current={route.name === 'kanban'}>
-            Jadwal &amp; tugas
-          </NavItem>
-          <NavItem href="#/output" icon={I.output} current={route.name === 'output'}>
-            Output
-          </NavItem>
-          <NavItem href="#/pengetahuan" icon={I.book} current={route.name === 'pengetahuan'}>
-            Pengetahuan
-          </NavItem>
-          <NavItem href="#/aplikasi" icon={I.apps} current={route.name === 'aplikasi'}>
-            Aplikasi
-          </NavItem>
-          <NavItem href="#/pengaturan" icon={I.settings} current={route.name === 'pengaturan'}>
-            Pengaturan
-          </NavItem>
-        </NavGroup>
+        {navReady ? (
+          <>
+            <NavGroup>
+              <NavItem href="#/" icon={I.home} current={route.name === 'home'} badge={waiting}>
+                Beranda
+              </NavItem>
+              <NavItem href="#/grup" icon={I.group} current={route.name === 'grup-list' || route.name === 'grup'}>
+                Tim
+              </NavItem>
+              <NavItem href="#/chat" icon={I.chat} current={route.name === 'chat' || route.name === 'bot'}>
+                Chat
+              </NavItem>
+              {showPelanggan && (
+                <NavItem href="#/pelanggan" icon={I.support} current={route.name === 'pelanggan'} badge={hv.counts.needs_human} badgeLabel="pelanggan menunggu manusia">
+                  Pelanggan
+                </NavItem>
+              )}
+              <NavItem href="#/kanban" icon={I.board} current={route.name === 'kanban'}>
+                Jadwal &amp; tugas
+              </NavItem>
+              {features.output && (
+                <NavItem href="#/output" icon={I.output} current={route.name === 'output'}>
+                  Output
+                </NavItem>
+              )}
+              <NavItem href="#/pengetahuan" icon={I.book} current={route.name === 'pengetahuan'}>
+                Pengetahuan
+              </NavItem>
+              <NavItem href="#/aplikasi" icon={I.apps} current={route.name === 'aplikasi'}>
+                Aplikasi
+              </NavItem>
+              <NavItem href="#/pengaturan" icon={I.settings} current={route.name === 'pengaturan'}>
+                Pengaturan
+              </NavItem>
+            </NavGroup>
 
-        {admin && (
-          <NavGroup label="Admin">
-            <NavItem href="#/marketing" team="marketing" icon={I.marketing} current={route.name === 'marketing'}>
-              Marketing (formulir)
-            </NavItem>
-            <NavItem href="#/cs" team="customer_support" icon={I.support} current={route.name === 'cs'}>
-              Layanan pelanggan
-            </NavItem>
-            <NavItem href="#/agen" icon={I.agent} current={route.name.startsWith('agen')}>
-              Agen
-            </NavItem>
-            <NavItem href="#/tools" icon={I.skills} current={route.name === 'tools' || route.name === 'computer-use'}>
-              Kemampuan
-            </NavItem>
-            <NavItem href="#/uji" icon={I.test} current={route.name === 'uji'}>
-              Evaluasi
-            </NavItem>
-            <NavItem href="#/aktivitas" icon={I.log} current={route.name === 'aktivitas'}>
-              Aktivitas
-            </NavItem>
-          </NavGroup>
+            {admin && (
+              <NavGroup label="Admin">
+                <NavItem href="#/marketing" team="marketing" icon={I.marketing} current={route.name === 'marketing'}>
+                  Marketing (formulir)
+                </NavItem>
+                <NavItem href="#/cs" team="customer_support" icon={I.support} current={route.name === 'cs'}>
+                  Layanan pelanggan
+                </NavItem>
+                <NavItem href="#/agen" icon={I.agent} current={route.name.startsWith('agen')}>
+                  Agen
+                </NavItem>
+                <NavItem href="#/tools" icon={I.skills} current={route.name === 'tools' || route.name === 'computer-use'}>
+                  Kemampuan
+                </NavItem>
+                <NavItem href="#/uji" icon={I.test} current={route.name === 'uji'}>
+                  Evaluasi
+                </NavItem>
+                <NavItem href="#/aktivitas" icon={I.log} current={route.name === 'aktivitas'}>
+                  Aktivitas
+                </NavItem>
+              </NavGroup>
+            )}
+          </>
+        ) : (
+          // Same slot, same footer: bars are replaced by links without moving anything around them.
+          <div className="skel" role="status" aria-label="Menyiapkan menu">
+            <div className="skel-body" aria-hidden="true">
+              {[64, 52, 58, 72, 60, 68, 54, 62].map((w, i) => (
+                <span key={i} className="skel-bar" style={{ width: `${w}%`, marginLeft: 8 }} />
+              ))}
+            </div>
+          </div>
         )}
       </nav>
 

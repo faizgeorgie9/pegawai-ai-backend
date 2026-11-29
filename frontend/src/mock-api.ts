@@ -19,6 +19,7 @@ const HV_KEY = 'pa.mock.handover'
 const FRESH_KEY = 'pa.mock.fresh'
 
 const DEFAULTS: Record<string, string> = {
+  features: 'on', // on | off | partial: which gated screens the mock pretends the BFF serves
   attachments: 'ok', // ok | empty | gone | slow | huge
   artifactLink: 'on', // on | off
   skills: 'list', // list | empty | full | staff | fail | slowscan
@@ -62,6 +63,15 @@ function latency(): number {
 async function wait(ms = latency()): Promise<void> {
   if (!ms) return
   await new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+}
+
+// The same keys `GET /api/features` will publish (frontend/src/features.ts, docs-kaf/sprint6/kontrak-tambahan-fe-platform.md K6).
+const FEATURE_ON: Record<string, boolean> = { output: true, pelanggan: true, ai_accounts: true, telegram: true, skill_files: true, social: true }
+const FEATURE_OFF: Record<string, boolean> = { output: false, pelanggan: false, ai_accounts: false, telegram: false, skill_files: false, social: false }
+const FEATURE_PARTIAL: Record<string, boolean> = { output: true, pelanggan: false, ai_accounts: true, telegram: true, skill_files: false, social: false }
+export function mockFeatures(): Record<string, boolean> {
+  const s = sc('features')
+  return s === 'off' ? FEATURE_OFF : s === 'partial' ? FEATURE_PARTIAL : FEATURE_ON
 }
 
 // A quiet badge, so sample data is never mistaken for real data.
@@ -112,6 +122,7 @@ if (typeof window !== 'undefined') {
       localStorage.removeItem(LATENCY_KEY)
       localStorage.removeItem(HV_KEY)
       localStorage.removeItem(FRESH_KEY)
+      sessionStorage.removeItem('pa.features') // a real-mode session's probe answers must not outlive the scenario
     },
     latency(ms) {
       localStorage.setItem(LATENCY_KEY, String(Math.max(0, ms)))
@@ -1163,6 +1174,32 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
   const b = raw(body)
   const m = method.toUpperCase()
   const seg = p.split('/').filter(Boolean).map(decodeURIComponent)
+
+  // K6: the eventual `GET /api/features`. Mock mode reads the same scenario from features.ts; answering it here
+  // keeps the dev server honest for a direct fetch too.
+  if (m === 'GET' && seg.length === 1 && seg[0] === 'features') return answer(mockFeatures())
+
+  // With a gap scenario the gated endpoints really are gone, so a screen that forgot its gate fails visibly
+  // instead of looking fine against sample data.
+  const gated =
+    seg[0] === 'artifacts' ||
+    seg[0] === 'conversations' ||
+    seg[0] === 'ai-accounts' ||
+    seg[0] === 'social' ||
+    (seg[0] === 'agents' && seg[2] === 'telegram') ||
+    (seg[0] === 'agents' && seg[2] === 'skill-files') ||
+    ((seg[0] === 'connections') && (seg[1] === 'instagram' || seg[1] === 'canva'))
+  if (gated) {
+    const keys = mockFeatures()
+    const key =
+      seg[0] === 'artifacts' ? 'output'
+      : seg[0] === 'conversations' ? 'pelanggan'
+      : seg[0] === 'ai-accounts' ? 'ai_accounts'
+      : seg[0] === 'social' || seg[0] === 'connections' ? 'social'
+      : seg[2] === 'telegram' ? 'telegram'
+      : 'skill_files'
+    if (keys[key] !== true) throw notFound()
+  }
 
   // R1 artifacts
   if (m === 'POST' && seg[0] === 'artifacts' && seg[2] === 'link') {

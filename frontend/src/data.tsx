@@ -63,6 +63,22 @@ const csPreview = (m: unknown): string | undefined => {
   return typeof x?.structured?.customer_reply_draft === 'string' ? x.structured.customer_reply_draft : x?.workflow === 'cs' ? 'draf balasan belum terstruktur' : undefined
 }
 
+// The three reads Beranda's first frame waits on: the guide's steps and both task panels. They are shared
+// through `cachedRead` with the boot-time warm-up in App.tsx, so the warm-up and the mounted page are one
+// request, not two.
+export const readBoard = () => cachedRead('tasks-board', () => api.tasksBoard({}))
+export const readKb = () => cachedRead('kb-items', () => api.kbItems())
+export const readConnections = () => cachedRead('connections', () => api.connections())
+
+// Starts those reads beside /auth/me instead of one round trip behind it. App.tsx calls this only when a
+// stored token exists and the hash is Beranda. If the session turns out to be invalid, clearSession() drops
+// the cache, so nothing read here can reach the login screen or the next account.
+export function warmBerandaReads(): void {
+  void readBoard().catch(() => {})
+  void readKb().catch(() => {})
+  void readConnections().catch(() => {})
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const [loadState, setLoadState] = useState<Data['loadState']>('loading')
   const [error, setError] = useState('')

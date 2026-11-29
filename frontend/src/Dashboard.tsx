@@ -4,12 +4,11 @@ import { useVisibleActions } from './actions'
 import { useAdminMode, useIsAdmin } from './adminMode'
 import { api } from './bff'
 import type { ToolsInfo } from './bff'
-import { useData } from './data'
+import { readBoard, readConnections, readKb, useData } from './data'
 import { HandoverAlert } from './handover-alert'
 import { Onboarding, DEFAULT_NAME, hasName, onboardingClosed } from './Onboarding'
 import type { Step } from './Onboarding'
 import { groupPath } from './router'
-import { cachedRead } from './session-cache'
 import { StartChoice } from './start-choice'
 import { TimAnda } from './TimAnda'
 import { toolLabel } from './steps'
@@ -31,7 +30,7 @@ type Row = { href: string; name: string; detail: string; cap: Cap; label?: strin
 // What waits for the user and what is next, from the task board: the Perlu Anda cards and the queue's scheduled tasks.
 // shortcut: reads the board's first cards of each column (up to 40); a board that long needs its own endpoint.
 async function loadWork() {
-  const board = await api.tasksBoard({})
+  const board = await readBoard()
   const col = (id: string) => board.columns.find((c) => c.id === id)?.cards ?? []
   const plans = board.columns.flatMap((c) => c.cards).filter((c) => c.kind === 'plan')
   const upcoming = col('queue')
@@ -57,9 +56,9 @@ export default function Dashboard() {
   const isAdmin = useIsAdmin()
   const workFn = useCallback(() => loadWork(), [])
   const work = useLoad(workFn)
-  const kbFn = useCallback(() => api.kbItems(), [])
+  const kbFn = useCallback(() => readKb(), [])
   const kb = useLoad(kbFn)
-  const connFn = useCallback(() => cachedRead('connections', () => api.connections()), [])
+  const connFn = useCallback(() => readConnections(), [])
   const conn = useLoad(connFn)
   const recentFn = useCallback(() => api.runs('recent', RECENT_RUNS), [])
   const actFn = useCallback(() => api.activity({ limit: 5 }), [])

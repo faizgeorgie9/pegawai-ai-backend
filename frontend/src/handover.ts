@@ -6,6 +6,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { api, ApiError } from './bff'
 import type { Conversation, ConversationCounts, HandoverReason, HandoverState } from './bff'
 import { useData } from './data'
+import { useFeatureState } from './features'
 
 export const HANDOVER_LABEL: Record<HandoverState, string> = { bot: 'Dijawab pegawai', needs_human: 'Perlu manusia', human: 'Diambil alih' }
 export const HANDOVER_REASON: Record<HandoverReason | '', string> = {
@@ -18,11 +19,12 @@ export const HANDOVER_REASON: Record<HandoverReason | '', string> = {
 }
 export interface HandoverQueue {
   ready: boolean
+  settled: boolean // the first read finished, one way or another: the menu can decide on it
   needs: Conversation[]
   counts: ConversationCounts
 }
 
-let store: HandoverQueue = { ready: false, needs: [], counts: { needs_human: 0, human: 0, bot: 0 } }
+let store: HandoverQueue = { ready: false, settled: false, needs: [], counts: { needs_human: 0, human: 0, bot: 0 } }
 const listeners = new Set<() => void>()
 const getSnapshot = () => store
 const subscribe = (fn: () => void) => {
@@ -56,7 +58,7 @@ async function load() {
   try {
     const page = await api.conversations({ state: 'needs_human', limit: 3 })
     if (gen !== generation) return
-    publish({ ready: true, needs: page.items, counts: page.counts })
+    publish({ ready: true, settled: true, needs: page.items, counts: page.counts })
   } catch (e) {
     if (gen !== generation) return
     // 401/403: this account may not read the queue. 404: the BFF has no queue endpoint (yet). One probe per
@@ -64,12 +66,16 @@ async function load() {
     if (e instanceof ApiError && (e.status === 401 || e.status === 403 || e.status === 404)) {
       denied = true
       stopPolling()
+      publish({ ...store, settled: true })
     }
     /* selain itu diam: angka terakhir tetap tampil */
   } finally {
     // A reply from an ended session must not clear or restart the flags of the current one.
     if (gen === generation) {
       loading = false
+      // The menu only needs to know that the first attempt is over, success or not; a network error must not
+      // leave the whole sidebar waiting on a queue nobody can read.
+      if (!store.settled) publish({ ...store, settled: true })
       if (again) {
         again = false
         void load()
@@ -100,10 +106,14 @@ function stopPolling() {
 export function useHandoverQueue(poll = true): HandoverQueue & { refresh: () => void } {
   const { on } = useData()
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  // Only read the queue while the endpoint exists (features.ts). Unknown or off: no request, so an absent
+  // `/conversations` costs one probe for the whole session instead of one read per screen.
+  const enabled = useFeatureState('pelanggan') === 'on'
 
   // Every signed-in caller joins the session's queue: a staff member may not see the employee list, yet still
   // takes conversations over. One read happens when the first caller arrives; logout ends the session.
   useEffect(() => {
+    if (!enabled) return
     callers++
     if (callers === 1) void load()
     return () => {
@@ -116,14 +126,14 @@ export function useHandoverQueue(poll = true): HandoverQueue & { refresh: () => 
         loading = false
         again = false
         denied = false
-        publish({ ready: false, needs: [], counts: { needs_human: 0, human: 0, bot: 0 } })
+        publish({ ready: false, settled: false, needs: [], counts: { needs_human: 0, human: 0, bot: 0 } })
       }
     }
-  }, [])
+  }, [enabled])
 
   const live = poll || snapshot.ready
   useEffect(() => {
-    if (!live || denied) return
+    if (!enabled || !live || denied) return
     pollers++
     if (pollers === 1) {
       timer = window.setInterval(() => {
@@ -135,8 +145,10 @@ export function useHandoverQueue(poll = true): HandoverQueue & { refresh: () => 
       pollers--
       if (pollers === 0) stopPolling()
     }
-  }, [on, live])
+  }, [on, live, enabled])
 
-  const refresh = useCallback(() => void load(), [])
+  const refresh = useCallback(() => {
+    if (enabled) void load()
+  }, [enabled])
   return { ...snapshot, refresh }
 }

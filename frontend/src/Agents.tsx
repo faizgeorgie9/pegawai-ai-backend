@@ -3,6 +3,7 @@ import { api, canWhatsApp, errText } from './bff'
 import type { Bot, BotDetail, MemoryItem } from './bff'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
+import { probeFeature, useFeatureState } from './features'
 import { agenPath, botPath, go } from './router'
 import { BotAvatar, CHEVRON, COLORS, ErrorLine, Icon, I, LOCK, botColor, cleanTaskText, colorLabel, nf, roleLabel, stamp, teamLabel } from './ui'
 import { AgentSkills } from './skills-ui'
@@ -163,6 +164,11 @@ export function AgentDetail({ id }: { id: string }) {
   const backLabel = admin ? 'Semua agen' : 'Beranda'
   const botFn = useCallback(() => api.bot(id), [id])
   const bot = useLoad(botFn)
+  // Telegram has its own endpoint per agent; the first agent page asks it once, later pages reuse the answer.
+  const telegram = useFeatureState('telegram')
+  useEffect(() => {
+    if (telegram === 'unknown') probeFeature('telegram', id)
+  }, [telegram, id])
   const extraFn = useCallback(
     () =>
       Promise.all([
@@ -190,6 +196,10 @@ export function AgentDetail({ id }: { id: string }) {
   useEffect(() => {
     if (loaded && tab === 'whatsapp' && !allowWhatsApp) setTab('ringkasan')
   }, [loaded, allowWhatsApp, tab])
+  // Telegram is hidden until its endpoint exists: a link that asks for the tab falls back, not into an empty panel.
+  useEffect(() => {
+    if (tab === 'telegram' && telegram === 'off') setTab('ringkasan')
+  }, [tab, telegram])
 
   // A narrow screen shows only part of the tab row; keep the selected tab centred without moving the page.
   useEffect(() => {
@@ -200,7 +210,7 @@ export function AgentDetail({ id }: { id: string }) {
     box.scrollLeft += r.left - b.left - (b.width - r.width) / 2
   }, [tab, bot.state, allowWhatsApp])
 
-  if (bot.state === 'loading') return <section className="page"><Loading text="Memuat pegawai..." shape="page" /></section>
+  if (bot.state === 'loading' || telegram === 'unknown') return <section className="page"><Loading text="Memuat pegawai..." shape="page" /></section>
   if (bot.state === 'error')
     return (
       <section className="page">
@@ -214,7 +224,7 @@ export function AgentDetail({ id }: { id: string }) {
   // instead of waiting for a page reload. The detail snapshot still supplies what the list does not carry (persona).
   const live = bots.find((x) => x.id === id)
   const b = live ? { ...(bot.data as BotDetail), ...live } : (bot.data as BotDetail)
-  const tabs = TABS.filter(([tid]) => tid !== 'whatsapp' || canWhatsApp(b))
+  const tabs = TABS.filter(([tid]) => (tid !== 'whatsapp' || canWhatsApp(b)) && (tid !== 'telegram' || telegram === 'on'))
 
   function onTabKey(e: React.KeyboardEvent) {
     const i = tabs.findIndex(([tid]) => tid === tab)
@@ -339,7 +349,7 @@ export function AgentDetail({ id }: { id: string }) {
               onClick={() => setDialog({ kind: 'edit', bot: b })}
             />
             <SettingRow label="Tingkat ketelitian" value={tier ?? 'Ikuti bawaan'} onClick={() => setDialog({ kind: 'edit', bot: b })} />
-            <TelegramRow bot={b} onOpen={() => setTab('telegram')} />
+            {telegram === 'on' && <TelegramRow bot={b} onOpen={() => setTab('telegram')} />}
             <WhatsAppRow bot={b} onOpen={() => setTab('whatsapp')} />
           </ul>
           <p className="quiet small">Perubahan berlaku mulai tugas berikutnya.</p>
@@ -461,7 +471,7 @@ export function AgentDetail({ id }: { id: string }) {
           </div>
         )}
 
-        {tab === 'telegram' && <TelegramTab bot={b} />}
+        {tab === 'telegram' && telegram === 'on' && <TelegramTab bot={b} />}
 
         {tab === 'whatsapp' && canWhatsApp(b) && <WhatsAppTab bot={b} />}
 

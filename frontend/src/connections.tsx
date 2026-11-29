@@ -6,6 +6,7 @@ import { useConnections } from './connections-data'
 import { useAdminMode } from './adminMode'
 import type { ConnProvider, Connection, HermesApp } from './bff'
 import { useData } from './data'
+import { probeFeature, useFeatureState } from './features'
 import { go } from './router'
 import { SourcePicker } from './pick-ui'
 import { SkillsSection, primeSkills } from './skills-ui'
@@ -438,6 +439,11 @@ export function AppsPage() {
   const cat = useLoad(catFn)
   const admin = useAdminMode()
   const { bots, loadState } = useData()
+  // Instagram and Canva need /social/posts and their own connect routes; without them their cards are hidden.
+  const social = useFeatureState('social')
+  useEffect(() => {
+    if (social === 'unknown') probeFeature('social')
+  }, [social])
   const [result, setResult] = useState(readResult)
   const personal = !!result && !result.ok && result.app === 'instagram' && result.reason === 'personal'
   const [problem, setProblem] = useState('')
@@ -560,6 +566,8 @@ export function AppsPage() {
     const a = APPS[id]
     const c = by.get(id)
     if (!c) return null
+    // Instagram and Canva are one feature: both their connection data and the post list come from the same BFF work.
+    if ((id === 'instagram' || id === 'canva') && social !== 'on') return null
     const name = OAUTH_NAME[id]
     const status = c.status
     const soon = status === 'not_configured' && !admin // not set up by the admin: users only see "Segera hadir"
@@ -742,26 +750,28 @@ export function AppsPage() {
   const apps = (cat.data?.apps ?? [])
     .filter((a) => admin || !a.technical)
     .filter((a) => !(by.has('canva') && ['canva', 'canva_mcp'].includes(a.id)))
+    .filter((a) => social === 'on' || !['canva', 'canva_mcp', 'instagram'].includes(a.id))
   const cats = (cat.data?.categories ?? []).filter((c) => admin || c.id !== 'dev')
   const merged = new Map<ConnProvider, HermesApp>()
   for (const id of Object.keys(OWN_AS_HERMES) as ConnProvider[]) {
     const h = apps.find((a) => OWN_AS_HERMES[id].includes(a.id))
     if (h) merged.set(id, h)
   }
-  const oauthIds = OAUTH_IDS.filter((id) => by.has(id) && !merged.has(id))
+  const ownIds = OAUTH_IDS.filter((id) => (id === 'instagram' || id === 'canva' ? social === 'on' : true))
+  const oauthIds = ownIds.filter((id) => by.has(id) && !merged.has(id))
   const linkedHermes = apps.filter((a) => a.status === 'connected')
   // "Tersambung" only counts apps that really work; every problem gets its own group below.
   // A connection already represented by a connected Hermes card is not repeated as its own card.
   const connectedOauth: ConnProvider[] = []
   const problemOauth: ConnProvider[] = []
-  for (const id of OAUTH_IDS) {
+  for (const id of ownIds) {
     const c = by.get(id)
     if (!c || merged.get(id)?.status === 'connected') continue
     if (c.status === 'connected') connectedOauth.push(id)
     else if (['needs_scope', 'reconnect', 'broken'].includes(c.status)) problemOauth.push(id)
   }
   // Instagram and Canva have no guaranteed Hermes category; their cards are added next to the Google ones.
-  const ownExtra = (['instagram', 'canva'] as ConnProvider[]).filter((id) => by.has(id) && hit(OAUTH_NAME[id], APPS[id].enables, OAUTH_CAT[id]))
+  const ownExtra = social === 'on' ? (['instagram', 'canva'] as ConnProvider[]).filter((id) => by.has(id) && hit(OAUTH_NAME[id], APPS[id].enables, OAUTH_CAT[id])) : []
   const groups = cats
     .map((c) => ({
       c,

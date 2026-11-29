@@ -11,7 +11,6 @@ import { ago, stamp, ErrorLine } from './ui'
 import { Loading, ProgressLine, useLoad } from './ui-basic'
 import { botPath } from './router'
 import './social.css'
-import './pages.css'
 
 const CAPTION_LIMIT = 2200
 const CAPTION_FOLD = 280

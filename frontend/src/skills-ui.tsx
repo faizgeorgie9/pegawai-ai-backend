@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, errText } from './bff'
 import type { AgentSkills as AgentSkillsData, Skill } from './bff'
 import { useAdminMode, useIsAdmin } from './adminMode'
+import { probeFeature, useFeatureState } from './features'
 import { Dialog, ErrorLine } from './ui'
 import { toolsetText } from './ui-extra'
 import { Loading, useLoad } from './ui-basic'
@@ -65,6 +66,11 @@ export function SkillSwitches({ slug, skills, onChange }: { slug: string; skills
 // Agent detail: this agent's skills as switches, then the owner's own written instructions.
 export function AgentSkills({ slug }: { slug: string }) {
   const canEdit = useIsAdmin()
+  // "Cara kerja khusus" has its own endpoint; without it the section is hidden instead of showing an error.
+  const skillFiles = useFeatureState('skillFiles')
+  useEffect(() => {
+    if (skillFiles === 'unknown') probeFeature('skillFiles', slug)
+  }, [skillFiles, slug])
   const fn = useCallback(() => api.agentSkills(slug), [slug])
   const r = useLoad(fn)
   const [local, setLocal] = useState<Skill[] | null>(null)
@@ -73,7 +79,7 @@ export function AgentSkills({ slug }: { slug: string }) {
   return (
     <>
       <SkillSwitches slug={slug} skills={local ?? r.data} onChange={setLocal} />
-      <CustomSkills slug={slug} canEdit={canEdit} />
+      {skillFiles === 'on' && <CustomSkills slug={slug} canEdit={canEdit} />}
     </>
   )
 }

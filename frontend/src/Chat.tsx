@@ -6,6 +6,7 @@ import { ActionCard } from './ActionCard'
 import { useVisibleActions } from './actions'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
+import { featureOn } from './features'
 import { Cs21Card } from './ResultCards'
 import { partialReplyDraft, toCs21 } from './results'
 import { applyTool, settle, toolsFrom } from './steps'
@@ -212,8 +213,9 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
         const msgs = await api.messages(bot.id, sid)
         if (mine !== epoch.current) return
         // Contract gap G1: stored messages may not carry the run's files, so read them per session instead.
-        // When they do carry files, that is the better source and this section stays hidden.
-        if (!msgs.some((m) => m.attachments?.length)) {
+        // When they do carry files, that is the better source and this section stays hidden. The read is skipped
+        // while the artifacts endpoint does not exist (features.ts), so a session open costs no 404.
+        if (!msgs.some((m) => m.attachments?.length) && featureOn('output')) {
           void api.artifacts({ bot_id: bot.id, session_id: sid }).then(
             (items) => {
               if (mine === epoch.current) setSessionFiles(items)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, api, errText } from './bff'
 import type { AiAccounts, Bot, BotDetail, ModelCatalog, Plan, Template } from './bff'
 import { useData } from './data'
+import { featureOn } from './features'
 import { botPath, groupPath, go, parse } from './router'
 import { BotAvatar, COLORS, Dialog, ErrorLine, botColor, colorLabel, roleLabel, teamLabel } from './ui'
 import { Opt } from './ui-basic'
@@ -484,7 +485,8 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
       () => setCatDone(true),
     )
     // A failed accounts read leaves the dialog exactly as it was: only the default account, no broken choice.
-    api.aiAccounts().then(setAccts, () => setAccts(null))
+    // While /ai-accounts does not exist (features.ts) the read is skipped, so the picker is simply not there.
+    if (featureOn('aiAccounts')) api.aiAccounts().then(setAccts, () => setAccts(null))
   }
   useEffect(load, [bot.id])
 
