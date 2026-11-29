@@ -3,7 +3,8 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { CLS_LABEL, INTENT_LABEL, RUBRIC } from './results'
 import type { Cls, ContextRef, Cs21, CsResult, MarketingResult, Validation } from './results'
-import { CopyButton } from './ui-extra'
+import { CopyButton } from './ui-basic'
+import './markdown.css'
 
 export type Origin = 'agent' | 'sample'
 

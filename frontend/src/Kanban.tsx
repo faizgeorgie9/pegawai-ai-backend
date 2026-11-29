@@ -6,7 +6,9 @@ import { useData } from './data'
 import TaskPanel from './TaskPanel'
 import type { Ask } from './TaskPanel'
 import { BotAvatar, DOTS, Dialog, ErrorLine, Icon } from './ui'
-import { Empty, Loading } from './ui-extra'
+import { Empty, Loading } from './ui-basic'
+import './pages.css'
+import './workspace.css'
 // No AI employee yet: one sentence and the way forward instead of an empty picker (P1-06).
 // Only admins may open "Pegawai baru" (App.tsx route guard); staff are told who can.
 function NoBots() {

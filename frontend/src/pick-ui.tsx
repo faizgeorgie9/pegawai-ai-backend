@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, errText } from './bff'
 import type { ConnProvider, ImportResult, PickItem } from './bff'
-import { useConnections } from './connections'
+import { useConnections } from './connections-data'
 import { Dialog, ErrorLine } from './ui'
-import { Loading } from './ui-extra'
+import { Loading } from './ui-basic'
 
 // One picker for Google Drive files: search, tick, import into the Knowledge Base (BFF does the reading).
 const COPY = {

@@ -56,89 +56,18 @@ def main():
 
     # 6. Update Nginx configuration with /demo support and Authorization header forwarding
     print("6. Updating Nginx configuration...")
-    nginx_conf = """server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    server_name app.pegawaiAI.com 139.190.107.151.sslip.io 139.190.107.151 _;
+    # One source of truth for the vhost (gzip/gzip_static, cache headers, font MIME, SSE proxy):
+    # vps/nginx-pegawai-ai.conf. Edit it there, never here.
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vps", "nginx-pegawai-ai.conf"), encoding="utf-8") as f:
+        nginx_conf = f.read()
 
-    # Redirect all HTTP traffic to HTTPS
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl http2 default_server;
-    listen [::]:443 ssl http2 default_server;
-    server_name app.pegawaiAI.com 139.190.107.151.sslip.io;
-
-    ssl_certificate /etc/letsencrypt/live/139.190.107.151.sslip.io/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/139.190.107.151.sslip.io/privkey.pem;
-
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers HIGH:!aNULL:!MD5;
-
-    # Security Headers
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-
-    root /var/www/pegawai-ai;
-    index index.html;
-
-    # Demo route (Sprint 5 Day 1)
-    location /demo {
-        alias /var/www/pegawai-ai;
-        try_files $uri $uri/ /index.html;
-    }
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /bff/ {
-        limit_req zone=api_limit burst=50 nodelay;
-        proxy_pass http://127.0.0.1:8090/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Pegawai-AI-Key mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI;
-        proxy_set_header Authorization $http_authorization;
-
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding off;
-        proxy_read_timeout 86400s;
-    }
-
-    location /api/ {
-        limit_req zone=api_limit burst=50 nodelay;
-        proxy_pass http://127.0.0.1:8090/api/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Pegawai-AI-Key mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI;
-        proxy_set_header Authorization $http_authorization;
-
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding off;
-        proxy_read_timeout 86400s;
-    }
-}
-"""
     sftp = ssh.open_sftp()
     with sftp.open('/tmp/nginx_default_s5', 'w') as f:
         f.write(nginx_conf)
     sftp.close()
 
-    ssh.exec_command("sudo cp /tmp/nginx_default_s5 /etc/nginx/sites-available/default && sudo nginx -t")
+    # sites-enabled/default on this server is a regular file, not a symlink: write both so the active one changes.
+    ssh.exec_command("sudo cp /tmp/nginx_default_s5 /etc/nginx/sites-available/default && sudo cp /tmp/nginx_default_s5 /etc/nginx/sites-enabled/default && sudo nginx -t")
     ssh.exec_command("sudo systemctl reload nginx")
 
     # 7. Restart BFF daemon on VPS

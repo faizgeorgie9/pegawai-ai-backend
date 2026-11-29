@@ -79,6 +79,13 @@ Yang perlu diketahui:
 
 - Migrasi database **tidak** dibatalkan (semuanya aditif). Jangan drop tabel/kolom saat rollback.
 - Konfigurasi Nginx/systemd tidak diubah oleh deploy, jadi tidak ikut di-rollback.
+- Vhost Nginx punya **satu sumber di repo**: `vps/nginx-pegawai-ai.conf` (dipakai `deploy_sprint5_day1.py` dan
+  `apply_security_hardening.py`; jangan edit langsung di server). Berkas itu memuat `gzip_static`, header cache
+  `/assets/` (1 tahun, immutable), `index.html` `no-cache`, MIME `font/woff2`, dan proxy `/bff` tanpa buffering.
+  Perubahan vhost baru berlaku setelah salah satu skrip itu dijalankan dan `sudo nginx -t` lolos.
+  Di server ini `sites-enabled/default` adalah **file biasa, bukan symlink**: yang dibaca nginx adalah file itu,
+  jadi salin ke `sites-available/default` **dan** `sites-enabled/default` (skrip sudah melakukannya).
+  Berkas vhost tidak boleh memuat kunci atau rahasia apa pun; nginx tidak menyuntik kunci layanan ke BFF.
 - Bila skrip tidak bisa dipakai, pulihkan dari backup di server (lihat di bawah) dan laporkan.
 
 ## Backup dan retensi
@@ -102,6 +109,18 @@ curl.exe -s -o NUL -w "%{http_code}`n" https://139.190.107.151.sslip.io/api/bots
 
 Lalu di browser: buka situs, login, pastikan dashboard muncul, dan lakukan hard refresh (Ctrl+F5).
 Bila health 200 tetapi tampilan lama, hard refresh; `index.html` dikirim `no-cache`.
+
+Cek kompresi aset (harus ada `content-encoding: gzip` dan `vary: Accept-Encoding` pada JS/CSS, serta
+`cache-control: public, max-age=31536000, immutable` pada `/assets/`):
+
+```powershell
+$js = (curl.exe -s https://139.190.107.151.sslip.io/demo/ | Select-String -Pattern 'assets/index-[^"]+\.js' -AllMatches).Matches[0].Value
+curl.exe -sI -H "Accept-Encoding: gzip, br" "https://139.190.107.151.sslip.io/demo/$js" |
+  findstr /i "content-encoding vary cache-control"
+```
+
+Aset JS/CSS build baru ada di `dist/assets/*.gz` dan `*.br`; `vps/nginx-pegawai-ai.conf` menyajikan `.gz`
+lewat `gzip_static`. Modul brotli tidak ada di nginx 1.18 Ubuntu, jadi `.br` belum dipakai server.
 
 ## Troubleshooting
 

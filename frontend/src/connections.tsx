@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppLogo } from './app-logos'
 import { createPortal } from 'react-dom'
-import { api, errText } from './bff'
+import { api, canWhatsApp, errText } from './bff'
+import { useConnections } from './connections-data'
 import { useAdminMode } from './adminMode'
 import type { ConnProvider, Connection, HermesApp } from './bff'
+import { useData } from './data'
+import { probeFeature, useFeatureState } from './features'
 import { go } from './router'
 import { SourcePicker } from './pick-ui'
-import { SkillsSection } from './skills-ui'
+import { SkillsSection, primeSkills } from './skills-ui'
 import { Dialog, ErrorLine } from './ui'
-import { CapChip, PageHead, Spinner, useLoad } from './ui-extra'
+import { CapChip, PageHead, Spinner, useLoad } from './ui-basic'
+import './pages.css'
+import './workspace.css'
 import { cachedRead, forgetReads, onLinkIntent } from './session-cache'
+import { InstagramGuide, SocialPostList } from './social-ui'
+import { WhatsAppAppCard } from './whatsapp-ui'
 
 // Real per-user connections (BFF: bff/connections.py). The state comes from the BFF; nothing here pretends to be connected.
 type AppDef = { name: string; enables: string; where: string }
@@ -24,22 +31,40 @@ const APPS: Record<ConnProvider, AppDef> = {
     enables: 'Pegawai AI bisa membaca email, membuat draf, memberi label, mengarsipkan, dan memindahkan email ke Sampah; mengirim email selalu menunggu persetujuan Anda.',
     where: 'Tombol "Simpan sebagai draf Gmail" di bawah jawaban pegawai.',
   },
+  instagram: {
+    name: 'Instagram',
+    enables: 'Pegawai AI bisa menyiapkan postingan (foto, carousel, atau Reels) dan membaca ringkasan performa akun Instagram Bisnis atau Kreator Anda. Postingan baru terbit setelah Anda menyetujuinya.',
+    where: 'Kartu persetujuan di chat, lalu daftar Posting di kartu ini.',
+  },
+  canva: {
+    name: 'Canva',
+    enables: 'Pegawai AI bisa membuat dan mengubah desain di akun Canva Anda, lalu mengekspornya sebagai gambar atau dokumen. Setiap orang menyambungkan akun Canva miliknya sendiri.',
+    where: 'Hasil desain muncul sebagai kartu Gambar atau Dokumen di chat.',
+  },
 }
 const WHY: Record<string, string> = {
   denied: 'Izin tidak diberikan, jadi akun belum tersambung.',
   state: 'Permintaan sambungan sudah kedaluwarsa atau tidak dikenal. Coba hubungkan lagi.',
   exchange: 'Sambungan tidak diterima. Coba lagi; jika terus gagal, hubungi admin Anda.',
   scope: 'Izin yang diperlukan tidak dicentang. Hubungkan lagi dan centang semua izin yang diminta.',
+  personal: 'Akun Instagram ini masih akun pribadi. Ubah dulu ke akun Bisnis atau Kreator (gratis), lalu hubungkan lagi.',
 }
 
 // The BFF sends the browser back to #/aplikasi?connect=ok|error&app=...&reason=... after the provider's consent page.
-function readResult(): { ok: boolean; text: string } | null {
+function readResult(): { ok: boolean; text: string; app: ConnProvider | null; reason: string } | null {
   const q = new URLSearchParams(location.hash.split('?')[1] ?? '')
   const c = q.get('connect')
   if (c !== 'ok' && c !== 'error') return null
-  const app = APPS[q.get('app') as ConnProvider] as AppDef | undefined
-  if (c === 'ok') return { ok: true, text: `${app?.name ?? 'Aplikasi'} tersambung.` }
-  return { ok: false, text: `${app ? `${app.name} belum tersambung. ` : ''}${WHY[q.get('reason') ?? ''] ?? 'Sambungan gagal. Coba lagi.'}` }
+  const appId = q.get('app') as ConnProvider
+  const app = APPS[appId] as AppDef | undefined
+  const reason = q.get('reason') ?? ''
+  if (c === 'ok') return { ok: true, text: `${app?.name ?? 'Aplikasi'} tersambung.`, app: app ? appId : null, reason }
+  return {
+    ok: false,
+    text: `${app ? `${app.name} belum tersambung. ` : ''}${WHY[reason] ?? 'Sambungan gagal. Coba lagi.'}`,
+    app: app ? appId : null,
+    reason,
+  }
 }
 
 // Old links (#/tools?connect=..., from before the Aplikasi page existed) are forwarded with their query.
@@ -48,18 +73,13 @@ export function forwardOldConnectLink() {
   if (q && new URLSearchParams(q).has('connect')) go(`/aplikasi?${q}`, true)
 }
 
-export function useConnections() {
-  const fn = useCallback(() => cachedRead('connections', () => api.connections()), [])
-  return useLoad(fn)
-}
-
 // One read, shared by the menu prefetch and the page. The BFF caches its app catalog for 60 s; this keeps
 // the same data on screen when the user leaves Aplikasi and comes back, instead of a new skeleton.
 const primeApps = () => {
   void cachedRead('connections', () => api.connections()).catch(() => {})
   void cachedRead('apps-catalog', () => api.appsCatalog()).catch(() => {})
 }
-onLinkIntent('a[href="#/aplikasi"]', primeApps)
+onLinkIntent('a[href="#/aplikasi"]', primeApps, 'apps-data')
 
 // Marks drawn here in each product's colours (simple shapes, not the official artwork).
 function Mark({ id }: { id: string }) {
@@ -139,14 +159,18 @@ function Initial({ name }: { name: string }) {
   )
 }
 
-const OAUTH_CAT: Record<ConnProvider, string> = { gdrive: 'docs', gmail: 'comms' }
-const OAUTH_NAME: Record<ConnProvider, string> = { gdrive: 'Google Drive', gmail: 'Gmail' }
+const OAUTH_CAT: Record<ConnProvider, string> = { gdrive: 'docs', gmail: 'comms', instagram: 'social', canva: 'design' }
+const OAUTH_NAME: Record<ConnProvider, string> = { gdrive: 'Google Drive', gmail: 'Gmail', instagram: 'Instagram', canva: 'Canva' }
+// Our own connections, in the order their cards lead the catalog. Instagram and Canva exist even when the
+// Hermes catalog has no matching category, so they are added outside `groups` below.
+const OAUTH_IDS: ConnProvider[] = ['gdrive', 'gmail', 'instagram', 'canva']
+const IG_TYPE: Record<NonNullable<Connection['account_type']>, string> = { BUSINESS: 'Bisnis', CREATOR: 'Kreator', PERSONAL: 'Pribadi' }
 
 // One-card rule: an app that exists both as our own connection and as a Hermes connector gets ONE card. The Hermes connector
 // wins (it is always connectable); our connection stays reachable through its extra action (e.g. "Pilih dari Drive") when
 // it is connected too. Our connection alone is shown when the catalog has no matching connector. Add a line per known overlap
 // (our provider -> Hermes ids); the live catalog has no overlaps today.
-const OWN_AS_HERMES: Record<ConnProvider, string[]> = { gdrive: ['google_drive', 'googledrive'], gmail: ['gmail'] }
+const OWN_AS_HERMES: Record<ConnProvider, string[]> = { gdrive: ['google_drive', 'googledrive'], gmail: ['gmail'], instagram: [], canva: [] } // Canva is handled separately (slice R2): the old Hermes connector is switched off.
 
 // The CLI names accounts like canva_mcp_batty-rory: users only see a label that looks like an email address; admins see everything.
 const shownAccounts = (accounts: string[], admin: boolean) => (admin ? accounts : accounts.filter((a) => a.includes('@')))
@@ -329,62 +353,81 @@ function ConnectDialog({ app, onClose, onDone }: { app: HermesApp; onClose: () =
   )
 }
 
-// Same blocks as the loaded page (search row, linked cards, catalog grid), so the first paint already
-// shows the shape of the list and nothing jumps when the data lands. The note appears after 3 s (CSS).
-function AppsSkeleton() {
+// One card-sized slot for the apps connected through Hermes: their name and account only arrive with the
+// catalog (two CLI calls in the BFF, up to ~10 s on a cold cache). The slot is the height of a real connected
+// row, so replacing it with those cards does not move the groups below.
+function LinkedRowSkeleton() {
   return (
-    <div className="skel skel-apps" role="status" aria-busy="true">
-      <span className="sr">Memuat daftar aplikasi…</span>
-      <div className="skel-body" aria-hidden="true">
+    <li className="app-card app-row skel-app-row" aria-hidden="true">
+      <span className="skel-head">
+        <i className="skel-mark" />
+        <span className="skel-lines">
+          <i className="skel-bar w40" />
+          <i className="skel-bar w70 thin" />
+        </span>
+      </span>
+      <i className="skel-btn" />
+    </li>
+  )
+}
+
+function LinkedSkeleton() {
+  return (
+    <ul className="app-rows" aria-hidden="true">
+      <LinkedRowSkeleton />
+      <LinkedRowSkeleton />
+    </ul>
+  )
+}
+
+// Keeps the search row's real height while the category names, which come with the catalog, are on the way.
+// The pill widths mirror the category chips the BFF sends (Dokumen & catatan, Desain & konten, …) so the row
+// wraps exactly like the real one and the list below does not jump when the chips land.
+const TOOL_PILLS = [65, 143, 122, 132, 124, 92, 114, 111, 82, 102, 70]
+function ToolsSkeleton() {
+  return (
+    <div className="skel skel-apps" aria-hidden="true">
+      <div className="skel-body">
         <div className="skel-app-tools">
           <i className="skel-search" />
           <span className="skel-pills">
-            {[70, 132, 106, 118, 104, 88].map((w, i) => (
+            {TOOL_PILLS.map((w, i) => (
               <i key={i} className="skel-pill" style={{ width: w }} />
             ))}
           </span>
         </div>
-        <section className="apps-group apps-linked-sec">
-          <header>
-            <h2>
-              Tersambung <span className="slow-note">· Sedang memuat daftar aplikasi…</span>
-            </h2>
-          </header>
-          <ul className="app-rows">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="app-card app-row skel-app-row">
-                <span className="skel-head">
-                  <i className="skel-mark" />
-                  <span className="skel-lines">
-                    <i className="skel-bar w40" />
-                    <i className="skel-bar w70 thin" />
-                  </span>
-                </span>
-                <i className="skel-btn" />
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="apps-group">
-          <header>
-            <h2>Aplikasi lain</h2>
-          </header>
-          <ul className="app-grid app-mini-grid">
-            {Array.from({ length: 12 }, (_, i) => (
-              <li key={i} className="app-card app-mini skel-app-mini">
-                <span className="skel-head">
-                  <i className="skel-mark sm" />
-                  <i className="skel-bar w40" />
-                </span>
-                <i className="skel-btn sm" />
-                <span className="skel-desc">
-                  <i className="skel-bar w70 thin" />
-                  <i className="skel-bar w40 thin" />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      </div>
+    </div>
+  )
+}
+
+// The first page of the catalog is twelve cards at the real card height, in the same auto-fill grid.
+function CatalogGridSkeleton() {
+  return (
+    <ul className="app-grid app-mini-grid" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <li key={i} className="app-card app-mini skel-app-mini">
+          <span className="skel-head">
+            <i className="skel-mark sm" />
+            <i className="skel-bar w40" />
+          </span>
+          <i className="skel-btn sm" />
+          <span className="skel-desc">
+            <i className="skel-bar w70 thin" />
+            <i className="skel-bar w40 thin" />
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function CatalogSkeleton() {
+  return (
+    <div className="skel skel-apps" role="status" aria-busy="true">
+      <span className="sr">Sedang memuat daftar aplikasi…</span>
+      <div className="skel-body" aria-hidden="true">
+        <CatalogGridSkeleton />
       </div>
     </div>
   )
@@ -395,7 +438,14 @@ export function AppsPage() {
   const catFn = useCallback(() => cachedRead('apps-catalog', () => api.appsCatalog()), [])
   const cat = useLoad(catFn)
   const admin = useAdminMode()
-  const [result] = useState(readResult)
+  const { bots, loadState } = useData()
+  // Instagram and Canva need /social/posts and their own connect routes; without them their cards are hidden.
+  const social = useFeatureState('social')
+  useEffect(() => {
+    if (social === 'unknown') probeFeature('social')
+  }, [social])
+  const [result, setResult] = useState(readResult)
+  const personal = !!result && !result.ok && result.app === 'instagram' && result.reason === 'personal'
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
@@ -403,6 +453,8 @@ export function AppsPage() {
   const [saved, setSaved] = useState('')
   const [joined, setJoined] = useState('')
   const [how, setHow] = useState(false)
+  const [igGuide, setIgGuide] = useState(personal)
+  const [igPosts, setIgPosts] = useState(false)
   const [q, setQ] = useState('')
   const [only, setOnly] = useState('')
   const [limit, setLimit] = useState(12)
@@ -422,9 +474,28 @@ export function AppsPage() {
     }
   }
   const [connecting, setConnecting] = useState<HermesApp | null>(null)
+  const reloadConns = useRef(conns.retry)
+  reloadConns.current = conns.retry
   useEffect(() => {
     if (result) go('/aplikasi', true) // drop the flag so a refresh does not show the banner again
   }, [result])
+  // The consent page normally reloads the app, so the result is read once above. When it only changes the
+  // hash (the sample mode, or a connector that returns without a reload) the page is reconciled, not
+  // remounted: read the result here too, reload the list, and clear the button the round-trip left busy.
+  useEffect(() => {
+    const onHash = () => {
+      const r = readResult()
+      if (!r) return
+      setResult(r)
+      setProblem('')
+      setBusy(null)
+      if (!r.ok && r.app === 'instagram' && r.reason === 'personal') setIgGuide(true)
+      forgetReads('connections')
+      reloadConns.current()
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   useEffect(() => setLimit(12), [q, only]) // a new search starts at the first page
 
   async function connect(p: ConnProvider) {
@@ -480,6 +551,11 @@ export function AppsPage() {
   const term = q.trim().toLowerCase()
   const hit = (name: string, text: string, category: string) => (!term || `${name} ${text}`.toLowerCase().includes(term)) && (!only || only === category)
 
+  // WhatsApp belongs to the account, not to one connector: one card under the "comms" category while a
+  // customer-service employee exists. It only points at that employee's tab; the channel is set up there.
+  const waShown =
+    bots.some(canWhatsApp) && hit('WhatsApp', 'Pelanggan chat ke nomor bisnis Anda dan dijawab oleh pegawai layanan pelanggan.', 'comms')
+
   const pickDrive = (
     <button type="button" className="btn outline" onClick={() => setPicker('gdrive')}>
       Pilih dari Drive
@@ -490,10 +566,20 @@ export function AppsPage() {
     const a = APPS[id]
     const c = by.get(id)
     if (!c) return null
+    // Instagram and Canva are one feature: both their connection data and the post list come from the same BFF work.
+    if ((id === 'instagram' || id === 'canva') && social !== 'on') return null
     const name = OAUTH_NAME[id]
     const status = c.status
     const soon = status === 'not_configured' && !admin // not set up by the admin: users only see "Segera hadir"
     const mustAsk = status === 'broken' && c.needs === 'admin'
+    const acct = id === 'instagram' && c.account_type ? `${c.account} · ${IG_TYPE[c.account_type]}` : c.account
+    const ask =
+      id === 'instagram'
+        ? 'Putuskan Instagram? Postingan yang sudah terbit tidak terhapus. Pegawai tidak bisa lagi menyiapkan postingan.'
+        : id === 'canva'
+          ? 'Putuskan Canva? Desain Anda di Canva tidak terhapus.'
+          : `Putuskan ${a.name}?`
+    const connectLabel = status === 'reconnect' || status === 'broken' || status === 'needs_scope' ? 'Sambungkan ulang' : 'Hubungkan'
     return (
       <li key={id} className={`app-card ${mode === 'row' ? 'app-row' : 'app-mini'}`} data-app={id} data-s={status}>
         <div className="app-card-head">
@@ -510,12 +596,18 @@ export function AppsPage() {
           </div>
         </div>
         <p>{a.enables}</p>
-        {(status === 'connected' || status === 'needs_scope') && c.account && mode === 'row' && (
-          <p className="connect-acct" title={c.account}>
-            Akun: {c.account}
+        {(status === 'connected' || status === 'needs_scope') && acct && mode === 'row' && (
+          <p className="connect-acct" title={acct}>
+            Akun: {acct}
           </p>
         )}
-        {status === 'reconnect' && <p className="connect-warn">Izin akses sudah tidak berlaku. Hubungkan ulang agar bisa dipakai lagi.</p>}
+        {id === 'canva' && (
+          <p className="quiet small app-platform-note">Akun Canva gratis sudah cukup untuk membuat dan mengekspor desain. Isi otomatis dan Brand Kit butuh Canva Pro.</p>
+        )}
+        {id === 'instagram' && status === 'disconnected' && (
+          <p className="quiet small app-platform-note">Hanya untuk akun Instagram Bisnis atau Kreator.</p>
+        )}
+        {status === 'reconnect' && <p className="connect-warn">{c.reason ?? 'Izin akses sudah tidak berlaku. Hubungkan ulang agar bisa dipakai lagi.'}</p>}
         {(status === 'broken' || status === 'needs_scope') && (
           <p className="connect-warn" role="status">
             {c.reason ?? `${a.name} sedang bermasalah.`}
@@ -539,11 +631,17 @@ export function AppsPage() {
             Di bawah setiap jawaban pegawai ada tombol &ldquo;Simpan sebagai draf Gmail&rdquo;. Anda bisa mengubah penerima, subjek, dan isinya dulu. Hasilnya hanya draf di Gmail Anda. Anda sendiri yang membuka dan mengirimnya.
           </p>
         )}
-        {status === 'not_configured' && admin && <AdminHint c={c} />}
+        {id === 'instagram' && status === 'disconnected' && (
+          <button type="button" className="btn link small app-how" aria-expanded={igGuide} aria-controls="ig-guide" onClick={() => setIgGuide((v) => !v)}>
+            Akun saya masih pribadi
+          </button>
+        )}
+        {id === 'instagram' && igGuide && <InstagramGuide autoFocus={personal} onClose={() => setIgGuide(false)} />}
+        {status === 'not_configured' && admin && (c.setup.length > 0 || (id !== 'instagram' && id !== 'canva')) && <AdminHint c={c} />}
         <div className="app-card-act">
           {asking === id ? (
             <span className="confirm-actions" role="alert">
-              <span className="app-ask">Putuskan {a.name}?</span>
+              <span className="app-ask">{ask}</span>
               <button type="button" className="btn danger" disabled={busy === id} onClick={() => void disconnect(id)}>
                 Putuskan
               </button>
@@ -569,7 +667,7 @@ export function AppsPage() {
                   aria-describedby={status === 'not_configured' ? `why-${id}` : undefined}
                   onClick={() => void connect(id)}
                 >
-                  {status === 'reconnect' || status === 'broken' || status === 'needs_scope' ? 'Sambungkan ulang' : 'Hubungkan'}
+                  {busy === id ? `Membuka ${name}…` : connectLabel}
                 </button>
               )}
               {(status === 'reconnect' || status === 'broken' || status === 'needs_scope') && (
@@ -581,6 +679,12 @@ export function AppsPage() {
             </>
           )}
         </div>
+        {id === 'instagram' && status === 'connected' && (
+          <button type="button" className="btn soft app-ig-toggle" aria-expanded={igPosts} aria-controls="ig-posts" onClick={() => setIgPosts((v) => !v)}>
+            Lihat posting
+          </button>
+        )}
+        {id === 'instagram' && status === 'connected' && igPosts && <SocialPostList />}
       </li>
     )
   }
@@ -642,42 +746,67 @@ export function AppsPage() {
   }
 
   // Tersambung (only fully working connections) first, then the ones that need reconnecting, then one flat catalog of everything else.
-  const apps = (cat.data?.apps ?? []).filter((a) => admin || !a.technical)
+  // The old Hermes Canva connector is switched off while our own Canva connection exists (contract: it is disabled).
+  const apps = (cat.data?.apps ?? [])
+    .filter((a) => admin || !a.technical)
+    .filter((a) => !(by.has('canva') && ['canva', 'canva_mcp'].includes(a.id)))
+    .filter((a) => social === 'on' || !['canva', 'canva_mcp', 'instagram'].includes(a.id))
   const cats = (cat.data?.categories ?? []).filter((c) => admin || c.id !== 'dev')
   const merged = new Map<ConnProvider, HermesApp>()
   for (const id of Object.keys(OWN_AS_HERMES) as ConnProvider[]) {
     const h = apps.find((a) => OWN_AS_HERMES[id].includes(a.id))
     if (h) merged.set(id, h)
   }
-  const oauthIds = (['gdrive', 'gmail'] as ConnProvider[]).filter((id) => by.has(id) && !merged.has(id))
+  const ownIds = OAUTH_IDS.filter((id) => (id === 'instagram' || id === 'canva' ? social === 'on' : true))
+  const oauthIds = ownIds.filter((id) => by.has(id) && !merged.has(id))
   const linkedHermes = apps.filter((a) => a.status === 'connected')
   // "Tersambung" only counts apps that really work; every problem gets its own group below.
   // A connection already represented by a connected Hermes card is not repeated as its own card.
   const connectedOauth: ConnProvider[] = []
   const problemOauth: ConnProvider[] = []
-  for (const id of Object.keys(OWN_AS_HERMES) as ConnProvider[]) {
+  for (const id of ownIds) {
     const c = by.get(id)
     if (!c || merged.get(id)?.status === 'connected') continue
     if (c.status === 'connected') connectedOauth.push(id)
     else if (['needs_scope', 'reconnect', 'broken'].includes(c.status)) problemOauth.push(id)
   }
+  // Instagram and Canva have no guaranteed Hermes category; their cards are added next to the Google ones.
+  const ownExtra = social === 'on' ? (['instagram', 'canva'] as ConnProvider[]).filter((id) => by.has(id) && hit(OAUTH_NAME[id], APPS[id].enables, OAUTH_CAT[id])) : []
   const groups = cats
     .map((c) => ({
       c,
-      oauth: oauthIds.filter((id) => OAUTH_CAT[id] === c.id && hit(OAUTH_NAME[id], APPS[id].enables, c.id)),
+      oauth: oauthIds.filter((id) => id !== 'instagram' && id !== 'canva' && OAUTH_CAT[id] === c.id && hit(OAUTH_NAME[id], APPS[id].enables, c.id)),
       apps: apps.filter((a) => a.category === c.id && hit(a.name, a.description, c.id)),
     }))
     .filter((g) => g.oauth.length + g.apps.length > 0)
-  type CatItem = { k: 'o'; id: ConnProvider } | { k: 'a'; a: HermesApp }
-  const catalog = groups
-    .flatMap((g): CatItem[] => [...g.oauth.map((id) => ({ k: 'o' as const, id })), ...g.apps.map((a) => ({ k: 'a' as const, a }))])
-    .filter((x) => (x.k === 'o' ? !['connected', 'needs_scope', 'reconnect', 'broken'].includes(by.get(x.id)?.status ?? '') : x.a.status !== 'connected'))
-    .sort((x, y) => Number(x.k !== 'o') - Number(y.k !== 'o')) // the built-in Google apps lead the first page
+  type CatItem = { k: 'o'; id: ConnProvider } | { k: 'a'; a: HermesApp } | { k: 'wa' }
+  const catalog: CatItem[] = [
+    ...groups.flatMap((g): CatItem[] => [...g.oauth.map((id) => ({ k: 'o' as const, id })), ...g.apps.map((a) => ({ k: 'a' as const, a }))]),
+    ...ownExtra.map((id): CatItem => ({ k: 'o', id })),
+  ]
+    .filter((x) => (x.k === 'o' ? !['connected', 'needs_scope', 'reconnect', 'broken'].includes(by.get(x.id)?.status ?? '') : x.k === 'a' ? x.a.status !== 'connected' : true))
+    .sort((x, y) => Number(x.k !== 'o') - Number(y.k !== 'o')) // the built-in apps lead the first page
+  if (waShown) {
+    // Right after Gmail (the one "comms" card every workspace has), or at the start of the catalog apps.
+    const gmailAt = catalog.findIndex((x) => x.k === 'o' && x.id === 'gmail')
+    const start = catalog.findIndex((x) => x.k !== 'o')
+    const at = gmailAt >= 0 ? gmailAt + 1 : start
+    catalog.splice(at < 0 ? catalog.length : at, 0, { k: 'wa' })
+  }
   const shown = catalog.slice(0, limit)
   const linkedCount = connectedOauth.length + linkedHermes.length
   const problemCount = problemOauth.length
-  const ready = (conns.data || conns.state === 'error') && (cat.data || cat.state === 'error')
-  const failed = conns.state === 'error' && !conns.data ? conns : cat.state === 'error' && !cat.data ? cat : null
+  const connsReady = !!conns.data
+  const connsFailed = !conns.data && conns.state === 'error'
+  const catReady = !!cat.data
+  const catFailed = !cat.data && cat.state === 'error'
+  // The top groups (connected rows, the reconnects, the WhatsApp card) depend only on the connections and the
+  // account data, so they are drawn as soon as those answer — no waiting for the catalog. The catalog only adds
+  // the categories and the apps connected through Hermes; it keeps its own skeleton and one card-sized slot
+  // above, so the groups painted earlier do not move when it lands (CLS 0.11 before this).
+  const connsAreaReady = (connsReady || connsFailed) && loadState !== 'loading'
+  const catPending = !catReady && !catFailed
+  const showLinked = connsFailed || linkedCount > 0 || catPending
 
   return (
     <section className="page apps" data-tab={tab}>
@@ -704,7 +833,15 @@ export function AppsPage() {
       )}
       <div className="tabs" role="tablist" aria-label="Aplikasi dan keahlian pegawai">
         {([['apps', 'Aplikasi'], ['skills', 'Keahlian pegawai']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onPointerEnter={id === 'skills' ? primeSkills : undefined}
+            onFocus={id === 'skills' ? primeSkills : undefined}
+            onClick={() => setTab(id)}
+          >
             {label}
           </button>
         ))}
@@ -719,7 +856,9 @@ export function AppsPage() {
       )}
       {tab === 'apps' && (
         <>
-          {ready && !failed && (
+          {/* The category names arrive with the catalog: the stand-in keeps the row's real height and wraps
+              like the real chips, so the list below does not jump when they land. */}
+          {catReady ? (
             <div className="apps-tools apps-tools-row">
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aplikasi" aria-label="Cari aplikasi" />
               <div className="apps-cats" role="group" aria-label="Kategori">
@@ -733,76 +872,97 @@ export function AppsPage() {
                 ))}
               </div>
             </div>
+          ) : catFailed ? null : (
+            <ToolsSkeleton />
           )}
-          <div className="apps-scroll">
-            {!ready && !failed && <AppsSkeleton />}
-            {failed && (
-              <ErrorLine
-                text={failed.error}
-                onRetry={() => {
-                  conns.retry()
-                  cat.retry()
-                }}
-              />
-            )}
-            {ready && !failed && (
-              <>
+          {connsAreaReady ? (
+            <div className="apps-scroll">
+              {showLinked && (
                 <section className="apps-group apps-linked-sec" aria-labelledby="g-linked">
                   <header>
                     <h2 id="g-linked">
-                      Tersambung<span className="quiet"> · {linkedCount}</span>
+                      Tersambung
+                      {catReady && !connsFailed && <span className="quiet"> · {linkedCount}</span>}
+                      {!catFailed && catPending && !connsFailed && <span className="slow-note"> · Sedang memuat…</span>}
                     </h2>
                   </header>
-                  {linkedCount === 0 ? (
-                    <p className="quiet">Belum ada aplikasi tersambung. Pilih salah satu di bawah.</p>
-                  ) : (
+                  {connsFailed ? (
+                    <ErrorLine text={conns.error} onRetry={() => conns.retry()} />
+                  ) : linkedCount > 0 || catPending ? (
                     <ul className="app-rows">
                       {connectedOauth.map((id) => oauthCard(id, 'row'))}
                       {linkedHermes.map((a) => appCard(a, 'row'))}
+                      {/* An app connected through Hermes only appears in the catalog answer: one card-sized
+                          slot holds its place (replaced in the same paint, nothing below moves). */}
+                      {catPending && <LinkedRowSkeleton />}
                     </ul>
+                  ) : (
+                    <p className="quiet">Belum ada aplikasi tersambung. Pilih salah satu di bawah.</p>
                   )}
                 </section>
-                {problemCount > 0 && (
-                  <section className="apps-group" aria-labelledby="g-problem">
-                    <header>
-                      <h2 id="g-problem">
-                        Perlu dihubungkan ulang<span className="quiet"> · {problemCount}</span>
-                      </h2>
-                    </header>
-                    <ul className="app-rows">{problemOauth.map((id) => oauthCard(id, 'row'))}</ul>
-                  </section>
-                )}
-                <section className="apps-group" aria-labelledby="g-catalog">
+              )}
+              {problemCount > 0 && (
+                <section className="apps-group" aria-labelledby="g-problem">
                   <header>
-                    <h2 id="g-catalog">
-                      Aplikasi lain<span className="quiet"> · {catalog.length}</span>
+                    <h2 id="g-problem">
+                      Perlu dihubungkan ulang<span className="quiet"> · {problemCount}</span>
                     </h2>
                   </header>
-                  {shown.length > 0 && <ul className="app-grid app-mini-grid">{shown.map((x) => (x.k === 'o' ? oauthCard(x.id, 'mini') : appCard(x.a, 'mini')))}</ul>}
-                  {catalog.length > limit && (
-                    <button type="button" className="btn soft apps-more" onClick={() => setLimit((n) => n + 12)}>
-                      Tampilkan lebih banyak ({catalog.length - limit} lagi)
-                    </button>
-                  )}
-                  {catalog.length === 0 && (term || only) && (
-                    <p className="quiet">
-                      Tidak ada aplikasi yang cocok.{' '}
-                      <button
-                        type="button"
-                        className="btn link small"
-                        onClick={() => {
-                          setQ('')
-                          setOnly('')
-                        }}
-                      >
-                        Hapus pencarian
-                      </button>
-                    </p>
-                  )}
+                  <ul className="app-rows">{problemOauth.map((id) => oauthCard(id, 'row'))}</ul>
                 </section>
-              </>
-            )}
-          </div>
+              )}
+              <section className="apps-group" aria-labelledby="g-catalog">
+                <header>
+                  <h2 id="g-catalog">
+                    Aplikasi lain{catReady && <span className="quiet"> · {catalog.length}</span>}
+                  </h2>
+                </header>
+                {catFailed ? (
+                  <ErrorLine text={cat.error} onRetry={() => cat.retry()} />
+                ) : !catReady ? (
+                  <CatalogSkeleton />
+                ) : (
+                  <>
+                    {shown.length > 0 && (
+                      <ul className="app-grid app-mini-grid">
+                        {shown.map((x) => (x.k === 'o' ? oauthCard(x.id, 'mini') : x.k === 'a' ? appCard(x.a, 'mini') : <WhatsAppAppCard key="whatsapp" />))}
+                      </ul>
+                    )}
+                    {catalog.length > limit && (
+                      <button type="button" className="btn soft apps-more" onClick={() => setLimit((n) => n + 12)}>
+                        Tampilkan lebih banyak ({catalog.length - limit} lagi)
+                      </button>
+                    )}
+                    {catalog.length === 0 && (term || only) && (
+                      <p className="quiet">
+                        Tidak ada aplikasi yang cocok.{' '}
+                        <button
+                          type="button"
+                          className="btn link small"
+                          onClick={() => {
+                            setQ('')
+                            setOnly('')
+                          }}
+                        >
+                          Hapus pencarian
+                        </button>
+                      </p>
+                    )}
+                  </>
+                )}
+              </section>
+            </div>
+          ) : (
+            /* Connections and the account data decide the shape of the top groups; until they answer, one
+               placeholder holds the list (the catalog may still be loading behind it, and does not block it). */
+            <div className="skel skel-apps" role="status" aria-busy="true">
+              <span className="sr">Sedang memuat daftar aplikasi…</span>
+              <div className="skel-body" aria-hidden="true">
+                <LinkedSkeleton />
+                <CatalogGridSkeleton />
+              </div>
+            </div>
+          )}
         </>
       )}
       {picker && createPortal(<SourcePicker provider={picker} onClose={() => setPicker(null)} onDone={(ok) => setSaved(`${ok.length} item disimpan ke Pengetahuan.`)} />, document.body)}

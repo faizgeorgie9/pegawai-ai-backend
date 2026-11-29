@@ -182,6 +182,10 @@ for name in sorted(os.listdir(assets)):
         continue
     if f"assets/{name}" not in keep:
         os.remove(os.path.join(assets, name))
+        for suffix in (".gz", ".br"):
+            compressed = os.path.join(assets, name + suffix)
+            if os.path.exists(compressed):
+                os.remove(compressed)
         removed.append(name)
 print("    dibuang:", ", ".join(removed) if removed else "(tidak ada)")
 PY
