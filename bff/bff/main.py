@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -239,7 +239,7 @@ async def get_features():
         "output": True,
         "pelanggan": False,
         "ai_accounts": True,
-        "telegram": False,
+        "telegram": True,
         "skill_files": True,
         "social": False,
     }
@@ -419,6 +419,31 @@ async def agent_skill_file_restore(slug: str, name: str, request: Request):
     return await skill_files.restore_skill_version(current_user(), slug, name, b.get("version_id", ""), role=current_role())
 
 
+@api.get("/agents/{slug}/telegram")
+async def agent_telegram_status(slug: str):
+    return await bot_channels.get_status(current_user(), slug)
+
+
+@api.post("/agents/{slug}/telegram/start")
+async def agent_telegram_start(slug: str):
+    return await bot_channels.start_pairing(current_user(), slug, role=current_role())
+
+
+@api.post("/agents/{slug}/telegram/token")
+async def agent_telegram_token(slug: str, request: Request):
+    return await bot_channels.connect_manual_token(current_user(), slug, await body_of(request), role=current_role())
+
+
+@api.put("/agents/{slug}/telegram/allowed")
+async def agent_telegram_allowed(slug: str, request: Request):
+    return await bot_channels.set_allowed_users(current_user(), slug, await body_of(request), role=current_role())
+
+
+@api.delete("/agents/{slug}/telegram", status_code=204)
+async def agent_telegram_delete(slug: str):
+    await bot_channels.disconnect(current_user(), slug, role=current_role())
+
+
 @api.delete("/bots/{bot_id}", status_code=204)
 async def delete_bot(bot_id: str):
     await bots.delete_bot(current_user(), bot_id)
@@ -444,12 +469,14 @@ def _passthrough(r) -> JSONResponse:
 @api.get("/bots/{bot_id}/sessions")
 async def bot_sessions(bot_id: str):
     await bots.get_bot(current_user(), bot_id)
-    owned = {r["session_id"] for r in await db.q(
-        "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
     r = await hermes.call(bot_id, "GET", "/api/sessions?limit=200")
     if r.status_code != 200:
         raise ApiError(502, "Gagal mengambil riwayat chat")
-    rows = [s for s in r.json().get("data", []) if s.get("id") in owned and not s["id"].startswith("grup-")]
+    data = r.json().get("data", [])
+    await bots.adopt_bot_sessions(current_user(), bot_id, data)
+    owned = {r["session_id"] for r in await db.q(
+        "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
+    rows = [s for s in data if s.get("id") in owned and not str(s.get("id") or "").startswith("grup-")]
     rows.sort(key=lambda s: s.get("last_active") or s.get("started_at") or 0, reverse=True)
     return {"object": "list", "data": rows}
 
@@ -1647,11 +1674,26 @@ async def telegram_webhook_endpoint(
     background_tasks: BackgroundTasks,
     x_telegram_bot_api_secret_token: Optional[str] = Header(None, alias="X-Telegram-Bot-Api-Secret-Token")
 ):
-    """Accept a Telegram update and answer 200 at once; the agent turn (up to two minutes) runs after the response."""
+    """Accept a Telegram update and answer 200 at once; Managed Bots updates go to R3 onboarding, others run the agent turn."""
     b = await body_of(request)
+    if b.get("managed_bot"):
+        bot_channels.require_manager_webhook_secret(x_telegram_bot_api_secret_token)
+        background_tasks.add_task(bot_channels.process_managed_bot_update, b)
+        return {"ok": True, "status": "managed_bot_accepted"}
     telegram.require_webhook_secret(x_telegram_bot_api_secret_token)
     background_tasks.add_task(telegram.process_telegram_update_in_background, b, x_telegram_bot_api_secret_token)
     return {"ok": True, "status": "accepted"}
+
+
+@public.post("/telegram/manager-webhook")
+async def telegram_manager_webhook_endpoint(
+    request: Request,
+    x_telegram_bot_api_secret_token: Optional[str] = Header(None, alias="X-Telegram-Bot-Api-Secret-Token")
+):
+    """Dedicated webhook for Telegram Bot API 9.6 `managed_bot` onboarding updates (@pegawai_ai_bot)."""
+    b = await body_of(request)
+    bot_channels.require_manager_webhook_secret(x_telegram_bot_api_secret_token)
+    return await bot_channels.process_managed_bot_update(b)
 
 
 @public.post("/telegram/webhook/{bot_id}")

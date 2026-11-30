@@ -266,21 +266,37 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
 
 # ---------- adopt old sessions ----------
 
+_ADOPT_SOURCES = frozenset({"api_server", "telegram"})
+
+
+async def adopt_bot_sessions(user_id: str, bot_id: str, session_rows: list[dict]) -> list[str]:
+    """Ensure Hermes sessions belonging to web chat (`api_server`) or this bot's Telegram adapter (`telegram`)
+    are recorded in `chat_sessions` for `user_id` so they appear in web Riwayat. Group sessions stay excluded."""
+    adopted: list[str] = []
+    for s in session_rows:
+        sid = s.get("id") if isinstance(s, dict) else None
+        src = s.get("source") if isinstance(s, dict) else None
+        if isinstance(sid, str) and sid and src in _ADOPT_SOURCES and not sid.startswith("grup-"):
+            await db.ex(
+                "insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s) on conflict do nothing",
+                sid, user_id, bot_id,
+            )
+            adopted.append(sid)
+    return adopted
+
+
 async def adopt_sessions() -> None:
-    """Startup: register Hermes api_server sessions made before the BFF existed (stage-1 web chats) so they show in history.
+    """Startup: register Hermes api_server and telegram sessions made on any active bot so they show in web history.
     Group sessions (grup-*) are excluded. Idempotent. A bot that does not answer is skipped; it is retried next start."""
-    for b in await db.q("select id, user_id from bots where builtin and deleted_at is null"):
+    for b in await db.q("select id, user_id from bots where deleted_at is null"):
         try:
             r = await hermes.call(b["id"], "GET", "/api/sessions?limit=200")
             if r.status_code != 200:
                 continue
-            ids = [s["id"] for s in r.json().get("data", []) if isinstance(s.get("id"), str) and s.get("source") == "api_server"
-                   and not s["id"].startswith("grup-")]
+            rows = r.json().get("data", [])
         except (ApiError, ValueError):
             continue
-        for sid in ids:  # shortcut: one insert per session, limit 200 per bot; fine for a few hundred, batch if it grows
-            await db.ex("insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s) on conflict do nothing",
-                        sid, b["user_id"], b["id"])
+        await adopt_bot_sessions(b["user_id"], b["id"], rows)
 
 
 # ---------- delete ----------

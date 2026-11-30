@@ -440,7 +440,7 @@ async def test_artifact_routes_isolation_range_and_public_token(art_env):
             "output": True,
             "pelanggan": False,
             "ai_accounts": True,
-            "telegram": False,
+            "telegram": True,
             "skill_files": True,
             "social": False,
         }
