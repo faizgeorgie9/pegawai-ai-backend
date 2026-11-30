@@ -28,7 +28,8 @@ export default defineConfig({
   webServer: {
     command: `npm run dev:mock -- --port ${PORT} --strictPort`,
     url: BASE,
-    reuseExistingServer: !process.env.CI || process.env.E2E_REUSE === '1',
+    // Never silently test a server left over from another checkout; opt in with E2E_REUSE=1.
+    reuseExistingServer: process.env.E2E_REUSE === '1',
     timeout: 120_000,
     stdout: 'ignore',
     stderr: 'pipe',

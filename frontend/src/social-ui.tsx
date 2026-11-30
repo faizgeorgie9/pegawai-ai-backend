@@ -257,9 +257,15 @@ function useUploadWatch(actionId: string, running: boolean, onSettled: (a: Pendi
   const [gaveUp, setGaveUp] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
+  // A new upload starts a fresh automatic watch; "Periksa lagi" after giving up is a single read, not a new watch.
   useEffect(() => {
     setGaveUp(false)
+    setAttempt(0)
+  }, [actionId, running])
+
+  useEffect(() => {
     if (!running) return
+    const oneShot = attempt > 0
     let dead = false
     let delay = WATCH_START_MS
     let waited = 0
@@ -292,6 +298,7 @@ function useUploadWatch(actionId: string, running: boolean, onSettled: (a: Pendi
         onSettled(settled)
         return
       }
+      if (oneShot) return // still uploading: keep the explanation and the button
       waited += delay
       if (waited >= WATCH_TOTAL_MS) {
         setGaveUp(true)

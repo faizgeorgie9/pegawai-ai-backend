@@ -144,6 +144,30 @@ describe('approved upload watch', () => {
     expect(screen.queryByText('Terbit di Instagram')).toBeTruthy()
   })
 
+  it('"Periksa lagi" reads once and keeps the explanation when the upload is still running', async () => {
+    vi.useFakeTimers()
+    render(<PostApprovalCard action={approved()} />)
+    await flush()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+    })
+    const asked = h.actions.mock.calls.length
+
+    fireEvent.click(screen.getByRole('button', { name: 'Periksa lagi' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(h.actions).toHaveBeenCalledTimes(asked + 1)
+    expect(screen.getByRole('button', { name: 'Periksa lagi' })).toBeTruthy()
+    expect(screen.getByText(/Pemeriksaan otomatis sudah berhenti/)).toBeTruthy()
+
+    // No new automatic watch starts behind the button.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+    })
+    expect(h.actions).toHaveBeenCalledTimes(asked + 1)
+  })
+
   it('pauses while the tab is hidden and reads once when it returns', async () => {
     vi.useFakeTimers()
     render(<PostApprovalCard action={approved()} />)
