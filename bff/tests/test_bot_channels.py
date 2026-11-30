@@ -410,3 +410,40 @@ async def test_telegram_sessions_adopted_into_web_history(tg_env, monkeypatch):
     await bots.adopt_sessions()
     assert "tg-dm-555111222" in tg_env["state"]["chat_sessions"]
     assert "web-1" in tg_env["state"]["chat_sessions"]
+
+
+def test_hermes_rescan_and_recycle_use_control_socket_verbs(tmp_path, monkeypatch):
+    import sys
+    hermes_home = tmp_path / "hermes"
+    gw_dir = hermes_home / "hermes-agent" / "gateway"
+    gw_dir.mkdir(parents=True)
+    (gw_dir / "__init__.py").write_text("", encoding="utf-8")
+    (gw_dir / "control_socket.py").write_text(
+        "calls = []\n"
+        "def rescan_gateway_profiles(home, *, timeout=8.0):\n"
+        "    calls.append(('rescan', str(home), timeout))\n"
+        "    return {'served_profiles': ['siti']}\n"
+        "def request_unserve_profile(home, name):\n"
+        "    calls.append(('unserve', str(home), name))\n"
+        "    return {'unserved': name}\n"
+        "def request_serve_profile_hot(home, name):\n"
+        "    calls.append(('serve', str(home), name))\n"
+        "    return {'served': name}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "HERMES_HOME", hermes_home)
+    for mod in list(sys.modules):
+        if mod == "gateway" or mod.startswith("gateway."):
+            monkeypatch.delitem(sys.modules, mod, raising=False)
+    monkeypatch.delitem(sys.modules, "gateway", raising=False)
+
+    r1 = bot_channels._trigger_hermes_rescan_sync()
+    r2 = bot_channels._recycle_hermes_profile_sync("siti")
+    import gateway.control_socket as cs
+    assert r1 == {"served_profiles": ["siti"]}
+    assert r2 == {"served": "siti"}
+    assert cs.calls == [
+        ("rescan", str(hermes_home), 5.0),
+        ("unserve", str(hermes_home), "siti"),
+        ("serve", str(hermes_home), "siti"),
+    ]

@@ -101,21 +101,50 @@ def _sync_profile_telegram_env(slug: str, token: Optional[str], allowed_user_ids
         ai_accounts._remove_env_var(env_path, "TELEGRAM_ALLOWED_USERS")
 
 
-def _trigger_hermes_rescan_sync() -> Optional[dict]:
-    """Ask the running Hermes multiplex gateway to reconcile profile `.env` adapters immediately."""
+def _control_socket_mod():
     hermes_repo = config.HERMES_HOME / "hermes-agent"
     if not hermes_repo.is_dir():
         return None
     if str(hermes_repo) not in sys.path:
         sys.path.insert(0, str(hermes_repo))
     try:
-        from gateway.control_socket import request_rescan_profiles
-        return request_rescan_profiles(config.HERMES_HOME, timeout=5.0)
+        from gateway import control_socket
+        return control_socket
     except Exception:
         return None
 
 
-async def trigger_hermes_rescan() -> Optional[dict]:
+def _trigger_hermes_rescan_sync() -> Optional[dict]:
+    """Ask the running Hermes multiplex gateway to reconcile profile `.env` adapters immediately."""
+    cs = _control_socket_mod()
+    if cs is None:
+        return None
+    try:
+        fn = getattr(cs, "rescan_gateway_profiles", None) or getattr(cs, "request_rescan_profiles", None)
+        return fn(config.HERMES_HOME, timeout=5.0) if callable(fn) else None
+    except Exception:
+        return None
+
+
+def _recycle_hermes_profile_sync(slug: str) -> Optional[dict]:
+    """Stop & re-serve a single profile so removed/replaced Telegram bot tokens take effect without restarting all bots."""
+    cs = _control_socket_mod()
+    if cs is None:
+        return _trigger_hermes_rescan_sync()
+    unserve = getattr(cs, "request_unserve_profile", None)
+    serve = getattr(cs, "request_serve_profile_hot", None)
+    if callable(unserve) and callable(serve):
+        try:
+            unserve(config.HERMES_HOME, slug)
+            return serve(config.HERMES_HOME, slug)
+        except Exception:
+            pass
+    return _trigger_hermes_rescan_sync()
+
+
+async def trigger_hermes_rescan(slug: Optional[str] = None, *, recycle: bool = False) -> Optional[dict]:
+    if recycle and slug:
+        return await asyncio.to_thread(_recycle_hermes_profile_sync, slug)
     return await asyncio.to_thread(_trigger_hermes_rescan_sync)
 
 
@@ -255,7 +284,7 @@ async def get_status(user_id: str, slug: str, *, check_health: bool = True) -> d
                 row["status"] = "error"
                 row["error"] = _DEAD_TOKEN_MSG
                 _sync_profile_telegram_env(slug, None, [])
-                await trigger_hermes_rescan()
+                await trigger_hermes_rescan(slug, recycle=True)
         except ApiError:
             pass  # transient Telegram/network failure leaves status as-is
 
@@ -320,7 +349,8 @@ async def _activate_bot_token(
         enc, allowed_ids, json.dumps(names), method,
     )
     _sync_profile_telegram_env(slug, token, allowed_ids)
-    await trigger_hermes_rescan()
+    had_live_token = bool(existing and existing.get("status") == "connected" and existing.get("token_enc"))
+    await trigger_hermes_rescan(slug, recycle=had_live_token)
 
     updated = await db.q1(
         "select * from bot_channels where user_id = %s and bot_id = %s and platform = 'telegram'",
@@ -510,4 +540,4 @@ async def disconnect(user_id: str, slug: str, role: Optional[str] = None) -> Non
     await db.ex("update telegram_pairings set status = 'cancelled' where user_id = %s and bot_id = %s and status = 'pending'", user_id, slug)
     await db.ex("delete from bot_channels where user_id = %s and bot_id = %s and platform = 'telegram'", user_id, slug)
     _sync_profile_telegram_env(slug, None, [])
-    await trigger_hermes_rescan()
+    await trigger_hermes_rescan(slug, recycle=True)
