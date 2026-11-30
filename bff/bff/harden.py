@@ -73,11 +73,55 @@ def harden(slug: str) -> bool:
     if list(data["platform_toolsets"].get("cli") or []) != cli_wanted or "cli" not in data["platform_toolsets"]:
         data["platform_toolsets"]["cli"] = cli_wanted
         changed = True
+    tg = data["platform_toolsets"].get("telegram")
+    if isinstance(tg, list) and (tg == ["hermes-telegram"] or any(t in DENY for t in tg)):
+        data["platform_toolsets"]["telegram"] = list(wanted)
+        changed = True
     if data.get("approvals") is None:
         data["approvals"] = {}
         changed = True
     if data["approvals"].get("mode") != "manual":
         data["approvals"]["mode"] = "manual"
+        changed = True
+    if changed:
+        backup = path.with_name(f"config.yaml.bak-{date.today():%Y%m%d}")
+        if not backup.exists():
+            shutil.copy2(path, backup)
+        with path.open("w", encoding="utf-8") as f:
+            yaml.dump(data, f)
+    return changed
+
+
+def harden_telegram(slug: str) -> bool:
+    """Restrict `platform_toolsets.telegram` on a profile and ensure manual approvals before enabling a per-agent Telegram bot."""
+    path = hermes.profile_dir(slug) / "config.yaml"
+    if not path.is_file():
+        return False
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    data = yaml.load(path.read_text(encoding="utf-8")) or {}
+    pt = data.get("platform_toolsets")
+    if not isinstance(pt, dict):
+        pt = {}
+        data["platform_toolsets"] = pt
+    api_cur = pt.get("api_server")
+    base = [t for t in api_cur if isinstance(t, str) and t not in DENY] if isinstance(api_cur, list) else []
+    for a in sorted(ALLOW):
+        if a not in base:
+            base.append(a)
+    if not base:
+        base = ["web", "vision", "skills", "memory", "session_search", "clarify"]
+    changed = False
+    if list(pt.get("telegram") or []) != base:
+        pt["telegram"] = list(base)
+        changed = True
+    approvals = data.get("approvals")
+    if not isinstance(approvals, dict):
+        approvals = {}
+        data["approvals"] = approvals
+        changed = True
+    if approvals.get("mode") != "manual":
+        approvals["mode"] = "manual"
         changed = True
     if changed:
         backup = path.with_name(f"config.yaml.bak-{date.today():%Y%m%d}")

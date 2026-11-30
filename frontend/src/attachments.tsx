@@ -54,17 +54,97 @@ const clock = (ms?: number) => {
 
 // ---- file cache ----
 // One request per file (and per thumbnail) shared by every card on screen; failed promises are dropped so
-// "Coba lagi" really retries.
-const blobCache = new Map<string, Promise<Blob>>()
+// "Coba lagi" really retries. Successful files are kept, but only inside a memory budget: a chat can open
+// dozens of files and every document is read once when its card appears. Once the total passes
+// MAX_BLOB_CACHE_BYTES the least recently used file is dropped. A file whose picture is still on screen is
+// never dropped here: the card that made its object URL also revokes it on unmount, so the cache owns none.
+const MAX_BLOB_CACHE_BYTES = 50 * 1024 * 1024
 
-function blobFor(id: string, thumb: boolean): Promise<Blob> {
+type BlobEntry = {
+  key: string
+  p: Promise<Blob>
+  at: number // last use, oldest first
+  bytes: number // 0 until the file arrives
+  mounted: number // object URLs that a mounted card still holds
+}
+
+const blobCache = new Map<string, BlobEntry>()
+let cachedBytes = 0
+
+// The same token scoping as session-cache.ts: a new account must not see (or keep) what the last one read.
+function tokenScope(): string {
+  try {
+    return localStorage.getItem('pegawai_ai_token') ?? ''
+  } catch {
+    return ''
+  }
+}
+
+let cacheScope = tokenScope()
+
+function scoped(): void {
+  const now = tokenScope()
+  if (now === cacheScope) return
+  cacheScope = now
+  blobCache.clear()
+  cachedBytes = 0
+}
+
+// Drops only the entry the caller holds: a retry may already have replaced it under the same key.
+function dropBlob(e: BlobEntry): void {
+  if (blobCache.get(e.key) !== e) return
+  blobCache.delete(e.key)
+  cachedBytes -= e.bytes
+}
+
+// Evicts the oldest files nothing on screen is using. The file just requested is kept even when it alone is
+// larger than the budget: it is about to be shown.
+function trimBlobs(keep: BlobEntry): void {
+  if (cachedBytes <= MAX_BLOB_CACHE_BYTES) return
+  const idle = [...blobCache.values()]
+    .filter((e) => e !== keep && e.mounted === 0 && e.bytes > 0)
+    .sort((x, y) => x.at - y.at)
+  for (const e of idle) {
+    if (cachedBytes <= MAX_BLOB_CACHE_BYTES) break
+    dropBlob(e)
+  }
+}
+
+function blobEntry(id: string, thumb: boolean): BlobEntry {
+  scoped()
   const key = `${id}|${thumb ? 't' : 'o'}`
   const hit = blobCache.get(key)
-  if (hit) return hit
-  const p = api.artifactBlob(id, thumb)
-  blobCache.set(key, p)
-  p.catch(() => blobCache.delete(key))
-  return p
+  if (hit) {
+    hit.at = Date.now()
+    return hit
+  }
+  const entry: BlobEntry = { key, p: api.artifactBlob(id, thumb), at: Date.now(), bytes: 0, mounted: 0 }
+  blobCache.set(key, entry)
+  entry.p.then(
+    (blob) => {
+      scoped() // a reply that lands after the token changed belongs to the old account and is not kept
+      if (blobCache.get(key) !== entry) return
+      entry.bytes = blob.size
+      cachedBytes += blob.size
+      trimBlobs(entry)
+    },
+    () => dropBlob(entry),
+  )
+  return entry
+}
+
+function forgetBlob(id: string, thumb: boolean): void {
+  const e = blobCache.get(`${id}|${thumb ? 't' : 'o'}`)
+  if (e) dropBlob(e)
+}
+
+// Reads the budget from outside this module: the one way to prove the cache stays bounded (tests now, a
+// logout handler later). The UI itself never measures memory.
+export function blobCacheStats(): { bytes: number; files: number; mounted: number } {
+  scoped()
+  let mounted = 0
+  for (const e of blobCache.values()) mounted += e.mounted
+  return { bytes: cachedBytes, files: blobCache.size, mounted }
 }
 
 const MAX_PLAY = 50 * 1024 * 1024 // above this a video/audio is downloaded, not streamed
@@ -80,7 +160,7 @@ export function useArtifactSrc(
   const [src, setSrc] = useState('')
   const [state, setState] = useState<'idle' | 'loading' | 'ok' | 'gone' | 'error'>('idle')
   const retry = useCallback(() => {
-    blobCache.delete(`${a.id}|${thumb ? 't' : 'o'}`)
+    forgetBlob(a.id, thumb)
     setNonce((n) => n + 1)
   }, [a.id, thumb])
 
@@ -91,6 +171,7 @@ export function useArtifactSrc(
       return
     }
     let dead = false
+    let held: BlobEntry | null = null
     let url = ''
     setState('loading')
     setSrc('')
@@ -112,10 +193,17 @@ export function useArtifactSrc(
         }
       }
       try {
-        const blob = await blobFor(a.id, thumb)
+        const entry = blobEntry(a.id, thumb)
+        const blob = await entry.p
         if (dead) return
-        url = URL.createObjectURL(blob)
-        setSrc(url)
+        const next = URL.createObjectURL(blob)
+        // Keep the file in the cache for as long as this URL is on screen; the cleanup below is the same one
+        // that revokes it, so the two counts can never drift apart.
+        held = entry
+        entry.mounted += 1
+        entry.at = Date.now()
+        url = next
+        setSrc(next)
         setState('ok')
       } catch (e) {
         if (dead) return
@@ -126,6 +214,7 @@ export function useArtifactSrc(
     return () => {
       dead = true
       if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+      if (held) held.mounted = Math.max(0, held.mounted - 1)
     }
   }, [a.id, a.mime, a.bytes, thumb, wantLink, enabled, nonce])
 
@@ -526,7 +615,7 @@ function Table({ item, compact }: { item: Attachment; compact?: boolean }) {
     if (compact || extOf(item.name) === 'xlsx') return
     let dead = false
     setState('loading')
-    blobFor(item.id, false)
+    blobEntry(item.id, false).p
       .then((blob) => blob.slice(0, 262_144).text())
       .then((text) => {
         if (dead) return
@@ -705,7 +794,12 @@ export function Lightbox({ items, index, onIndex, onClose }: { items: Attachment
       ref={ref}
       className="lb"
       aria-label={`Pratinjau gambar: ${item.name}`}
-      onClose={onClose}
+      // `close` tidak bubble di DOM, tetapi React meneruskannya ke dialog induk (panel tugas). Hentikan
+      // di sini agar menutup pratinjau tidak ikut menutup panel dan catatan yang belum dikirim.
+      onClose={(e) => {
+        e.stopPropagation()
+        onClose()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) ref.current?.close()
       }}

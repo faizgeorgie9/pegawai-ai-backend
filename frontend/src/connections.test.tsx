@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   connections: vi.fn(),
   appsCatalog: vi.fn(),
   connectStart: vi.fn(),
+  feature: 'on' as 'on' | 'off',
 }))
 
 vi.mock('./bff', async (importOriginal) => {
@@ -37,8 +38,9 @@ vi.mock('./adminMode', async (importOriginal) => {
   return { ...actual, useAdminMode: () => false }
 })
 
-// The Instagram/Canva cards are gated on the backend feature probe (features.ts); this test covers the OAuth return.
-vi.mock('./features', () => ({ useFeatureState: () => 'on', probeFeature: () => undefined }))
+// The Instagram/Canva/YouTube/TikTok cards are gated on the backend feature probe (features.ts); this test
+// covers both the OAuth return and the "Segera hadir" state the cards show while the feature is off.
+vi.mock('./features', () => ({ useFeatureState: () => h.feature, probeFeature: () => undefined }))
 
 const connection = (provider: Connection['provider'], name: string): Connection => ({
   provider,
@@ -53,6 +55,7 @@ const connection = (provider: Connection['provider'], name: string): Connection 
 const catalog: AppsCatalog = { categories: [{ id: 'social', name: 'Media sosial' }], apps: [] }
 
 beforeEach(() => {
+  h.feature = 'on'
   forgetReads('connections', 'apps-catalog')
   h.connections.mockResolvedValue([
     connection('gdrive', 'Google Drive'),
@@ -61,6 +64,7 @@ beforeEach(() => {
     connection('canva', 'Canva'),
   ])
   h.appsCatalog.mockResolvedValue(catalog)
+  h.connectStart.mockReset()
   h.connectStart.mockResolvedValue({ url: '#/aplikasi?connect=ok&app=instagram' })
 })
 
@@ -88,5 +92,25 @@ describe('Aplikasi OAuth return', () => {
     expect((button as HTMLButtonElement).disabled).toBe(false)
     // The flag is consumed once, so a refresh does not replay the banner.
     expect(location.hash).toBe('#/aplikasi')
+  })
+})
+
+// The four platform cards stay on screen while the social feature is off (roadmap view for owners), but they
+// must not offer a connection the backend cannot serve: no button, no request, no admin wording.
+describe('Aplikasi dengan fitur sosial mati', () => {
+  it('shows the four platform cards as "Segera hadir" without a connect button', async () => {
+    h.feature = 'off'
+    history.replaceState(null, '', '#/aplikasi')
+    render(<AppsPage />)
+
+    for (const name of ['Instagram', 'Canva', 'YouTube', 'TikTok']) {
+      const heading = await screen.findByRole('heading', { level: 3, name })
+      const card = heading.closest('li')
+      if (!card) throw new Error(`${name} card not found`)
+      expect(within(card).getByText('Segera hadir')).toBeTruthy()
+      expect(within(card).queryByRole('button', { name: 'Hubungkan' })).toBeNull()
+      expect(within(card).queryByRole('button', { name: 'Sambungkan ulang' })).toBeNull()
+    }
+    expect(h.connectStart).not.toHaveBeenCalled()
   })
 })

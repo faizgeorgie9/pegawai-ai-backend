@@ -44,8 +44,10 @@ interface Choice {
   tpl: Template
 }
 
-const pickKey = (div: CatalogDivision, emp: CatalogEmployee) => `${div.id}:${emp.template}`
-const nameFieldId = (div: CatalogDivision, emp: CatalogEmployee) => `nm-${div.id}-${emp.template}`
+// Planned employees have no template id yet, so they are keyed by their plan code and title instead.
+const empKey = (emp: CatalogEmployee) => emp.template || `plan-${emp.plan}-${emp.title}`.replace(/\W+/g, '-')
+const pickKey = (div: CatalogDivision, emp: CatalogEmployee) => `${div.id}:${empKey(emp)}`
+const nameFieldId = (div: CatalogDivision, emp: CatalogEmployee) => `nm-${div.id}-${empKey(emp)}`
 
 const STATUS_PILL: Record<RunStatus, string> = { wait: 'idle', doing: 'run', done: 'ok', error: 'bad' }
 const STATUS_TEXT: Record<RunStatus, string> = { wait: 'Menunggu', doing: 'Membuat…', done: 'Selesai', error: 'Gagal' }

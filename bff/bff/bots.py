@@ -7,23 +7,23 @@ import subprocess
 import time
 import unicodedata
 
-from . import config, db, engine, groups, harden, hermes, settings
+from . import ai_accounts, config, db, engine, groups, harden, hermes, settings
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
 
 COLORS = {"amber", "teal", "indigo", "sky", "rose", "green", "red", "slate", "plain"}  # same names as the frontend swatches
 TEMPLATES = {
-    "bimo": "Memimpin alur kerja multi-agent, memecah brief, dan mengalirkan pekerjaan otomatis.",
-    "meda": "Meriset tren Gen Z, 3 pilar gaya Colorbox, dan merumuskan opsi konsep konten.",
-    "raka": "Meneliti fakta katalog resmi, riset ukuran fitting, dan kurasi gambar produk anti-halusinasi.",
-    "bram": "Menulis naskah per slide, caption Instagram resmi, dan prompt visual Midjourney/FLUX.",
-    "vina": "Merancang sketsa visual wireframe 5 slide carousel, safe-zone 4:5, dan panduan layout.",
+    "bimo": "Mengatur alur kerja tim, memecah arahan proyek, dan membagi tugas agar berjalan rapi.",
+    "meda": "Meriset tren Gen Z, 3 pilar gaya Colorbox, dan merumuskan pilihan konsep konten.",
+    "raka": "Memeriksa detail katalog resmi, panduan ukuran, dan memilih gambar produk yang akurat.",
+    "bram": "Menulis naskah per slide, caption Instagram resmi, dan deskripsi gambar untuk keperluan visual.",
+    "vina": "Merancang tata letak 5 slide carousel agar rapi di layar HP serta panduan desainnya.",
     "siti": "Membalas pelanggan dengan empatik, jelas, dan sopan.",
-    "hendra": "Memimpin tim CS dan mengaudit mutu balasan sebelum dikirim.",
+    "hendra": "Memimpin tim layanan pelanggan dan memeriksa mutu balasan sebelum dikirim.",
     "rian": "Menulis naskah dan caption yang santai, jujur, dan enak dibaca di HP.",
     "diana": "Menilai mutu naskah dan memberi skor serta catatan perbaikan.",
-    "budi": "Merancang arah visual dan menyusun prompt aset gambar.",
+    "budi": "Merancang arah visual dan menyusun deskripsi aset gambar.",
 }
 HOUSE_SOUL = """# {name} — {role}, Colorbox
 
@@ -167,6 +167,7 @@ async def create_bot(user_id: str, body: dict) -> dict:
     try:
         await asyncio.to_thread(_hermes_cli, "profile", "create", slug, "--clone-from", template or "rian", "--no-alias")
         await asyncio.to_thread(_rewrite_key, slug)
+        await ai_accounts.sync_profile_credentials(user_id, slug)
         (hermes.profile_dir(slug) / "SOUL.md").write_text(_soul(name, role, team, template, persona), encoding="utf-8")
         await asyncio.to_thread(harden.harden, slug)
         await _wait_served(slug)
@@ -246,7 +247,7 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
     b = await get_bot(user_id, bot_id)
     ch = validate_edit(body, b["builtin"])
     if "model" in ch:
-        await settings.check_model(user_id, ch["model"], ch["provider"])
+        await settings.check_model(user_id, ch["model"], ch["provider"], bot_id=bot_id)
     new = {**b, **ch}
     if "persona" in ch:
         new["template"] = None  # a custom persona replaces the template text
@@ -265,21 +266,37 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
 
 # ---------- adopt old sessions ----------
 
+_ADOPT_SOURCES = frozenset({"api_server", "telegram"})
+
+
+async def adopt_bot_sessions(user_id: str, bot_id: str, session_rows: list[dict]) -> list[str]:
+    """Ensure Hermes sessions belonging to web chat (`api_server`) or this bot's Telegram adapter (`telegram`)
+    are recorded in `chat_sessions` for `user_id` so they appear in web Riwayat. Group sessions stay excluded."""
+    adopted: list[str] = []
+    for s in session_rows:
+        sid = s.get("id") if isinstance(s, dict) else None
+        src = s.get("source") if isinstance(s, dict) else None
+        if isinstance(sid, str) and sid and src in _ADOPT_SOURCES and not sid.startswith("grup-"):
+            await db.ex(
+                "insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s) on conflict do nothing",
+                sid, user_id, bot_id,
+            )
+            adopted.append(sid)
+    return adopted
+
+
 async def adopt_sessions() -> None:
-    """Startup: register Hermes api_server sessions made before the BFF existed (stage-1 web chats) so they show in history.
+    """Startup: register Hermes api_server and telegram sessions made on any active bot so they show in web history.
     Group sessions (grup-*) are excluded. Idempotent. A bot that does not answer is skipped; it is retried next start."""
-    for b in await db.q("select id, user_id from bots where builtin and deleted_at is null"):
+    for b in await db.q("select id, user_id from bots where deleted_at is null"):
         try:
             r = await hermes.call(b["id"], "GET", "/api/sessions?limit=200")
             if r.status_code != 200:
                 continue
-            ids = [s["id"] for s in r.json().get("data", []) if isinstance(s.get("id"), str) and s.get("source") == "api_server"
-                   and not s["id"].startswith("grup-")]
+            rows = r.json().get("data", [])
         except (ApiError, ValueError):
             continue
-        for sid in ids:  # shortcut: one insert per session, limit 200 per bot; fine for a few hundred, batch if it grows
-            await db.ex("insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s) on conflict do nothing",
-                        sid, b["user_id"], b["id"])
+        await adopt_bot_sessions(b["user_id"], b["id"], rows)
 
 
 # ---------- delete ----------
@@ -299,6 +316,7 @@ async def delete_bot(user_id: str, bot_id: str) -> None:
     await groups.remove_bot_from_groups(bot_id)
     await db.ex("delete from chat_sessions where bot_id = %s", bot_id)
     await db.ex("update bots set deleted_at = now(), delete_error = null where id = %s", bot_id)
+    settings.invalidate_model_cache(user_id, bot_id)
     # shortcut: if the BFF stops before this task ends, the profile stays on disk (the slug stays reserved); clean it by hand
     t = asyncio.create_task(_remove_profile(bot_id))
     _BG.add(t)

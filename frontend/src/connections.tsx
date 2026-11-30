@@ -41,6 +41,16 @@ const APPS: Record<ConnProvider, AppDef> = {
     enables: 'Pegawai AI bisa membuat dan mengubah desain di akun Canva Anda, lalu mengekspornya sebagai gambar atau dokumen. Setiap orang menyambungkan akun Canva miliknya sendiri.',
     where: 'Hasil desain muncul sebagai kartu Gambar atau Dokumen di chat.',
   },
+  youtube: {
+    name: 'YouTube',
+    enables: 'Pegawai AI bisa menyiapkan dan mengunggah video ke channel YouTube Anda.',
+    where: 'Kartu persetujuan di chat.',
+  },
+  tiktok: {
+    name: 'TikTok',
+    enables: 'Pegawai AI bisa menyiapkan dan mengunggah video ke akun TikTok Anda.',
+    where: 'Kartu persetujuan di chat.',
+  },
 }
 const WHY: Record<string, string> = {
   denied: 'Izin tidak diberikan, jadi akun belum tersambung.',
@@ -159,18 +169,23 @@ function Initial({ name }: { name: string }) {
   )
 }
 
-const OAUTH_CAT: Record<ConnProvider, string> = { gdrive: 'docs', gmail: 'comms', instagram: 'social', canva: 'design' }
-const OAUTH_NAME: Record<ConnProvider, string> = { gdrive: 'Google Drive', gmail: 'Gmail', instagram: 'Instagram', canva: 'Canva' }
-// Our own connections, in the order their cards lead the catalog. Instagram and Canva exist even when the
-// Hermes catalog has no matching category, so they are added outside `groups` below.
-const OAUTH_IDS: ConnProvider[] = ['gdrive', 'gmail', 'instagram', 'canva']
+const OAUTH_CAT: Record<ConnProvider, string> = { gdrive: 'docs', gmail: 'comms', instagram: 'social', canva: 'design', youtube: 'social', tiktok: 'social' }
+const OAUTH_NAME: Record<ConnProvider, string> = { gdrive: 'Google Drive', gmail: 'Gmail', instagram: 'Instagram', canva: 'Canva', youtube: 'YouTube', tiktok: 'TikTok' }
+// Our own connections, in the order their cards lead the catalog. The four platform cards exist even when the
+// Hermes catalog has no matching category (and even when the `social` feature is off), so they are added outside
+// `groups` below.
+const OAUTH_IDS: ConnProvider[] = ['gdrive', 'gmail', 'instagram', 'canva', 'youtube', 'tiktok']
+// The four publishing platforms: their connection routes, the post list and the approval card are one BFF feature
+// (`social`). When it is off their cards stay visible as "Segera hadir" so owners see the roadmap, but nothing is requested.
+const PLATFORMS: ConnProvider[] = ['instagram', 'canva', 'youtube', 'tiktok']
+const isPlatform = (id: ConnProvider) => PLATFORMS.includes(id)
 const IG_TYPE: Record<NonNullable<Connection['account_type']>, string> = { BUSINESS: 'Bisnis', CREATOR: 'Kreator', PERSONAL: 'Pribadi' }
 
 // One-card rule: an app that exists both as our own connection and as a Hermes connector gets ONE card. The Hermes connector
 // wins (it is always connectable); our connection stays reachable through its extra action (e.g. "Pilih dari Drive") when
 // it is connected too. Our connection alone is shown when the catalog has no matching connector. Add a line per known overlap
 // (our provider -> Hermes ids); the live catalog has no overlaps today.
-const OWN_AS_HERMES: Record<ConnProvider, string[]> = { gdrive: ['google_drive', 'googledrive'], gmail: ['gmail'], instagram: [], canva: [] } // Canva is handled separately (slice R2): the old Hermes connector is switched off.
+const OWN_AS_HERMES: Record<ConnProvider, string[]> = { gdrive: ['google_drive', 'googledrive'], gmail: ['gmail'], instagram: [], canva: [], youtube: [], tiktok: [] } // Canva is handled separately (slice R2): the old Hermes connector is switched off.
 
 // The CLI names accounts like canva_mcp_batty-rory: users only see a label that looks like an email address; admins see everything.
 const shownAccounts = (accounts: string[], admin: boolean) => (admin ? accounts : accounts.filter((a) => a.includes('@')))
@@ -439,7 +454,8 @@ export function AppsPage() {
   const cat = useLoad(catFn)
   const admin = useAdminMode()
   const { bots, loadState } = useData()
-  // Instagram and Canva need /social/posts and their own connect routes; without them their cards are hidden.
+  // The four platform cards (Instagram, Canva, YouTube, TikTok) and the Instagram post list need /social/posts and
+  // the connect routes. Without the feature the cards stay visible as "Segera hadir", with no button and no request.
   const social = useFeatureState('social')
   useEffect(() => {
     if (social === 'unknown') probeFeature('social')
@@ -564,13 +580,17 @@ export function AppsPage() {
 
   function oauthCard(id: ConnProvider, mode: 'row' | 'mini') {
     const a = APPS[id]
-    const c = by.get(id)
-    if (!c) return null
-    // Instagram and Canva are one feature: both their connection data and the post list come from the same BFF work.
-    if ((id === 'instagram' || id === 'canva') && social !== 'on') return null
+    const gated = isPlatform(id) && social !== 'on' // feature off (or still being checked): roadmap card only
+    const known = by.get(id)
+    if (!known && !gated) return null
     const name = OAUTH_NAME[id]
+    // With the feature off the card says "Segera hadir" whatever the stored row says, and draws no button:
+    // no request is made for a route this backend cannot serve.
+    const c: Connection = gated
+      ? { provider: id, name, status: 'not_configured', account: null, connected_at: null, redirect_uri: '', setup: [] }
+      : known!
     const status = c.status
-    const soon = status === 'not_configured' && !admin // not set up by the admin: users only see "Segera hadir"
+    const soon = status === 'not_configured' && (!admin || gated) // not set up by the admin: users only see "Segera hadir"
     const mustAsk = status === 'broken' && c.needs === 'admin'
     const acct = id === 'instagram' && c.account_type ? `${c.account} · ${IG_TYPE[c.account_type]}` : c.account
     const ask =
@@ -578,7 +598,11 @@ export function AppsPage() {
         ? 'Putuskan Instagram? Postingan yang sudah terbit tidak terhapus. Pegawai tidak bisa lagi menyiapkan postingan.'
         : id === 'canva'
           ? 'Putuskan Canva? Desain Anda di Canva tidak terhapus.'
-          : `Putuskan ${a.name}?`
+          : id === 'youtube'
+            ? 'Putuskan YouTube? Video yang sudah diunggah ke channel Anda tidak terhapus.'
+            : id === 'tiktok'
+              ? 'Putuskan TikTok? Video Anda di TikTok tidak terhapus.'
+              : `Putuskan ${a.name}?`
     const connectLabel = status === 'reconnect' || status === 'broken' || status === 'needs_scope' ? 'Sambungkan ulang' : 'Hubungkan'
     return (
       <li key={id} className={`app-card ${mode === 'row' ? 'app-row' : 'app-mini'}`} data-app={id} data-s={status}>
@@ -607,13 +631,19 @@ export function AppsPage() {
         {id === 'instagram' && status === 'disconnected' && (
           <p className="quiet small app-platform-note">Hanya untuk akun Instagram Bisnis atau Kreator.</p>
         )}
+        {id === 'youtube' && (
+          <p className="quiet small app-platform-note">Video masuk sebagai privat di channel Anda; Anda sendiri yang menerbitkannya.</p>
+        )}
+        {id === 'tiktok' && (
+          <p className="quiet small app-platform-note">Video masuk sebagai draf di TikTok Anda; Anda yang menerbitkannya.</p>
+        )}
         {status === 'reconnect' && <p className="connect-warn">{c.reason ?? 'Izin akses sudah tidak berlaku. Hubungkan ulang agar bisa dipakai lagi.'}</p>}
         {(status === 'broken' || status === 'needs_scope') && (
           <p className="connect-warn" role="status">
             {c.reason ?? `${a.name} sedang bermasalah.`}
           </p>
         )}
-        {status === 'not_configured' && admin && (
+        {status === 'not_configured' && admin && !gated && (
           <p className="quiet small" id={`why-${id}`}>
             Administrator belum mengatur {a.name}, jadi belum bisa disambungkan.
           </p>
@@ -637,7 +667,7 @@ export function AppsPage() {
           </button>
         )}
         {id === 'instagram' && igGuide && <InstagramGuide autoFocus={personal} onClose={() => setIgGuide(false)} />}
-        {status === 'not_configured' && admin && (c.setup.length > 0 || (id !== 'instagram' && id !== 'canva')) && <AdminHint c={c} />}
+        {status === 'not_configured' && admin && !gated && (c.setup.length > 0 || !isPlatform(id)) && <AdminHint c={c} />}
         <div className="app-card-act">
           {asking === id ? (
             <span className="confirm-actions" role="alert">
@@ -757,8 +787,8 @@ export function AppsPage() {
     const h = apps.find((a) => OWN_AS_HERMES[id].includes(a.id))
     if (h) merged.set(id, h)
   }
-  const ownIds = OAUTH_IDS.filter((id) => (id === 'instagram' || id === 'canva' ? social === 'on' : true))
-  const oauthIds = ownIds.filter((id) => by.has(id) && !merged.has(id))
+  const ownIds = OAUTH_IDS.filter((id) => !isPlatform(id) || social === 'on')
+  const oauthIds = ownIds.filter((id) => !isPlatform(id) && by.has(id) && !merged.has(id))
   const linkedHermes = apps.filter((a) => a.status === 'connected')
   // "Tersambung" only counts apps that really work; every problem gets its own group below.
   // A connection already represented by a connected Hermes card is not repeated as its own card.
@@ -770,12 +800,13 @@ export function AppsPage() {
     if (c.status === 'connected') connectedOauth.push(id)
     else if (['needs_scope', 'reconnect', 'broken'].includes(c.status)) problemOauth.push(id)
   }
-  // Instagram and Canva have no guaranteed Hermes category; their cards are added next to the Google ones.
-  const ownExtra = social === 'on' ? (['instagram', 'canva'] as ConnProvider[]).filter((id) => by.has(id) && hit(OAUTH_NAME[id], APPS[id].enables, OAUTH_CAT[id])) : []
+  // Instagram, Canva, YouTube and TikTok have no guaranteed Hermes category; their cards are added next to the
+  // Google ones. While the feature is not on they are still shown, as "Segera hadir" (oauthCard swaps the data).
+  const ownExtra = PLATFORMS.filter((id) => (social !== 'on' || by.has(id)) && hit(OAUTH_NAME[id], APPS[id].enables, OAUTH_CAT[id]))
   const groups = cats
     .map((c) => ({
       c,
-      oauth: oauthIds.filter((id) => id !== 'instagram' && id !== 'canva' && OAUTH_CAT[id] === c.id && hit(OAUTH_NAME[id], APPS[id].enables, c.id)),
+      oauth: oauthIds.filter((id) => OAUTH_CAT[id] === c.id && hit(OAUTH_NAME[id], APPS[id].enables, c.id)),
       apps: apps.filter((a) => a.category === c.id && hit(a.name, a.description, c.id)),
     }))
     .filter((g) => g.oauth.length + g.apps.length > 0)
@@ -784,7 +815,14 @@ export function AppsPage() {
     ...groups.flatMap((g): CatItem[] => [...g.oauth.map((id) => ({ k: 'o' as const, id })), ...g.apps.map((a) => ({ k: 'a' as const, a }))]),
     ...ownExtra.map((id): CatItem => ({ k: 'o', id })),
   ]
-    .filter((x) => (x.k === 'o' ? !['connected', 'needs_scope', 'reconnect', 'broken'].includes(by.get(x.id)?.status ?? '') : x.k === 'a' ? x.a.status !== 'connected' : true))
+    .filter((x) =>
+      x.k === 'o'
+        ? (isPlatform(x.id) && social !== 'on') ||
+          !['connected', 'needs_scope', 'reconnect', 'broken'].includes(by.get(x.id)?.status ?? '')
+        : x.k === 'a'
+          ? x.a.status !== 'connected'
+          : true,
+    )
     .sort((x, y) => Number(x.k !== 'o') - Number(y.k !== 'o')) // the built-in apps lead the first page
   if (waShown) {
     // Right after Gmail (the one "comms" card every workspace has), or at the start of the catalog apps.

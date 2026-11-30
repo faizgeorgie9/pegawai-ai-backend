@@ -49,6 +49,31 @@ kenaikan kecil tidak langsung menggagalkan pemeriksaan:
 dulu agar `dist/` cocok. Bila sebuah chunk memang perlu tumbuh, ukur ulang, naikkan angka di
 `.size-limit.json`, dan jelaskan alasannya di PR — jangan menaikkan tanpa pengukuran.
 
+## Uji ujung-ke-ujung (Playwright)
+
+```bash
+npx playwright install chromium                    # sekali saja di mesin baru
+npm run e2e                                      # Chromium headless, butuh BFF hidup
+npm run e2e -- e2e/task-panel-escape.spec.ts     # satu berkas saja
+```
+
+`npm run e2e` menyalakan `npm run dev:mock` sendiri di port **5210**, jadi `npm run dev` di 5173
+tidak terganggu. Sebelum tes berjalan, `e2e/global-setup.ts` memeriksa BFF di `127.0.0.1:8090`
+dan masuk sekali sebagai admin; token disimpan di `e2e/.auth/state.json` lalu dipakai ulang semua
+tes (tes formulir masuk sengaja berjalan tanpa sesi). Bila BFF atau Postgres mati, perintah
+berhenti dengan pesan Indonesia yang menyebut BFF dan cara menyalakannya.
+
+Yang diperiksa lewat layar sungguhan: masuk → Beranda; `/demo semua` (gambar, video, suara, tabel,
+dokumen) dan pratinjau gambar; Escape bersarang di panel tugas (hanya pratinjau yang tertutup dan
+catatan tetap); Setujui kartu Instagram sampai **Terbit**; onboarding `#/mulai` sampai **Tim Anda
+siap**; gerbang fitur `features=off` pada tautan Output; Ambil alih/Kembalikan Pelanggan; serta
+Beranda dan Chat pada 375 px tanpa gulir mendatar. Skenario contoh diatur lewat `__mock.set(...)`
+di `e2e/helpers.ts`; satu tes memalsukan papan tugas di jaringan agar panel tugas selalu punya
+gambar hasil.
+
+Laporan, trace, dan screenshot kegagalan ditulis ke `test-results/` dan `playwright-report/`
+(keduanya diabaikan git). Satu putaran penuh ditargetkan di bawah tiga menit.
+
 ## Mode contoh (`dev:mock`)
 
 Saat aktif, pojok kiri bawah menampilkan lencana **“Mode contoh: data palsu”** (`role="status"`).

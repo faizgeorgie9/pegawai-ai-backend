@@ -41,8 +41,10 @@ const WANTED = {
   stripe_mcp: 'siStripe',
   supabase: 'siSupabase',
   todoist_mcp: 'siTodoist',
+  tiktok: 'siTiktok',
   turso: 'siTurso',
   vercel_mcp: 'siVercel',
+  youtube: 'siYoutube',
 }
 
 const ids = {}

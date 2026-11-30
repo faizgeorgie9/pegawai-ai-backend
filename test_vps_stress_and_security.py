@@ -1,3 +1,4 @@
+import os
 import time
 import json
 import socket
@@ -9,7 +10,7 @@ import paramiko
 BASE_URL = "https://139.190.107.151.sslip.io"
 VPS_HOST = "139.190.107.151"
 VPS_USER = "ubuntu"
-VPS_PASS = "@Baruk516"
+VPS_PASS = os.environ.get("VPS_PASS", "")
 
 results = {
     "port_exposure_audit": {},
@@ -119,7 +120,7 @@ def main():
     try:
         ssh = paramiko.SSHClient()
         ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        ssh.connect(VPS_HOST, port=22, username=VPS_USER, password=VPS_PASS, timeout=10)
+        ssh.connect(VPS_HOST, port=22, username=VPS_USER, key_filename=os.environ.get("SSH_KEY_PATH", os.path.expanduser("~/.ssh/pegawai-ai.pem")), timeout=10)
 
         stdin, stdout, stderr = ssh.exec_command("free -m; uptime; cat /proc/loadavg")
         host_info = stdout.read().decode('utf-8')

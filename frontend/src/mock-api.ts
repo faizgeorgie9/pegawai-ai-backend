@@ -30,6 +30,8 @@ const DEFAULTS: Record<string, string> = {
   telegramPending: 'off', // off | on: somebody asks for access while the bot is connected
   instagram: 'disconnected', // disconnected | connected | personal | reconnect | broken | notconfigured
   canva: 'disconnected', // same, without personal
+  youtube: 'disconnected', // same, without personal
+  tiktok: 'disconnected', // same, without personal
   posts: 'mixed', // mixed | empty | publishing | fail
   publish: 'ok', // ok | fail
   approval: 'pending', // pending | expired | fail: the /demo posting card and its Setujui/Tolak answer
@@ -688,18 +690,28 @@ function mentionedIds(text: string, author: string): string[] {
 
 // ---- connections demo ----
 const disconnectedByUser = new Set<string>()
+type MockConnId = 'instagram' | 'canva' | 'youtube' | 'tiktok'
+const MOCK_CONNS: MockConnId[] = ['instagram', 'canva', 'youtube', 'tiktok']
+const isMockConn = (s: string | undefined): s is MockConnId => !!s && (MOCK_CONNS as string[]).includes(s)
+const CONN_NAME: Record<MockConnId, string> = { instagram: 'Instagram', canva: 'Canva', youtube: 'YouTube', tiktok: 'TikTok' }
 
-function connItem(provider: 'instagram' | 'canva'): Raw {
-  const name = provider === 'instagram' ? 'Instagram' : 'Canva'
+function connItem(provider: MockConnId): Raw {
   const scenario = sc(provider)
-  const base: Raw = { provider, name, status: 'disconnected', account: null, connected_at: null, redirect_uri: '', setup: [] }
+  const base: Raw = { provider, name: CONN_NAME[provider], status: 'disconnected', account: null, connected_at: null, redirect_uri: '', setup: [] }
   if (disconnectedByUser.has(provider)) return base
   if (scenario === 'notconfigured') return { ...base, status: 'not_configured' }
   if (scenario === 'connected' || scenario === 'personal') {
     return {
       ...base,
       status: scenario === 'personal' ? 'disconnected' : 'connected',
-      account: provider === 'instagram' ? { username: 'colorbox.id', type: 'BUSINESS' } : 'colorbox.studio',
+      account:
+        provider === 'instagram'
+          ? { username: 'colorbox.id', type: 'BUSINESS' }
+          : provider === 'canva'
+            ? 'colorbox.studio'
+            : provider === 'youtube'
+              ? 'Colorbox Studio'
+              : '@colorbox.id',
       connected_at: new Date(Date.now() - 14 * 86400_000).toISOString(),
     }
   }
@@ -1188,7 +1200,7 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
     seg[0] === 'social' ||
     (seg[0] === 'agents' && seg[2] === 'telegram') ||
     (seg[0] === 'agents' && seg[2] === 'skill-files') ||
-    ((seg[0] === 'connections') && (seg[1] === 'instagram' || seg[1] === 'canva'))
+    (seg[0] === 'connections' && isMockConn(seg[1]))
   if (gated) {
     const keys = mockFeatures()
     const key =
@@ -1648,14 +1660,13 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
   }
 
   // R2 connections
-  if (m === 'POST' && seg[0] === 'connections' && (seg[1] === 'instagram' || seg[1] === 'canva') && seg[2] === 'start') {
+  if (m === 'POST' && seg[0] === 'connections' && isMockConn(seg[1]) && seg[2] === 'start') {
     await wait()
-    const provider = seg[1]
-    const app = provider
-    if (provider === 'instagram' && sc('instagram') === 'personal') return answer({ url: `#/aplikasi?connect=error&app=${app}&reason=personal` })
+    const app = seg[1]
+    if (app === 'instagram' && sc('instagram') === 'personal') return answer({ url: `#/aplikasi?connect=error&app=${app}&reason=personal` })
     return answer({ url: `#/aplikasi?connect=ok&app=${app}` })
   }
-  if (m === 'DELETE' && seg[0] === 'connections' && (seg[1] === 'instagram' || seg[1] === 'canva')) {
+  if (m === 'DELETE' && seg[0] === 'connections' && isMockConn(seg[1])) {
     await wait()
     disconnectedByUser.add(seg[1])
     return undefined as T
@@ -1663,8 +1674,8 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
   if (m === 'GET' && seg[0] === 'connections') {
     const rows = await real()
     const list = Array.isArray(rows) ? rows : []
-    const ours = ['instagram', 'canva'].map((p) => connItem(p as 'instagram' | 'canva'))
-    return [...ours, ...list.filter((r) => !['instagram', 'canva'].includes(asStr(r?.provider)))] as T
+    const ours = MOCK_CONNS.map(connItem)
+    return [...ours, ...list.filter((r) => !isMockConn(asStr(r?.provider)))] as T
   }
 
   // R4 model catalog decoration (own providers when keys are connected)

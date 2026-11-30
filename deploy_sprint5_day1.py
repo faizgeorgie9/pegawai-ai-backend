@@ -5,7 +5,7 @@ import time
 
 VPS_HOST = "139.190.107.151"
 VPS_USER = "ubuntu"
-VPS_PASS = "@Baruk516"
+VPS_PASS = os.environ.get("VPS_PASS", "")
 
 def main():
     print("=== DEPLOYING SPRINT 5 DAY 1 TO VPS ===")
@@ -33,7 +33,7 @@ def main():
     print("3. Uploading archives to VPS /tmp...")
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    ssh.connect(VPS_HOST, port=22, username=VPS_USER, password=VPS_PASS, timeout=15)
+    ssh.connect(VPS_HOST, port=22, username=VPS_USER, key_filename=os.environ.get("SSH_KEY_PATH", os.path.expanduser("~/.ssh/pegawai-ai.pem")), timeout=15)
     sftp = ssh.open_sftp()
     sftp.put(tar_path, "/tmp/bff_update.tar.gz")
     sftp.put(dist_tar, "/tmp/dist.tar.gz")

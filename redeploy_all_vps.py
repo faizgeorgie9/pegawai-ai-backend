@@ -6,8 +6,8 @@ import paramiko
 
 VPS_HOST = "139.190.107.151"
 VPS_USER = "ubuntu"
-VPS_PASS = "@Baruk516"
-BFF_KEY = "mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI"
+VPS_PASS = os.environ.get("VPS_PASS", "")
+BFF_KEY = os.environ.get("BFF_API_KEY", "")
 
 def main():
     print("==============================================")
@@ -19,7 +19,7 @@ def main():
     print("\n[1/5] Menghubungkan ke VPS via SSH & SFTP...")
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    ssh.connect(VPS_HOST, port=22, username=VPS_USER, password=VPS_PASS, timeout=15)
+    ssh.connect(VPS_HOST, port=22, username=VPS_USER, key_filename=os.environ.get("SSH_KEY_PATH", os.path.expanduser("~/.ssh/pegawai-ai.pem")), timeout=15)
     sftp = ssh.open_sftp()
     print("✔ SSH & SFTP berhasil terhubung.")
 

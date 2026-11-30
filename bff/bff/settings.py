@@ -106,29 +106,69 @@ async def run_params(bot_id: str) -> dict:
 
 # ---------- model catalog ----------
 
-_cache: dict = {"at": 0.0, "data": None}
+_cache: dict[tuple[str, str], dict] = {}
+_CRED_TO_HERMES_SLUGS: dict[str, tuple[str, ...]] = {
+    "gemini": ("gemini", "google"),
+    "opencode-zen": ("opencode-zen", "opencode"),
+}
 
 
-async def catalog(user_id: str) -> dict:
-    """Providers that are signed in on the gateway, each with its models, from Hermes GET /api/model/options (any bot's API
-    serves the same inventory). Cached 5 minutes. `default` is the profile default of that bot."""
-    if _cache["data"] and time.monotonic() - _cache["at"] < 300:
-        return _cache["data"]
-    bot = await db.q1("select id from bots where user_id = %s and deleted_at is null order by builtin desc, created_at limit 1", user_id)
-    if not bot:
-        raise ApiError(404, "Belum ada agen")
-    r = await hermes.call(bot["id"], "GET", "/api/model/options", timeout=30)
+def invalidate_model_cache(user_id: str | None = None, bot_id: str | None = None) -> None:
+    """Clear per-(user_id, bot_id) model catalog cache entries."""
+    if user_id is None:
+        _cache.clear()
+        return
+    for k in list(_cache):
+        if k[0] == user_id and (bot_id is None or k[1] == bot_id):
+            _cache.pop(k, None)
+
+
+async def catalog(user_id: str, bot_id: str | None = None) -> dict:
+    """Providers available to `(user_id, bot_id)` from Hermes GET /api/model/options. Cached 5 minutes per (user_id, bot_id)."""
+    if bot_id:
+        bot = await db.q1("select id from bots where id = %s and user_id = %s and deleted_at is null", bot_id, user_id)
+        if not bot:
+            raise ApiError(404, "Bot tidak ditemukan")
+    else:
+        bot = await db.q1("select id from bots where user_id = %s and deleted_at is null order by builtin desc, created_at limit 1", user_id)
+        if not bot:
+            raise ApiError(404, "Belum ada agen")
+
+    target_bot_id = bot["id"]
+    cache_key = (user_id, target_bot_id)
+    cached = _cache.get(cache_key)
+    if cached and time.monotonic() - cached["at"] < 300:
+        return cached["data"]
+
+    r = await hermes.call(target_bot_id, "GET", "/api/model/options", timeout=30)
+    connected_slugs: set[str] = set()
+    try:
+        for crow in (await db.q("select provider from ai_credentials where user_id = %s and status = 'ok'", user_id)) or []:
+            p = str(crow.get("provider") or "").lower()
+            if p:
+                connected_slugs.update(_CRED_TO_HERMES_SLUGS.get(p, (p,)))
+    except Exception:
+        connected_slugs = set()
+
     try:
         d = r.json()
-        provs = [{"slug": p["slug"], "name": p.get("name") or p["slug"], "models": [m for m in p["models"] if isinstance(m, str)]}
-                 for p in d["providers"] if p.get("authenticated") and p.get("models")]
+        provs = [
+            {
+                "slug": p["slug"],
+                "name": p.get("name") or p["slug"],
+                "models": [m for m in p["models"] if isinstance(m, str)],
+                "own": str(p.get("slug") or "").lower() in connected_slugs,
+            }
+            for p in d["providers"]
+            if p.get("models") and (p.get("authenticated") or str(p.get("slug") or "").lower() in connected_slugs)
+        ]
     except (ValueError, KeyError, TypeError):
         provs = None
     if r.status_code != 200 or provs is None:
         raise ApiError(502, "Daftar model belum bisa dibaca. Coba lagi sebentar")
-    data = {"default": {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": profile_effort(bot["id"])},
+    data = {"default": {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": profile_effort(target_bot_id)},
             "providers": provs}
-    _cache.update(at=time.monotonic(), data=data)
+    _cache[cache_key] = {"at": time.monotonic(), "data": data}
     return data
 
 
@@ -150,11 +190,11 @@ def profile_effort(slug: str) -> str | None:
     return raw if raw in HERMES_EFFORTS else None
 
 
-async def check_model(user_id: str, model: str | None, provider: str | None) -> None:
+async def check_model(user_id: str, model: str | None, provider: str | None, bot_id: str | None = None) -> None:
     """A model/provider pair is accepted only when Hermes lists it (Hermes would reject anything else at run time)."""
     if model is None:
         return
-    cat = await catalog(user_id)
+    cat = await catalog(user_id, bot_id=bot_id)
     if not any(p["slug"] == provider and model in p["models"] for p in cat["providers"]):
         raise ApiError(400, "Model itu tidak tersedia di provider yang dipilih")
 

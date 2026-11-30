@@ -7,6 +7,7 @@ from typing import Optional
 import uuid
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Header, Request, UploadFile
@@ -15,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, apps, auth, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Pegawai AI BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 _current_user_var: ContextVar[str | None] = ContextVar("current_user", default=None)
+_current_role_var: ContextVar[str | None] = ContextVar("current_role", default=None)
 
 
 @app.middleware("http")
@@ -64,18 +66,24 @@ async def auth_context_middleware(request: Request, call_next):
     database through require_user().
     """
     user_id = None
+    user_role = None
     token = auth.bearer_token(request.headers.get("Authorization"))
     if token:
         try:
-            user_id = auth.decode_token(token).get("sub")
+            payload = auth.decode_token(token)
+            user_id = payload.get("sub")
+            user_role = payload.get("role")
         except ApiError:
             user_id = None
+            user_role = None
     token_reset = _current_user_var.set(user_id)
+    role_reset = _current_role_var.set(user_role)
     try:
         response = await call_next(request)
         return response
     finally:
         _current_user_var.reset(token_reset)
+        _current_role_var.reset(role_reset)
 
 
 @app.exception_handler(ApiError)
@@ -103,6 +111,7 @@ async def require_user(authorization: str | None = Header(default=None)) -> str:
     """Every `api` route: a valid, still-active session. Missing/expired/logged-out tokens get 401."""
     user = await auth.authenticate_header(authorization)
     _current_user_var.set(user["id"])
+    _current_role_var.set(user.get("role"))
     return user["id"]
 
 
@@ -112,6 +121,11 @@ def current_user() -> str:
     if not user_id:
         raise ApiError(401, "Silakan login terlebih dahulu untuk membuka halaman ini.")
     return user_id
+
+
+def current_role() -> str | None:
+    """Role of the authenticated user for this request (populated from DB session by require_user)."""
+    return _current_role_var.get()
 
 
 # Public endpoints, by design: health, login, register (403 unless ALLOW_REGISTER), logout (best effort),
@@ -216,6 +230,19 @@ async def _pump(key: str, q: asyncio.Queue, first=(), skip=None):
 async def health():
     d, h = await db.ping(), await hermes.alive()
     return {"ok": d and h, "db": d, "hermes": h}
+
+
+@api.get("/features")
+async def get_features():
+    """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
+    return {
+        "output": True,
+        "pelanggan": False,
+        "ai_accounts": True,
+        "telegram": True,
+        "skill_files": True,
+        "social": False,
+    }
 
 
 @api.get("/me")
@@ -337,6 +364,86 @@ async def agent_skill_set(slug: str, request: Request):
     return {"skills": await apps.set_skill(current_user(), slug, b.get("name"), b.get("enabled") is True)}
 
 
+# ---- R5: Custom SKILL.md files per agent (Hermes profile skills/<cat>/<name>/SKILL.md) ----
+
+@api.get("/agents/{slug}/skill-files")
+async def agent_skill_files_list(slug: str):
+    return await skill_files.list_skill_files(current_user(), slug, role=current_role())
+
+
+@api.get("/agents/{slug}/skill-files/{name}")
+async def agent_skill_file_get(slug: str, name: str):
+    return await skill_files.get_skill_file(current_user(), slug, name)
+
+
+@api.post("/agents/{slug}/skill-files", status_code=201)
+async def agent_skill_file_create(slug: str, request: Request):
+    ctype = (request.headers.get("content-type") or "").lower()
+    if ctype.startswith("multipart/form-data"):
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not hasattr(up, "read"):
+            raise ApiError(422, "Berkas SKILL.md wajib diunggah.")
+        fname = (getattr(up, "filename", None) or "").lower()
+        if fname and not fname.endswith((".md", ".txt")):
+            raise ApiError(422, "Hanya berkas teks .md yang diizinkan pada versi ini.")
+        raw = await up.read(skill_files.MAX_FILE_BYTES + 1)
+        if len(raw) > skill_files.MAX_FILE_BYTES:
+            raise ApiError(422, "Ukuran berkas skill melebihi batas maksimal 64 KB.")
+        cat = form.get("category")
+        body = {"category": str(cat) if cat is not None else None, "content": raw}
+    else:
+        body = await body_of(request)
+    return await skill_files.create_skill_file(current_user(), slug, body, role=current_role())
+
+
+@api.put("/agents/{slug}/skill-files/{name}")
+async def agent_skill_file_update(slug: str, name: str, request: Request):
+    return await skill_files.update_skill_file(current_user(), slug, name, await body_of(request), role=current_role())
+
+
+@api.put("/agents/{slug}/skill-files/{name}/enabled")
+async def agent_skill_file_toggle(slug: str, name: str, request: Request):
+    b = await body_of(request)
+    return await skill_files.set_skill_enabled(current_user(), slug, name, b.get("enabled"), role=current_role())
+
+
+@api.delete("/agents/{slug}/skill-files/{name}", status_code=204)
+async def agent_skill_file_delete(slug: str, name: str):
+    await skill_files.delete_skill_file(current_user(), slug, name, role=current_role())
+
+
+@api.post("/agents/{slug}/skill-files/{name}/restore")
+async def agent_skill_file_restore(slug: str, name: str, request: Request):
+    b = await body_of(request)
+    return await skill_files.restore_skill_version(current_user(), slug, name, b.get("version_id", ""), role=current_role())
+
+
+@api.get("/agents/{slug}/telegram")
+async def agent_telegram_status(slug: str):
+    return await bot_channels.get_status(current_user(), slug)
+
+
+@api.post("/agents/{slug}/telegram/start")
+async def agent_telegram_start(slug: str):
+    return await bot_channels.start_pairing(current_user(), slug, role=current_role())
+
+
+@api.post("/agents/{slug}/telegram/token")
+async def agent_telegram_token(slug: str, request: Request):
+    return await bot_channels.connect_manual_token(current_user(), slug, await body_of(request), role=current_role())
+
+
+@api.put("/agents/{slug}/telegram/allowed")
+async def agent_telegram_allowed(slug: str, request: Request):
+    return await bot_channels.set_allowed_users(current_user(), slug, await body_of(request), role=current_role())
+
+
+@api.delete("/agents/{slug}/telegram", status_code=204)
+async def agent_telegram_delete(slug: str):
+    await bot_channels.disconnect(current_user(), slug, role=current_role())
+
+
 @api.delete("/bots/{bot_id}", status_code=204)
 async def delete_bot(bot_id: str):
     await bots.delete_bot(current_user(), bot_id)
@@ -362,12 +469,14 @@ def _passthrough(r) -> JSONResponse:
 @api.get("/bots/{bot_id}/sessions")
 async def bot_sessions(bot_id: str):
     await bots.get_bot(current_user(), bot_id)
-    owned = {r["session_id"] for r in await db.q(
-        "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
     r = await hermes.call(bot_id, "GET", "/api/sessions?limit=200")
     if r.status_code != 200:
         raise ApiError(502, "Gagal mengambil riwayat chat")
-    rows = [s for s in r.json().get("data", []) if s.get("id") in owned and not s["id"].startswith("grup-")]
+    data = r.json().get("data", [])
+    await bots.adopt_bot_sessions(current_user(), bot_id, data)
+    owned = {r["session_id"] for r in await db.q(
+        "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
+    rows = [s for s in data if s.get("id") in owned and not str(s.get("id") or "").startswith("grup-")]
     rows.sort(key=lambda s: s.get("last_active") or s.get("started_at") or 0, reverse=True)
     return {"object": "list", "data": rows}
 
@@ -511,10 +620,116 @@ async def _run_events(rid: str) -> list[dict]:
                       "and (type like 'tool.%%' or type like 'approval.%%') order by seq, id", rid)
 
 
+def _stream_artifact_response(
+    row: dict,
+    path: Path,
+    request: Request,
+    *,
+    force_download: bool = False,
+    cache_control: str = "private, max-age=3600",
+) -> Response:
+    """Serve an artifact file with nosniff headers, safe Content-Disposition, and HTTP Range playback support."""
+    size = path.stat().st_size
+    mime = row["mime"]
+    name = row["name"]
+    disp_type = "attachment" if (force_download or mime not in artifacts.INLINE_SAFE_MIMES) else "inline"
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": f"{disp_type}; filename*=UTF-8''{quote(name)}",
+        "Accept-Ranges": "bytes",
+        "Cache-Control": cache_control,
+    }
+    try:
+        byte_range = artifacts.parse_byte_range(request.headers.get("range"), size)
+    except ValueError:
+        return Response(
+            status_code=416,
+            headers={
+                "Content-Range": f"bytes */{size}",
+                "Accept-Ranges": "bytes",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+    if byte_range is not None:
+        start, end = byte_range
+        length = end - start + 1
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        headers["Content-Length"] = str(length)
+
+        async def _partial():
+            with path.open("rb") as f:
+                f.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = f.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    yield chunk
+
+        return StreamingResponse(_partial(), status_code=206, media_type=mime, headers=headers)
+
+    headers["Content-Length"] = str(size)
+
+    async def _full():
+        with path.open("rb") as f:
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                yield chunk
+
+    return StreamingResponse(_full(), status_code=200, media_type=mime, headers=headers)
+
+
+@api.get("/artifacts")
+async def list_artifacts(
+    bot_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+    type: Optional[str] = None,
+    before: Optional[str] = None,
+    limit: int = 24,
+):
+    return await artifacts.list_artifacts(
+        current_user(),
+        bot_id=bot_id,
+        session_id=session_id,
+        kind=type,
+        before=before,
+        limit=limit,
+    )
+
+
+@api.get("/artifacts/{aid}")
+async def get_artifact(aid: str, request: Request, download: bool = False):
+    row, path = await artifacts.get_owned_artifact(aid, current_user())
+    return _stream_artifact_response(row, path, request, force_download=download, cache_control="private, max-age=3600")
+
+
+@api.post("/artifacts/{aid}/link")
+async def link_artifact(aid: str):
+    return await artifacts.mint_stream_link(aid, current_user())
+
+
+@public.get("/artifacts/{aid}/stream")
+async def stream_artifact_signed(aid: str, request: Request, exp: int = 0, sig: str = ""):
+    row, path = await artifacts.verify_stream_link(aid, exp, sig)
+    return _stream_artifact_response(row, path, request, force_download=False, cache_control="private, max-age=60")
+
+
+@public.get("/public/artifacts/{token}")
+async def get_public_artifact(token: str, request: Request):
+    row, path = await artifacts.get_public_artifact(token)
+    return _stream_artifact_response(row, path, request, force_download=False, cache_control="public, max-age=300")
+
+
 @api.get("/runs/{rid}")
 async def get_run(rid: str):
     row = await _owned_run(rid)
-    return {**engine.run_view(row), "events": await _run_events(rid)}
+    atts = await artifacts.list_for_run(rid, current_user())
+    if not atts:
+        atts = list((row.get("meta") or {}).get("attachments") or [])
+    return {**engine.run_view(row), "events": await _run_events(rid), "attachments": atts}
 
 
 @api.get("/runs/{rid}/stream")
@@ -576,8 +791,45 @@ async def clarify_run(rid: str, request: Request):
 # ---------- settings ----------
 
 @api.get("/models")
-async def models():
-    return await settings.catalog(current_user())
+async def models(bot: str | None = None, bot_id: str | None = None):
+    return await settings.catalog(current_user(), bot_id=bot or bot_id)
+
+
+@api.get("/model/options")
+async def model_options(bot: str | None = None, bot_id: str | None = None):
+    return await settings.catalog(current_user(), bot_id=bot or bot_id)
+
+
+# ---------- R4: User-Owned AI Accounts ----------
+
+@api.get("/ai-accounts")
+async def ai_accounts_list():
+    return await ai_accounts.list_accounts(current_user())
+
+
+@api.get("/ai-accounts/openrouter/start")
+async def ai_accounts_openrouter_start():
+    return await ai_accounts.start_openrouter_oauth(current_user())
+
+
+@public.get("/ai-accounts/openrouter/callback")
+async def ai_accounts_openrouter_callback(request: Request):
+    return RedirectResponse(await ai_accounts.openrouter_callback(dict(request.query_params)), status_code=303)
+
+
+@api.post("/ai-accounts/{provider}")
+async def ai_accounts_connect(provider: str, request: Request):
+    return await ai_accounts.save_api_key(current_user(), provider, await body_of(request))
+
+
+@api.post("/ai-accounts/{provider}/test")
+async def ai_accounts_test(provider: str):
+    return await ai_accounts.test_account(current_user(), provider)
+
+
+@api.delete("/ai-accounts/{provider}", status_code=204)
+async def ai_accounts_delete(provider: str):
+    await ai_accounts.disconnect_account(current_user(), provider)
 
 
 @api.get("/settings")
@@ -1422,11 +1674,26 @@ async def telegram_webhook_endpoint(
     background_tasks: BackgroundTasks,
     x_telegram_bot_api_secret_token: Optional[str] = Header(None, alias="X-Telegram-Bot-Api-Secret-Token")
 ):
-    """Accept a Telegram update and answer 200 at once; the agent turn (up to two minutes) runs after the response."""
+    """Accept a Telegram update and answer 200 at once; Managed Bots updates go to R3 onboarding, others run the agent turn."""
     b = await body_of(request)
+    if b.get("managed_bot"):
+        bot_channels.require_manager_webhook_secret(x_telegram_bot_api_secret_token)
+        background_tasks.add_task(bot_channels.process_managed_bot_update, b)
+        return {"ok": True, "status": "managed_bot_accepted"}
     telegram.require_webhook_secret(x_telegram_bot_api_secret_token)
     background_tasks.add_task(telegram.process_telegram_update_in_background, b, x_telegram_bot_api_secret_token)
     return {"ok": True, "status": "accepted"}
+
+
+@public.post("/telegram/manager-webhook")
+async def telegram_manager_webhook_endpoint(
+    request: Request,
+    x_telegram_bot_api_secret_token: Optional[str] = Header(None, alias="X-Telegram-Bot-Api-Secret-Token")
+):
+    """Dedicated webhook for Telegram Bot API 9.6 `managed_bot` onboarding updates (@pegawai_ai_bot)."""
+    b = await body_of(request)
+    bot_channels.require_manager_webhook_secret(x_telegram_bot_api_secret_token)
+    return await bot_channels.process_managed_bot_update(b)
 
 
 @public.post("/telegram/webhook/{bot_id}")

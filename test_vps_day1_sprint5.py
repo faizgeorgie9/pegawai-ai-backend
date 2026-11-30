@@ -1,3 +1,4 @@
+import os
 import json
 import urllib.request
 import ssl
@@ -5,7 +6,7 @@ import time
 import socket
 
 BASE_URL = "https://139.190.107.151.sslip.io"
-BFF_KEY = "mh6IG_kqNfpu4YJe1Gi8FzM1tzejRPSbWfDSRNFriCI"
+BFF_KEY = os.environ.get("BFF_API_KEY", "")
 VPS_HOST = "139.190.107.151"
 
 results = {}
@@ -58,7 +59,7 @@ def main():
     log_test("3. Login Failure with Invalid Password (POST 401)", ok, f"HTTP {status}, body: {resp_body}")
 
     # 4. Login Success with Owner Account
-    owner_payload = {"email": "owner@colorbox.co.id", "password": "Admin1234!"}
+    owner_payload = {"email": "owner@colorbox.co.id", "password": os.environ.get("QA_PASSWORD", "")}
     status, _, resp_body = http_req(f"{BASE_URL}/bff/api/auth/login", method="POST", data=owner_payload)
     owner_token = None
     if status == 200:
@@ -74,7 +75,7 @@ def main():
     })
 
     # 5. Login Success with Admin Account
-    admin_payload = {"email": "admin@pegawai.ai", "password": "Admin1234!"}
+    admin_payload = {"email": "admin@pegawai.ai", "password": os.environ.get("QA_PASSWORD", "")}
     status, _, resp_body = http_req(f"{BASE_URL}/bff/api/auth/login", method="POST", data=admin_payload)
     admin_token = None
     if status == 200:
@@ -114,7 +115,7 @@ def main():
 
     # 8. User Registration Flow
     new_email = f"faiz_test_{int(time.time())}@colorbox.co.id"
-    reg_payload = {"name": "Faiz New Member", "email": new_email, "password": "MemberPassword123!", "company": "Colorbox Fashion"}
+    reg_payload = {"name": "Faiz New Member", "email": new_email, "password": os.environ.get("QA_TEST_PASSWORD", "ChangeMeNow123!"), "company": "Colorbox Fashion"}
     status, _, resp_body = http_req(f"{BASE_URL}/bff/api/auth/register", method="POST", data=reg_payload)
     if status == 200:
         d = json.loads(resp_body)
