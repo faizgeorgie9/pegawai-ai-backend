@@ -320,20 +320,29 @@ async def test_model_catalog_cache_isolated_per_user_and_bot(ai_env, monkeypatch
         ha = {"Authorization": f"Bearer {ai_env['token_a']}"}
         hb = {"Authorization": f"Bearer {ai_env['token_b']}"}
 
-        # User A's Siti vs User A's Vina use separate cache keys, and User B gets User B's catalog (not User A's cached copy)
-        ra_siti = await client.get("/api/model/options?bot_id=siti", headers=ha)
-        ra_vina = await client.get("/api/model/options?bot_id=vina", headers=ha)
+        # User A's Siti vs User A's Vina use separate cache keys (?bot= and ?bot_id= both work), and User B gets User B's catalog
+        ra_siti = await client.get("/api/model/options?bot=siti", headers=ha)
+        ra_vina = await client.get("/api/models?bot=vina", headers=ha)
         rb = await client.get("/api/model/options", headers=hb)
         assert ra_siti.status_code == 200 and ra_siti.json()["default"]["model"] == "qwen3.8-flash"
         assert ra_vina.status_code == 200 and ra_vina.json()["default"]["model"] == "qwen3.8-max"
         assert rb.status_code == 200 and rb.json()["default"]["provider"] == "anthropic"
         assert [p["slug"] for p in rb.json()["providers"]] == ["anthropic"]
+        assert rb.json()["providers"][0]["own"] is False
         assert calls == ["siti", "vina", "bot_b"]
 
         # Repeated calls hit per-(user_id, bot_id) cache without calling Hermes again
-        ra_siti_2 = await client.get("/api/models?bot_id=siti", headers=ha)
+        ra_siti_2 = await client.get("/api/models?bot=siti", headers=ha)
         assert ra_siti_2.json()["default"]["model"] == "qwen3.8-flash"
         assert calls == ["siti", "vina", "bot_b"]
+
+        # Own connected provider carries own=True (gap G7)
+        with respx.mock:
+            respx.get("https://opencode.ai/zen/v1/models").respond(200, json={"data": []})
+            await client.post("/api/ai-accounts/opencode-zen", json={"api_key": "oc_zen_own_123456"}, headers=ha)
+        ra_siti_own = await client.get("/api/models?bot=siti", headers=ha)
+        by_slug = {p["slug"]: p for p in ra_siti_own.json()["providers"]}
+        assert by_slug["opencode-zen"]["own"] is True and by_slug["openrouter"]["own"] is False
 
         # Cross-tenant bot_id rejected with 404
         r_cross = await client.get("/api/model/options?bot_id=siti", headers=hb)
@@ -343,4 +352,4 @@ async def test_model_catalog_cache_isolated_per_user_and_bot(ai_env, monkeypatch
         await client.delete("/api/ai-accounts/openai", headers=ha)
         await client.get("/api/model/options?bot_id=siti", headers=ha)
         await client.get("/api/model/options?bot_id=bot_b", headers=hb)
-        assert calls == ["siti", "vina", "bot_b", "siti"]
+        assert calls == ["siti", "vina", "bot_b", "siti", "siti"]

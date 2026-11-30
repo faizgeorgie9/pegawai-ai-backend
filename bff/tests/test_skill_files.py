@@ -275,6 +275,7 @@ async def test_skill_crud_scan_version_restore_and_hermes_sync(skill_env):
         # 8. List shows both template and user skills
         r_list = await c.get("/api/agents/bram/skill-files", headers=owner_h)
         assert r_list.status_code == 200
+        assert r_list.json()["can_edit"] is True
         by_name = {x["name"]: x for x in r_list.json()["items"]}
         assert by_name["campaign-copywriting"]["source"] == "template"
         assert by_name["gaya-ramadan"]["source"] == "user"
@@ -315,6 +316,8 @@ async def test_dangerous_skill_rejected_422_and_caution_saved_disabled(skill_env
         assert caut["enabled"] is False
         cfg = YAML().load((skill_env["home"] / "profiles" / "bram" / "config.yaml").read_text(encoding="utf-8"))
         assert "pasang-utilitas" in cfg["skills"]["disabled"]
+        r_caut_det = await c.get("/api/agents/bram/skill-files/pasang-utilitas", headers=owner_h)
+        assert r_caut_det.status_code == 200 and r_caut_det.json()["scan_note"] != ""
 
         # 3. Multipart upload (.py rejected 422, .md accepted 201)
         r_py = await c.post(
@@ -397,9 +400,9 @@ async def test_cross_agent_cross_tenant_and_non_admin_isolation(skill_env):
             resp = await c.request(method, path, json=body, headers=tenant_b_h)
             assert resp.status_code == 404
 
-        # 3. Non-admin staff can READ owned bot skills, but CANNOT write/toggle/delete/restore (403)
+        # 3. Non-admin staff can READ owned bot skills (with can_edit=False), but CANNOT write/toggle/delete/restore (403)
         r_read_list = await c.get("/api/agents/staffbot/skill-files", headers=staff_h)
-        assert r_read_list.status_code == 200
+        assert r_read_list.status_code == 200 and r_read_list.json()["can_edit"] is False
         r_read_item = await c.get("/api/agents/staffbot/skill-files/baca-saja", headers=staff_h)
         assert r_read_item.status_code == 200
 

@@ -561,8 +561,9 @@ async def _record_version(user_id: str, slug: str, name: str, category: str, con
 
 # ---------- Public Service API ----------
 
-async def list_skill_files(user_id: str, slug: str) -> dict[str, Any]:
+async def list_skill_files(user_id: str, slug: str, role: str | None = None) -> dict[str, Any]:
     await bots.get_bot(user_id, slug)
+    can_edit = bool(_ADMIN_ROLE_RE.match(await _user_role(user_id, role)))
     disk_map = await asyncio.to_thread(_scan_disk_skills, slug)
     db_rows = await db.q(
         "select name, description, category, bytes, updated_at, scan, enabled, source from skill_files "
@@ -584,7 +585,7 @@ async def list_skill_files(user_id: str, slug: str) -> dict[str, Any]:
         by_name[r["name"]] = _item_view(merged)
 
     items = sorted(by_name.values(), key=lambda x: (x["category"], x["name"]))
-    return {"items": items}
+    return {"items": items, "can_edit": can_edit}
 
 
 async def get_skill_file(user_id: str, slug: str, name: str) -> dict[str, Any]:
@@ -613,7 +614,20 @@ async def get_skill_file(user_id: str, slug: str, name: str) -> dict[str, Any]:
 
     category = (db_row or disk)["category"]
     scan = (db_row or disk)["scan"]
-    return {"name": name, "category": category, "content": content, "scan": scan, "versions": ver_list}
+    raw_findings = (db_row or {}).get("scan_findings") or []
+    if isinstance(raw_findings, str):
+        try:
+            raw_findings = json.loads(raw_findings)
+        except ValueError:
+            raw_findings = []
+    scan_note = "; ".join(
+        str(f.get("description") or "").strip()
+        for f in (raw_findings if isinstance(raw_findings, list) else [])
+        if isinstance(f, dict) and str(f.get("description") or "").strip()
+    )
+    if not scan_note and scan == "caution":
+        scan_note = "Cara kerja ini perlu Anda periksa isinya sebelum diaktifkan."
+    return {"name": name, "category": category, "content": content, "scan": scan, "scan_note": scan_note, "versions": ver_list}
 
 
 async def create_skill_file(user_id: str, slug: str, body: dict[str, Any], role: str | None = None) -> dict[str, Any]:

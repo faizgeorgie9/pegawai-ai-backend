@@ -139,7 +139,7 @@ def art_env(tmp_path, monkeypatch):
                 if r.get("public_token") == tok and r.get("public_expires_at") and r["public_expires_at"] > now:
                     return dict(r)
             return None
-        if "select storage_path" in s and "from artifacts where id = %s" in s:
+        if "storage_path" in s and "from artifacts where id = %s" in s:
             r = state["artifacts"].get(params[0])
             return dict(r) if r else None
         if "from runs where id = %s and user_id = %s" in s:
@@ -177,11 +177,15 @@ def art_env(tmp_path, monkeypatch):
             rows.sort(key=lambda r: (r["created_at"], r["id"]))
             return rows
         if "from artifacts" in s and "where user_id = %s" in s:
-            uid, bot_id, _, limit = params
-            rows = [dict(r) for r in state["artifacts"].values()
-                    if r["user_id"] == uid and (bot_id is None or r["bot_id"] == bot_id)]
-            rows.sort(key=lambda r: r["created_at"], reverse=True)
-            return rows[:int(limit)]
+            uid, bot_id, _, session_id, _ = params
+            rows = [
+                dict(r) for r in state["artifacts"].values()
+                if r["user_id"] == uid
+                and (bot_id is None or r["bot_id"] == bot_id)
+                and (session_id is None or r["session_id"] == session_id)
+            ]
+            rows.sort(key=lambda r: (r["created_at"], r["id"]), reverse=True)
+            return rows
         if "from run_events" in s:
             return [e for e in state["run_events"] if e["run_id"] == str(params[0])]
         return []
@@ -426,12 +430,59 @@ async def test_artifact_routes_isolation_range_and_public_token(art_env):
 
         r_other_list = await client.get("/api/artifacts", headers={"Authorization": f"Bearer {art_env.token_b}"})
         assert r_other_list.status_code == 200
-        assert r_other_list.json() == []
+        assert r_other_list.json()["items"] == []
+        assert all(v == 0 for v in r_other_list.json()["counts"].values())
 
-        # Owner lists artifacts & GET /api/runs/{rid}
-        r_list = await client.get("/api/artifacts?bot_id=vina", headers={"Authorization": f"Bearer {art_env.token_a}"})
+        # GET /api/features advertises aligned endpoints cleanly
+        r_feat = await client.get("/api/features", headers={"Authorization": f"Bearer {art_env.token_a}"})
+        assert r_feat.status_code == 200
+        assert r_feat.json() == {
+            "output": True,
+            "pelanggan": False,
+            "ai_accounts": True,
+            "telegram": False,
+            "skill_files": True,
+            "social": False,
+        }
+
+        # Owner lists artifacts (bot_id, session_id, type filters + OutputPage contract) & GET /api/runs/{rid}
+        r_list = await client.get("/api/artifacts?bot_id=vina&session_id=s1&type=video", headers={"Authorization": f"Bearer {art_env.token_a}"})
         assert r_list.status_code == 200
-        assert len(r_list.json()) == 1 and r_list.json()[0]["id"] == aid
+        body = r_list.json()
+        assert len(body["items"]) == 1 and body["items"][0]["id"] == aid
+        assert body["counts"]["video"] == 1 and body["next"] is None
+
+        # Invalid type rejected cleanly
+        r_bad_type = await client.get("/api/artifacts?type=bogus", headers={"Authorization": f"Bearer {art_env.token_a}"})
+        assert r_bad_type.status_code == 400
+
+        # Add 2 more artifacts to verify Output pagination (`before` cursor) & mixed type counts
+        pdf_src = art_env.hermes_home / "profiles" / "vina" / "cache" / "generated" / "brief.pdf"
+        pdf_src.write_bytes(b"%PDF-1.4\n%%EOF")
+        csv_src = art_env.hermes_home / "profiles" / "vina" / "cache" / "generated" / "rekap.csv"
+        csv_src.write_text("col1,col2\n1,2\n", encoding="utf-8")
+        extra_saved = await artifacts.save_from_run(
+            user_id="user_a", bot_id="vina", run_id=rid, session_id="s2", candidate_paths=[str(pdf_src), str(csv_src)]
+        )
+        assert len(extra_saved) == 2
+
+        p1 = (await client.get("/api/artifacts?limit=2", headers={"Authorization": f"Bearer {art_env.token_a}"})).json()
+        assert len(p1["items"]) == 2 and p1["next"] is not None
+        assert p1["counts"] == {"image": 0, "video": 1, "audio": 0, "document": 1, "table": 1}
+        p2 = (await client.get(f"/api/artifacts?limit=2&before={p1['next']}", headers={"Authorization": f"Bearer {art_env.token_a}"})).json()
+        assert len(p2["items"]) == 1 and p2["next"] is None
+        assert {x["id"] for x in p1["items"] + p2["items"]} == {aid, extra_saved[0]["id"], extra_saved[1]["id"]}
+
+        # Short-lived HMAC stream link (/api/artifacts/{id}/link -> /api/artifacts/{id}/stream)
+        r_link_other = await client.post(f"/api/artifacts/{aid}/link", headers={"Authorization": f"Bearer {art_env.token_b}"})
+        assert r_link_other.status_code == 404
+        r_link = await client.post(f"/api/artifacts/{aid}/link", headers={"Authorization": f"Bearer {art_env.token_a}"})
+        assert r_link.status_code == 200
+        stream_path = r_link.json()["url"].removeprefix("/bff")
+        r_stream = await client.get(stream_path, headers={"Range": "bytes=0-3"})
+        assert r_stream.status_code == 206 and r_stream.content == mp4_bytes[:4]
+        r_stream_bad = await client.get(stream_path[:-4] + "0000")
+        assert r_stream_bad.status_code == 404
 
         r_run = await client.get(f"/api/runs/{rid}", headers={"Authorization": f"Bearer {art_env.token_a}"})
         assert r_run.status_code == 200

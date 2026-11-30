@@ -153,7 +153,12 @@ async def catalog(user_id: str, bot_id: str | None = None) -> dict:
     try:
         d = r.json()
         provs = [
-            {"slug": p["slug"], "name": p.get("name") or p["slug"], "models": [m for m in p["models"] if isinstance(m, str)]}
+            {
+                "slug": p["slug"],
+                "name": p.get("name") or p["slug"],
+                "models": [m for m in p["models"] if isinstance(m, str)],
+                "own": str(p.get("slug") or "").lower() in connected_slugs,
+            }
             for p in d["providers"]
             if p.get("models") and (p.get("authenticated") or str(p.get("slug") or "").lower() in connected_slugs)
         ]

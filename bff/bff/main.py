@@ -232,6 +232,19 @@ async def health():
     return {"ok": d and h, "db": d, "hermes": h}
 
 
+@api.get("/features")
+async def get_features():
+    """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
+    return {
+        "output": True,
+        "pelanggan": False,
+        "ai_accounts": True,
+        "telegram": False,
+        "skill_files": True,
+        "social": False,
+    }
+
+
 @api.get("/me")
 async def me():
     uid = current_user()
@@ -355,7 +368,7 @@ async def agent_skill_set(slug: str, request: Request):
 
 @api.get("/agents/{slug}/skill-files")
 async def agent_skill_files_list(slug: str):
-    return await skill_files.list_skill_files(current_user(), slug)
+    return await skill_files.list_skill_files(current_user(), slug, role=current_role())
 
 
 @api.get("/agents/{slug}/skill-files/{name}")
@@ -643,14 +656,38 @@ def _stream_artifact_response(
 
 
 @api.get("/artifacts")
-async def list_artifacts(bot_id: Optional[str] = None, limit: int = 30):
-    return await artifacts.list_artifacts(current_user(), bot_id=bot_id, limit=limit)
+async def list_artifacts(
+    bot_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+    type: Optional[str] = None,
+    before: Optional[str] = None,
+    limit: int = 24,
+):
+    return await artifacts.list_artifacts(
+        current_user(),
+        bot_id=bot_id,
+        session_id=session_id,
+        kind=type,
+        before=before,
+        limit=limit,
+    )
 
 
 @api.get("/artifacts/{aid}")
 async def get_artifact(aid: str, request: Request, download: bool = False):
     row, path = await artifacts.get_owned_artifact(aid, current_user())
     return _stream_artifact_response(row, path, request, force_download=download, cache_control="private, max-age=3600")
+
+
+@api.post("/artifacts/{aid}/link")
+async def link_artifact(aid: str):
+    return await artifacts.mint_stream_link(aid, current_user())
+
+
+@public.get("/artifacts/{aid}/stream")
+async def stream_artifact_signed(aid: str, request: Request, exp: int = 0, sig: str = ""):
+    row, path = await artifacts.verify_stream_link(aid, exp, sig)
+    return _stream_artifact_response(row, path, request, force_download=False, cache_control="private, max-age=60")
 
 
 @public.get("/public/artifacts/{token}")
@@ -727,13 +764,13 @@ async def clarify_run(rid: str, request: Request):
 # ---------- settings ----------
 
 @api.get("/models")
-async def models(bot_id: str | None = None):
-    return await settings.catalog(current_user(), bot_id=bot_id)
+async def models(bot: str | None = None, bot_id: str | None = None):
+    return await settings.catalog(current_user(), bot_id=bot or bot_id)
 
 
 @api.get("/model/options")
-async def model_options(bot_id: str | None = None):
-    return await settings.catalog(current_user(), bot_id=bot_id)
+async def model_options(bot: str | None = None, bot_id: str | None = None):
+    return await settings.catalog(current_user(), bot_id=bot or bot_id)
 
 
 # ---------- R4: User-Owned AI Accounts ----------

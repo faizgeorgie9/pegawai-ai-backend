@@ -1,13 +1,17 @@
 """R1 Non-Text Run Artifacts: extract, validate (magic-byte + profile confinement), store, and stream media/documents."""
+import base64
 import codecs
 import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
 import struct
+import time
 import uuid
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path, PurePath
 from typing import Any, Iterable, Optional
 
@@ -604,30 +608,162 @@ async def save_from_run(
     return saved_attachments
 
 
-async def list_artifacts(user_id: str, bot_id: Optional[str] = None, limit: int = 30) -> list[dict]:
-    """List artifacts owned by `user_id`, optionally filtered by `bot_id`."""
+OUTPUT_KINDS = ("image", "video", "audio", "document", "table")
+
+_KIND_MIMES: dict[str, tuple[str, ...]] = {
+    "image": ("image/png", "image/jpeg", "image/webp", "image/gif"),
+    "video": ("video/mp4", "video/webm"),
+    "audio": ("audio/mpeg", "audio/ogg", "audio/wav"),
+    "table": ("text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+}
+
+
+def output_kind(mime: str) -> str:
+    """Classify artifact MIME into frontend `#/output` kind (`image|video|audio|table|document`)."""
+    m = (mime or "").lower()
+    for kind, mimes in _KIND_MIMES.items():
+        if m in mimes:
+            return kind
+    return "document"
+
+
+def _encode_cursor(created_at: Any, aid: str) -> str:
+    iso = created_at.isoformat() if hasattr(created_at, "isoformat") else str(created_at)
+    raw = f"{iso}|{aid}".encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> tuple[datetime, str]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        iso, aid = decoded.split("|", 1)
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        if not aid:
+            raise ValueError("empty id")
+        return dt, aid
+    except Exception:
+        raise ApiError(400, "Kursor halaman tidak valid")
+
+
+async def list_artifacts(
+    user_id: str,
+    bot_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+    kind: Optional[str] = None,
+    before: Optional[str] = None,
+    limit: int = 24,
+) -> dict[str, Any]:
+    """List artifacts owned by `user_id` with Output filters, per-type counts, and opaque cursor pagination."""
+    if kind is not None and kind != "" and kind not in OUTPUT_KINDS:
+        raise ApiError(400, "Jenis berkas tidak dikenal")
+    kind = kind or None
     limit = max(1, min(int(limit), 100))
-    rows = await db.q(
+
+    cursor_dt: Optional[datetime] = None
+    cursor_id: Optional[str] = None
+    if before:
+        cursor_dt, cursor_id = _decode_cursor(before)
+
+    base_rows = await db.q(
         """
         SELECT id, bot_id, run_id, session_id, name, mime, bytes, sha256, width, height, duration_ms, created_at
         FROM artifacts
-        WHERE user_id = %s AND (%s::text IS NULL OR bot_id = %s)
-        ORDER BY created_at DESC
-        LIMIT %s
+        WHERE user_id = %s
+          AND (%s::text IS NULL OR bot_id = %s)
+          AND (%s::text IS NULL OR session_id = %s)
+        ORDER BY created_at DESC, id DESC
         """,
-        user_id, bot_id, bot_id, limit,
+        user_id, bot_id, bot_id, session_id, session_id,
     )
-    out = []
-    for r in rows:
-        out.append({
+
+    counts = {k: 0 for k in OUTPUT_KINDS}
+    filtered: list[dict] = []
+    for r in base_rows:
+        rk = output_kind(r["mime"])
+        counts[rk] += 1
+        if kind and rk != kind:
+            continue
+        if cursor_dt is not None and cursor_id is not None:
+            rc = r["created_at"]
+            if isinstance(rc, str):
+                rc = datetime.fromisoformat(rc)
+            if rc.tzinfo is None:
+                rc = rc.replace(tzinfo=timezone.utc)
+            if (rc, str(r["id"])) >= (cursor_dt, cursor_id):
+                continue
+        filtered.append(r)
+
+    page_rows = filtered[:limit]
+    has_more = len(filtered) > limit
+    next_cursor = _encode_cursor(page_rows[-1]["created_at"], str(page_rows[-1]["id"])) if (has_more and page_rows) else None
+
+    run_meta: dict[str, dict[str, Optional[str]]] = {}
+    run_ids = list({str(r["run_id"]) for r in page_rows if r.get("run_id")})
+    if run_ids:
+        try:
+            rm_rows = await db.q(
+                "SELECT id::text AS id, group_id::text AS group_id, task_id::text AS task_id "
+                "FROM runs WHERE user_id = %s AND id::text = ANY(%s)",
+                user_id, run_ids,
+            )
+            for rr in rm_rows:
+                run_meta[str(rr["id"])] = {"group_id": rr.get("group_id"), "task_id": rr.get("task_id")}
+        except Exception:
+            run_meta = {}
+
+    items: list[dict] = []
+    for r in page_rows:
+        rm = run_meta.get(str(r.get("run_id") or ""), {})
+        items.append({
             **attachment_view(r),
             "bot_id": r["bot_id"],
             "run_id": r["run_id"],
             "session_id": r["session_id"],
+            "group_id": rm.get("group_id"),
+            "task_id": rm.get("task_id"),
             "sha256": r["sha256"],
             "created_at": r["created_at"],
         })
-    return out
+    return {"items": items, "next": next_cursor, "counts": counts}
+
+
+def _stream_link_secret() -> bytes:
+    secret = (getattr(config, "JWT_SECRET", "") or getattr(config, "CONNECTIONS_KEY", "")).strip()
+    if not secret:
+        raise ApiError(503, "Konfigurasi penanda berkas belum siap.")
+    return secret.encode("utf-8")
+
+
+async def mint_stream_link(artifact_id: str, user_id: str, ttl_seconds: int = 300) -> dict[str, str]:
+    """Create a 5-minute HMAC-signed streaming URL for <video>/<audio> players without exposing JWTs or public tokens."""
+    await get_owned_artifact(artifact_id, user_id)
+    exp = int(time.time()) + max(30, min(int(ttl_seconds), 3600))
+    msg = f"stream:{artifact_id}:{exp}".encode("utf-8")
+    sig = hmac.new(_stream_link_secret(), msg, hashlib.sha256).hexdigest()
+    expires_at = datetime.fromtimestamp(exp, tz=timezone.utc).isoformat()
+    return {
+        "url": f"/bff/api/artifacts/{artifact_id}/stream?exp={exp}&sig={sig}",
+        "expires_at": expires_at,
+    }
+
+
+async def verify_stream_link(artifact_id: str, exp: int, sig: str) -> tuple[dict, Path]:
+    """Verify HMAC signature and expiry for `/api/artifacts/{id}/stream`, returning row + path or 404."""
+    if not sig or exp < int(time.time()):
+        raise ApiError(404, "Tautan berkas sudah kedaluwarsa")
+    expected = hmac.new(_stream_link_secret(), f"stream:{artifact_id}:{exp}".encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, sig):
+        raise ApiError(404, "Tautan berkas tidak valid")
+    row = await db.q1(
+        "SELECT id, name, mime, bytes, storage_path FROM artifacts WHERE id = %s",
+        artifact_id,
+    )
+    if not row:
+        raise ApiError(404, "Berkas tidak ditemukan")
+    return row, _verified_storage_path(row["storage_path"])
 
 
 async def list_for_run(run_id: str, user_id: str) -> list[dict]:
