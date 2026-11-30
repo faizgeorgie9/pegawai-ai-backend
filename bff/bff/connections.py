@@ -1,8 +1,9 @@
-"""Per-user connections to Google Drive and Gmail: OAuth 2.0 authorization-code flow run by the BFF.
+"""Per-user connections (Google Drive, Gmail, Instagram, Canva): OAuth 2.0 flows run by the BFF.
 Tokens are encrypted (Fernet, key CONNECTIONS_KEY) before they reach the database and are never logged.
-What the connections are used for lives in integrations.py."""
+What the connections are used for lives in integrations.py and social.py."""
 import base64
 import hashlib
+import json
 import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
@@ -20,16 +21,31 @@ GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
 GOOGLE_USERINFO = "https://openidconnect.googleapis.com/v1/userinfo"
 
+INSTAGRAM_AUTH = "https://www.instagram.com/oauth/authorize"
+INSTAGRAM_TOKEN = "https://api.instagram.com/oauth/access_token"
+INSTAGRAM_GRAPH = "https://graph.instagram.com"
+
+CANVA_AUTH = "https://www.canva.com/api/oauth/authorize"
+CANVA_TOKEN = "https://api.canva.com/rest/v1/oauth/token"
+CANVA_PROFILE = "https://api.canva.com/rest/v1/users/me/profile"
+
 # provider -> (OAuth family, scopes asked, scope that must be granted)
 PROVIDERS = {
     "gdrive": ("google", ["openid", "email", "https://www.googleapis.com/auth/drive"], "https://www.googleapis.com/auth/drive"),  # connections made with the old drive.readonly still read (import, drive_read); only writes ask to reconnect
     "gmail": ("google", ["openid", "email", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"], "https://www.googleapis.com/auth/gmail.compose"),
+    "instagram": ("instagram", ["instagram_business_basic", "instagram_business_content_publish", "instagram_business_manage_insights"], "instagram_business_content_publish"),
+    "canva": ("canva", ["design:content:read", "design:content:write", "design:meta:read", "asset:read", "asset:write", "profile:read"], "design:content:read"),
 }
-NAMES = {"gdrive": "Google Drive", "gmail": "Gmail"}
+NAMES = {"gdrive": "Google Drive", "gmail": "Gmail", "instagram": "Instagram", "canva": "Canva"}
 RECONNECT_MSG = "Sambungan {name} perlu disambungkan ulang. Buka Aplikasi, lalu pilih Hubungkan ulang."
 
 
 def _client_creds(provider: str) -> tuple[str, str]:
+    fam = PROVIDERS[provider][0]
+    if fam == "instagram":
+        return config.INSTAGRAM_APP_ID, config.INSTAGRAM_APP_SECRET
+    if fam == "canva":
+        return config.CANVA_CLIENT_ID, config.CANVA_CLIENT_SECRET
     return config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET
 
 
@@ -42,6 +58,8 @@ def configured(provider: str) -> bool:
 # What the administrator must fill in, per OAuth family: (env name, plain label). Only "filled or not" is ever reported, never a value.
 SETUP = {
     "google": [("GOOGLE_CLIENT_ID", "ID klien Google"), ("GOOGLE_CLIENT_SECRET", "Rahasia klien Google")],
+    "instagram": [("INSTAGRAM_APP_ID", "ID aplikasi Instagram"), ("INSTAGRAM_APP_SECRET", "Rahasia aplikasi Instagram")],
+    "canva": [("CANVA_CLIENT_ID", "ID klien Canva"), ("CANVA_CLIENT_SECRET", "Rahasia klien Canva")],
 }
 KEY_SETUP = ("CONNECTIONS_KEY", "Kunci enkripsi penyimpanan akun")
 
@@ -100,6 +118,18 @@ def _challenge(verifier: str) -> str:
 # ---------- list / start ----------
 
 
+def _parse_meta(raw) -> dict:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            d = json.loads(raw)
+            return d if isinstance(d, dict) else {}
+        except ValueError:
+            return {}
+    return {}
+
+
 async def list_all(user_id: str) -> list[dict]:
     rows = {r["provider"]: r for r in await db.q("select * from connections where user_id = %s", user_id)}
     out = []
@@ -108,8 +138,14 @@ async def list_all(user_id: str) -> list[dict]:
         status = ("reconnect" if r["status"] == "reconnect" else "connected") if r else "disconnected"
         if not configured(p) and not r:
             status = "not_configured"
+        account = r["account"] if r else None
+        if p == "instagram" and r:
+            meta = _parse_meta(r.get("meta"))
+            uname = str(meta.get("username") or (account or "")).lstrip("@")
+            acct_type = str(meta.get("account_type") or "BUSINESS").upper()
+            account = {"username": uname, "type": acct_type} if uname else None
         out.append({"provider": p, "name": NAMES[p], "status": status, "configured": configured(p),
-                    "account": r["account"] if r else None, "connected_at": r["created_at"] if r else None,
+                    "account": account, "connected_at": r["created_at"] if r else None,
                     "redirect_uri": redirect_uri(p), "setup": setup_items(p)})
     return out
 
@@ -119,13 +155,21 @@ async def start(user_id: str, provider: str) -> dict:
     _provider(provider)
     if not configured(provider):
         raise ApiError(409, f"{NAMES[provider]} belum diatur oleh administrator.")
-    _, scopes, _ = PROVIDERS[provider]
+    fam, scopes, _ = PROVIDERS[provider]
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)  # PKCE (S256)
     await db.ex("delete from oauth_states where expires_at < now()")
     await db.ex("insert into oauth_states (state_hash, user_id, provider, verifier, expires_at) values (%s, %s, %s, %s, %s)",
                 _hash(state), user_id, provider, verifier, _now() + STATE_TTL)
     cid, _ = _client_creds(provider)
+    if fam == "instagram":
+        q = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code",
+             "scope": ",".join(scopes), "state": state}
+        return {"url": f"{INSTAGRAM_AUTH}?{urlencode(q)}"}
+    if fam == "canva":
+        q = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code",
+             "scope": " ".join(scopes), "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256"}
+        return {"url": f"{CANVA_AUTH}?{urlencode(q)}"}
     q = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code", "scope": " ".join(scopes),
          "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
          "access_type": "offline", "prompt": "consent"}
@@ -159,21 +203,27 @@ async def callback(user_id: str | None, family: str, params: dict) -> str:
     if params.get("error") or not params.get("code"):
         return fail("denied")
     try:
-        tokens = await _exchange_google(provider, params["code"], row["verifier"])
+        if family == "instagram":
+            tokens = await _exchange_instagram(provider, params["code"])
+        elif family == "canva":
+            tokens = await _exchange_canva(provider, params["code"], row["verifier"])
+        else:
+            tokens = await _exchange_google(provider, params["code"], row["verifier"])
     except ApiError as e:
         return fail(e.extra.get("reason", "exchange"))
     except httpx.HTTPError:
         return fail("exchange")
     scopes, need = tokens["scopes"], PROVIDERS[provider][2]
-    if need and need not in scopes:  # the consent screen lets people untick a permission
+    if need and scopes and need not in scopes:  # the consent screen lets people untick a permission
         return fail("scope")
+    meta_json = json.dumps(tokens.get("meta") or {})
     await db.ex(
-        "insert into connections (user_id, provider, access_enc, refresh_enc, expires_at, scopes, account, status) "
-        "values (%s, %s, %s, %s, %s, %s, %s, 'connected') on conflict (user_id, provider) do update set "
+        "insert into connections (user_id, provider, access_enc, refresh_enc, expires_at, scopes, account, meta, status) "
+        "values (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, 'connected') on conflict (user_id, provider) do update set "
         "access_enc = excluded.access_enc, refresh_enc = excluded.refresh_enc, expires_at = excluded.expires_at, "
-        "scopes = excluded.scopes, account = excluded.account, status = 'connected', created_at = now(), updated_at = now()",
+        "scopes = excluded.scopes, account = excluded.account, meta = excluded.meta, status = 'connected', created_at = now(), updated_at = now()",
         user_id, provider, encrypt(tokens["access"]), encrypt(tokens["refresh"]) if tokens["refresh"] else None,
-        tokens["expires_at"], scopes, tokens["account"])
+        tokens["expires_at"], scopes, tokens["account"], meta_json)
     return app_url({"connect": "ok", "app": provider})
 
 
@@ -195,23 +245,91 @@ async def _exchange_google(provider: str, code: str, verifier: str) -> dict:
         u = await c.get(GOOGLE_USERINFO, headers={"Authorization": f"Bearer {d['access_token']}"})
         account = u.json().get("email") if u.status_code == 200 else None
     return {"access": d["access_token"], "refresh": d.get("refresh_token"), "expires_at": _expiry(d),
-            "scopes": (d.get("scope") or "").split(), "account": account}
+            "scopes": (d.get("scope") or "").split(), "account": account, "meta": {}}
+
+
+async def _exchange_instagram(provider: str, code: str) -> dict:
+    cid, secret = _client_creds(provider)
+    clean_code = code.removesuffix("#_")
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+        r = await c.post(INSTAGRAM_TOKEN, data={
+            "client_id": cid, "client_secret": secret, "grant_type": "authorization_code",
+            "redirect_uri": redirect_uri(provider), "code": clean_code,
+        })
+        if r.status_code != 200 or not r.json().get("access_token"):
+            raise ApiError(502, "exchange", reason="exchange")
+        short = r.json()
+        ll = await c.get(f"{INSTAGRAM_GRAPH}/access_token", params={
+            "grant_type": "ig_exchange_token", "client_secret": secret, "access_token": short["access_token"],
+        })
+        long_data = ll.json() if ll.status_code == 200 and ll.json().get("access_token") else short
+        tok = long_data["access_token"]
+        me_resp = await c.get(f"{INSTAGRAM_GRAPH}/v21.0/me", params={"fields": "id,username,account_type", "access_token": tok})
+        if me_resp.status_code != 200:
+            raise ApiError(502, "exchange", reason="exchange")
+        me = me_resp.json()
+        acct_type = str(me.get("account_type") or "").upper()
+        if acct_type not in ("BUSINESS", "CREATOR"):
+            raise ApiError(422, "Akun Instagram pribadi tidak didukung.", reason="personal")
+        username = str(me.get("username") or "").lstrip("@")
+        ig_id = str(me.get("id") or short.get("user_id") or "")
+        perms = [str(x) for x in (short.get("permissions") or PROVIDERS[provider][1])]
+    return {
+        "access": tok,
+        "refresh": None,
+        "expires_at": _expiry(long_data) or (_now() + timedelta(days=60)),
+        "scopes": perms,
+        "account": f"@{username}" if username else ig_id,
+        "meta": {"ig_user_id": ig_id, "username": username, "account_type": acct_type},
+    }
+
+
+async def _exchange_canva(provider: str, code: str, verifier: str) -> dict:
+    cid, secret = _client_creds(provider)
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+        r = await c.post(
+            CANVA_TOKEN,
+            auth=(cid, secret),
+            data={"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri(provider), "code_verifier": verifier},
+        )
+        if r.status_code != 200 or not r.json().get("access_token"):
+            raise ApiError(502, "exchange", reason="exchange")
+        d = r.json()
+        tok = d["access_token"]
+        prof = await c.get(CANVA_PROFILE, headers={"Authorization": f"Bearer {tok}"})
+        pjson = prof.json().get("profile", prof.json()) if prof.status_code == 200 else {}
+        display = pjson.get("display_name") or pjson.get("email") or "Canva"
+    return {
+        "access": tok,
+        "refresh": d.get("refresh_token"),
+        "expires_at": _expiry(d),
+        "scopes": (d.get("scope") or "").split() or list(PROVIDERS[provider][1]),
+        "account": str(display),
+        "meta": {"display_name": str(display)},
+    }
 
 # ---------- use ----------
 
 
 async def access_token(user_id: str, provider: str) -> str:
-    """A valid access token for the provider; Google tokens are refreshed when (nearly) expired.
-    Raises 409 'perlu disambungkan ulang' when the user is not connected or the grant was revoked.
-    shortcut: two parallel requests may both refresh; harmless, upgrade to a row lock if refresh tokens ever rotate."""
+    """A valid access token for the provider; tokens are refreshed when (nearly) expired.
+    Raises 409 'perlu disambungkan ulang' when the user is not connected or the grant was revoked."""
     _provider(provider)
     row = await db.q1("select * from connections where user_id = %s and provider = %s", user_id, provider)
     if not row:
         raise ApiError(409, f"{NAMES[provider]} belum tersambung. Buka Aplikasi untuk menghubungkannya.", needs="connect")
     if row["status"] == "reconnect":
         raise ApiError(409, RECONNECT_MSG.format(name=NAMES[provider]), needs="reconnect")
+    fam = PROVIDERS[provider][0]
+    if fam == "instagram":
+        # Instagram long-lived tokens last 60 days; refresh proactively inside the last 7 days.
+        if not row["expires_at"] or row["expires_at"] - _now() > timedelta(days=7):
+            return decrypt(row["access_enc"])
+        return await _refresh_instagram(user_id, provider, row)
     if not row["expires_at"] or row["expires_at"] - _now() > timedelta(seconds=60):
         return decrypt(row["access_enc"])
+    if fam == "canva":
+        return await _refresh_canva(user_id, provider, row)
     return await _refresh_google(user_id, provider, row)
 
 
@@ -239,6 +357,56 @@ async def _refresh_google(user_id: str, provider: str, row: dict) -> str:
                 "where user_id = %s and provider = %s",
                 encrypt(d["access_token"]), _expiry(d), encrypt(d["refresh_token"]) if d.get("refresh_token") else None, user_id, provider)
     return d["access_token"]
+
+
+async def _refresh_instagram(user_id: str, provider: str, row: dict) -> str:
+    tok = decrypt(row["access_enc"])
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+            r = await c.get(f"{INSTAGRAM_GRAPH}/refresh_access_token", params={"grant_type": "ig_refresh_token", "access_token": tok})
+    except httpx.HTTPError:
+        return tok if (row["expires_at"] and row["expires_at"] > _now()) else tok
+    if r.status_code in (400, 401):
+        raise await _needs_reconnect(user_id, provider)
+    d = r.json() if r.status_code == 200 else {}
+    if not d.get("access_token"):
+        return tok
+    await db.ex(
+        "update connections set access_enc = %s, expires_at = %s, updated_at = now() where user_id = %s and provider = %s",
+        encrypt(d["access_token"]), _expiry(d) or (_now() + timedelta(days=60)), user_id, provider,
+    )
+    return d["access_token"]
+
+
+async def _refresh_canva(user_id: str, provider: str, row: dict) -> str:
+    if not row["refresh_enc"]:
+        raise await _needs_reconnect(user_id, provider)
+    cid, secret = _client_creds(provider)
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+            r = await c.post(
+                CANVA_TOKEN,
+                auth=(cid, secret),
+                data={"grant_type": "refresh_token", "refresh_token": decrypt(row["refresh_enc"])},
+            )
+    except httpx.HTTPError:
+        raise ApiError(502, f"{NAMES[provider]} belum bisa dihubungi. Coba lagi sebentar.")
+    if r.status_code in (400, 401):
+        raise await _needs_reconnect(user_id, provider)
+    d = r.json() if r.status_code == 200 else {}
+    if not d.get("access_token"):
+        raise ApiError(502, f"{NAMES[provider]} belum bisa dihubungi. Coba lagi sebentar.")
+    await db.ex(
+        "update connections set access_enc = %s, expires_at = %s, refresh_enc = coalesce(%s, refresh_enc), updated_at = now() "
+        "where user_id = %s and provider = %s",
+        encrypt(d["access_token"]), _expiry(d), encrypt(d["refresh_token"]) if d.get("refresh_token") else None, user_id, provider,
+    )
+    return d["access_token"]
+
+
+async def meta_of(user_id: str, provider: str) -> dict:
+    row = await db.q1("select meta from connections where user_id = %s and provider = %s", user_id, provider)
+    return _parse_meta((row or {}).get("meta"))
 
 
 async def mark_reconnect(user_id: str, provider: str) -> None:
@@ -278,10 +446,11 @@ async def disconnect(user_id: str, provider: str) -> None:
     if not row:
         return
     try:
-        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
-            # Google keeps one grant per client and user, so revoking would also cut the other Google connection.
-            other = await db.q1("select 1 as x from connections where user_id = %s and provider in ('gdrive', 'gmail')", user_id)
-            if not other:
-                await c.post(GOOGLE_REVOKE, data={"token": decrypt(row["refresh_enc"] or row["access_enc"])})
+        if PROVIDERS[provider][0] == "google":
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+                # Google keeps one grant per client and user, so revoking would also cut the other Google connection.
+                other = await db.q1("select 1 as x from connections where user_id = %s and provider in ('gdrive', 'gmail')", user_id)
+                if not other:
+                    await c.post(GOOGLE_REVOKE, data={"token": decrypt(row["refresh_enc"] or row["access_enc"])})
     except (httpx.HTTPError, ApiError):
         pass

@@ -25,9 +25,15 @@ async def _drive_trash(user_id: str, payload: dict) -> str:
     return f"'{name}' sudah dipindahkan ke Sampah Drive. Berkas bisa dipulihkan dari sana dalam 30 hari."
 
 
+async def _social_publish_post(user_id: str, payload: dict) -> str:
+    from . import social
+    return await social.publish_post_now(user_id, payload)
+
+
 register("drive_trash", _drive_trash)
 register("gmail_send", integrations.gmail_send_now)
 register("gmail_send_draft", integrations.gmail_send_draft_now)
+register("social_publish_post", _social_publish_post)
 
 
 def short(aid: str) -> str:

@@ -608,6 +608,49 @@ async def save_from_run(
     return saved_attachments
 
 
+async def save_bytes(
+    *,
+    user_id: str,
+    bot_id: str,
+    filename: str,
+    data: bytes,
+    run_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+) -> Optional[dict]:
+    """Validate (magic-bytes), store, and record a downloaded artifact (e.g. Canva export)."""
+    if not user_id or not bot_id or not data or len(data) > MAX_ARTIFACT_BYTES:
+        return None
+    import tempfile
+    suffix = Path(filename or "export.bin").suffix[:10]
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(data)
+        tmp_path = Path(tmp.name)
+    try:
+        meta = inspect_file(tmp_path)
+        if not meta:
+            return None
+        aid = f"art_{uuid.uuid4().hex[:20]}"
+        safe_name = _safe_filename(filename or f"export{meta['ext']}", meta["ext"])
+        art_root = config.BFF_ARTIFACT_DIR.resolve(strict=False)
+        dest = art_root / _safe_dir_segment(user_id, "user") / _safe_dir_segment(run_id or "canva", "canva") / f"{aid}_{safe_name}"
+        byte_count, digest = _copy_and_hash(tmp_path, dest)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    row = await db.q1(
+        """
+        INSERT INTO artifacts
+            (id, user_id, bot_id, run_id, session_id, name, mime, bytes, sha256, width, height, duration_ms, storage_path)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id, user_id, bot_id, run_id, session_id, name, mime, bytes, sha256, width, height, duration_ms, created_at
+        """,
+        aid, user_id, bot_id, run_id, session_id,
+        safe_name, meta["mime"], byte_count, digest,
+        meta["width"], meta["height"], meta["duration_ms"], str(dest),
+    )
+    return attachment_view(row) if row else None
+
+
 OUTPUT_KINDS = ("image", "video", "audio", "document", "table")
 
 _KIND_MIMES: dict[str, tuple[str, ...]] = {

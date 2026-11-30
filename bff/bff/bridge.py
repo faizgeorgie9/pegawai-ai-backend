@@ -22,7 +22,7 @@ from ruamel.yaml import YAML
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import actions, auth, config, db, integrations, kb, mcp_privileges
+from . import actions, auth, config, db, integrations, kb, mcp_privileges, social
 from .errors import ApiError
 
 log = logging.getLogger("bff.bridge")
@@ -436,7 +436,83 @@ def build() -> FastMCP:
     mcp.tool(description="Save a website or Google Drive link into the user's Knowledge Base (reads and stores its text). Use it when the user asks to save/remember a link in the knowledge base. Reversible: the user can delete it on the Pengetahuan page. Afterwards tell the user it is saved and visible on the Pengetahuan page; if it fails, relay the reason.")(kb_add_link)
     mcp.tool(description="Save a short text note (title + text, max 20000 chars) into the user's Knowledge Base. Use it when the user asks to save/remember something in the knowledge base. Reversible: the user can delete it on the Pengetahuan page. Afterwards tell the user it is saved and visible on the Pengetahuan page.")(kb_add_note)
     mcp.tool(description="Search the user's Knowledge Base by keywords (read-only). Returns up to 5 snippets, each with its source name in brackets.")(kb_search)
+    mcp.tool(description="Create an Instagram post draft (image, carousel, or reel) from existing artifact_ids. Does not publish yet.")(social_draft_post)
+    mcp.tool(description="Ask the owner to approve and publish an Instagram draft_id. Never publishes without approval.")(social_publish_post)
+    mcp.tool(description="Read concise Instagram Business/Creator account summary & insights for '7d' or '30d'.")(social_analytics)
+    mcp.tool(description="List tools available on the owner's connected Canva account via official Canva MCP.")(canva_tools)
+    mcp.tool(description="Call a Canva MCP tool on behalf of the owner; exported images/PDFs/videos are saved as permanent artifacts.")(canva_call)
     return mcp
+
+
+# ---------- R2: Instagram & Canva ----------
+
+async def social_draft_post(
+    platform: str = "instagram",
+    caption: str = "",
+    attachment_ids: list[str] | None = None,
+    kind: str = "image",
+    ctx: Context = None,  # type: ignore[assignment]
+) -> str:
+    if err := _check_privilege("social_draft_post", ctx):
+        return err
+    try:
+        d = await social.draft_post(
+            _user(), _bot_from_ctx(ctx), platform=platform, caption=caption, attachment_ids=attachment_ids or [], kind=kind,
+        )
+        return f"Draf Instagram {d['id']} siap ({d['kind']}, {len(d['attachment_ids'])} media). Panggil social_publish_post untuk meminta persetujuan terbit."
+    except ApiError as e:
+        return f"Error: {e.message}"
+
+
+async def social_publish_post(draft_id: str, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("social_publish_post", ctx):
+        return err
+    if not (draft_id or "").strip():
+        return "Error: draft_id wajib diisi."
+    try:
+        a = await social.request_publish_post(_user(), _bot_from_ctx(ctx), draft_id.strip(), await _source(ctx))
+        return actions.WAITING.format(id=a["short_id"])
+    except ApiError as e:
+        return "Instagram belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def social_analytics(platform: str = "instagram", period: str = "7d", ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("social_analytics", ctx):
+        return err
+    if platform != "instagram":
+        return "Error: Hanya Instagram yang didukung."
+    try:
+        res = await social.insights(_user(), period=period)
+        metrics = ", ".join(f"{k}={v}" for k, v in (res.get("metrics") or {}).items()) or "belum ada metrik harian"
+        return f"Instagram @{res.get('username') or '-'} ({res['period']}): pengikut={res.get('followers_count')}, posting={res.get('media_count')}, {metrics}"
+    except ApiError as e:
+        return "Instagram belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def canva_tools(ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("canva_tools", ctx):
+        return err
+    try:
+        tools = await social.canva_list_tools(_user())
+        return "\n".join(f"- {t['name']}: {t['description']}" for t in tools) or "Tidak ada alat Canva tersedia."
+    except ApiError as e:
+        return "Canva belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def canva_call(tool_name: str, arguments: dict | None = None, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("canva_call", ctx):
+        return err
+    if not (tool_name or "").strip():
+        return "Error: tool_name wajib diisi."
+    try:
+        res = await social.canva_call_tool(_user(), _bot_from_ctx(ctx), tool_name.strip(), arguments or {})
+        out = res.get("text") or ""
+        if res.get("artifacts"):
+            tags = " ".join(f"[media:{a['id']}]" for a in res["artifacts"])
+            out = f"{out}\n{tags}".strip()
+        return out or "Selesai."
+    except ApiError as e:
+        return "Canva belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
 
 
 # ---------- auth ----------

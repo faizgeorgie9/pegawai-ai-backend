@@ -31,6 +31,8 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "gmail_read": MCPPrivilege.READ,
     "kb_search": MCPPrivilege.READ,
     "task_list": MCPPrivilege.READ,
+    "social_analytics": MCPPrivilege.READ,
+    "canva_tools": MCPPrivilege.READ,
 
     # WRITE tools (Level 2)
     "drive_create": MCPPrivilege.WRITE,
@@ -41,6 +43,8 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "gmail_label": MCPPrivilege.WRITE,
     "kb_add_link": MCPPrivilege.WRITE,
     "kb_add_note": MCPPrivilege.WRITE,
+    "social_draft_post": MCPPrivilege.WRITE,
+    "canva_call": MCPPrivilege.WRITE,
     "task_create": MCPPrivilege.WRITE,
     "task_comment": MCPPrivilege.WRITE,
     "task_ask_user": MCPPrivilege.WRITE,
@@ -53,6 +57,7 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "gmail_send": MCPPrivilege.ADMIN,
     "gmail_send_draft": MCPPrivilege.ADMIN,
     "task_cancel": MCPPrivilege.ADMIN,
+    "social_publish_post": MCPPrivilege.ADMIN,
 }
 
 # FastMCP Privilege Tier tool sets (Sprint 5 Day 3)
