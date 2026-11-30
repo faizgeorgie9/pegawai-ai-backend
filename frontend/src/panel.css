@@ -96,6 +96,8 @@
 @media (max-width: 640px) {
   .panel { width: 100vw; }
   .p-head { min-height: 56px; }
+  /* The Info rows used to get this from the page-table rule in pages.css; the panel no longer loads that file. */
+  .panel .kv dd { margin-bottom: 8px; }
 }
 @keyframes sheet { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .danger-zone .btn.danger-text { padding: 0 12px; margin-left: -12px; }

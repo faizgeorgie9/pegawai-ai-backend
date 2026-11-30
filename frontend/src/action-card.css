@@ -1,0 +1,33 @@
+/* Approval cards for risky agent actions (ActionCard.tsx): Beranda's "Perlu Anda", chat messages, and the
+   lazy Instagram/Canva preview. Loaded with ActionCard, so the first chunk and Login do not pay for it. */
+
+.approval { padding: 12px 14px; background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--radius-control); display: flex; flex-direction: column; gap: 6px; }
+.approval-title { font-weight: 600; }
+.approval p { overflow-wrap: anywhere; }
+.approval-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.approval .btn { height: 36px; }
+.approval .btn.soft { background: var(--surface); color: var(--text); }
+.clarify-row { display: flex; gap: 8px; margin-top: 4px; }
+.clarify-row input { flex: 1; min-width: 0; height: 36px; background: var(--surface); }
+
+/* outcome lines shared with PlanCard */
+.plan-done { padding: 8px 10px; background: var(--ok-bg); color: var(--ok-ink); border-radius: var(--radius-control); }
+.plan-done a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.plan-note { font-size: 13px; color: var(--muted); }
+.plan-problem { color: var(--bad-ink); font-size: 13px; }
+
+/* approval card for a risky agent action (ActionCard.tsx), on Beranda and in chats */
+.action-card { align-self: stretch; gap: 8px; background: var(--raised); color: var(--text); border: 1px solid var(--border); margin-top: 6px; }
+.action-card[data-s="pending"] { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+.action-preview { padding: 8px 10px; background: var(--surface); color: var(--text); border-radius: var(--radius-control); font-size: 13px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+.mail-preview { max-height: 260px; }
+.mail-body { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.action-link { font-size: 13px; color: inherit; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; }
+.action-result { padding: 8px 10px; background: var(--plain-bg); color: var(--plain-ink); border-radius: var(--radius-control); }
+.action-card[data-s="failed"] .action-result { background: var(--bad-bg); color: var(--bad-ink); }
+.action-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--s-3, 12px); }
+.action-list .action-card { margin-top: 0; }
+
+/* the lazy social card's placeholder: the preview block plus the action row, so nothing below it jumps */
+.action-skel { min-height: 248px; }
+.action-skel .skel-block { height: 168px; }

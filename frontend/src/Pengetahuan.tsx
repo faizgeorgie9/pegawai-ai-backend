@@ -5,7 +5,9 @@ import { useAdminMode } from './adminMode'
 import { SourcePicker } from './pick-ui'
 import { DriveLink, KB_ACCEPT, KB_KIND, KB_TYPES_TEXT, KbPreview, bytes, needsDrive } from './kb-ui'
 import { ErrorLine } from './ui'
-import { Loading, PageHead, useLoad } from './ui-extra'
+import { Loading, PageHead, useLoad } from './ui-basic'
+import './pages.css'
+import './workspace.css'
 
 // #/pengetahuan: what the business teaches its agents (files and links). Same list the chat attachment feeds.
 const STATUS_TEXT = { processing: 'Memproses', ready: 'Tersimpan', failed: 'Gagal' } as const

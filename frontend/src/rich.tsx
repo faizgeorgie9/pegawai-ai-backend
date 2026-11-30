@@ -1,10 +1,11 @@
-import { Children, Fragment, createContext, createElement, isValidElement, useContext, useMemo } from 'react'
+import { Children, Fragment, createContext, createElement, isValidElement, memo, useContext, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Bot } from './bff'
 import { botColor, nf } from './ui'
-import { CopyButton } from './ui-extra'
+import { CopyButton } from './ui-basic'
+import './markdown.css'
 
 // The shared renderer for agent text (chat, group chat). On top of Markdown it understands, generically from the text:
 //  - fenced code and box-drawing wireframes (monospace block, scrolls inside, copy button),
@@ -223,6 +224,9 @@ const withMentions = (tag: string) =>
     return createElement(tag, null, mentionize(children, useContext(MentionsCtx)))
   }
 
+// One array for every renderer: a new array per render makes react-markdown re-create its plugin chain.
+const REMARK_PLUGINS = [remarkGfm]
+
 const mdComponents = {
   a: ({ href, children }: { href?: string; children?: ReactNode }) => (
     <a href={href} target="_blank" rel="noopener noreferrer">
@@ -234,40 +238,111 @@ const mdComponents = {
   ...Object.fromEntries(['p', 'li', 'td', 'th', 'strong', 'em', 'h1', 'h2', 'h3', 'h4'].map((t) => [t, withMentions(t)])),
 }
 
-function Callout({ s }: { s: Call }) {
-  const bots = useContext(MentionsCtx)
-  return (
-    <aside className="callout" data-k={s.kind}>
-      <p className="callout-head">
-        <span className="callout-tag">{s.tag}</span>
-        <span>{mentionize(s.head, bots)}</span>
-      </p>
-      {s.body.trim() && (
-        <div className="callout-body">
-          <Markdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-            {s.body}
-          </Markdown>
-        </div>
-      )}
-    </aside>
-  )
+const Callout = memo(
+  function Callout({ s }: { s: Call }) {
+    const bots = useContext(MentionsCtx)
+    return (
+      <aside className="callout" data-k={s.kind}>
+        <p className="callout-head">
+          <span className="callout-tag">{s.tag}</span>
+          <span>{mentionize(s.head, bots)}</span>
+        </p>
+        {s.body.trim() && (
+          <div className="callout-body">
+            <Markdown remarkPlugins={REMARK_PLUGINS} components={mdComponents}>
+              {s.body}
+            </Markdown>
+          </div>
+        )}
+      </aside>
+    )
+  },
+  // segments() builds a new object per call; compare the fields the callout renders.
+  (a, b) => a.s.kind === b.s.kind && a.s.tag === b.s.tag && a.s.head === b.s.head && a.s.body === b.s.body,
+)
+
+// Top-level blocks of a markdown segment, cut at blank lines outside fenced code. Used only while a reply streams:
+// the blocks already written stay memoised, so each paint parses the growing tail instead of the whole answer.
+// A boundary that could change what the text means (a loose list, indented code, link definitions) stays in one block.
+const LIST_ITEM = /^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s/
+const INDENTED = /^(?: {4}|\t)/
+function mdBlocks(text: string): string[] {
+  if (/^\s*\[[^\]]+\]:\s/m.test(text)) return [text] // reference and footnote definitions can be used from another block
+  const lines = text.split('\n')
+  const blocks: string[] = []
+  let cur: string[] = []
+  let fence = ''
+  const cut = () => {
+    if (cur.join('\n').trim()) blocks.push(cur.join('\n'))
+    cur = []
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const f = /^\s*(```+|~~~+)/.exec(line)
+    if (f) {
+      if (!fence) fence = f[1]
+      else if (f[1] === fence) fence = ''
+      cur.push(line)
+      continue
+    }
+    if (!fence && !line.trim()) {
+      let j = i + 1
+      while (j < lines.length && !lines[j].trim()) j++
+      if (j < lines.length) {
+        const first = cur.find((l) => l.trim()) ?? ''
+        const next = lines[j]
+        const keep = (LIST_ITEM.test(first) && (LIST_ITEM.test(next) || /^\s/.test(next))) || (INDENTED.test(first) && INDENTED.test(next))
+        if (!keep) {
+          cut()
+          continue
+        }
+      }
+    }
+    cur.push(line)
+  }
+  cut()
+  return blocks.length ? blocks : [text]
 }
 
-export function Md({ text, caret }: { text: string; caret?: boolean }) {
+const MdBlock = memo(function MdBlock({ text }: { text: string }) {
+  return (
+    <Markdown remarkPlugins={REMARK_PLUGINS} components={mdComponents}>
+      {text}
+    </Markdown>
+  )
+})
+
+// One markdown segment: parsed whole when it is finished, block by block while it streams.
+const MdSegment = memo(function MdSegment({ text, streaming }: { text: string; streaming: boolean }) {
+  const blocks = streaming && text.length > 1500 ? mdBlocks(text) : null
+  if (!blocks)
+    return (
+      <Markdown remarkPlugins={REMARK_PLUGINS} components={mdComponents}>
+        {text}
+      </Markdown>
+    )
+  return (
+    <>
+      {blocks.map((b, i) => (
+        // react-markdown puts a newline between the top-level elements it renders; keep that so the streamed DOM
+        // matches the finished DOM byte for byte, not only visually.
+        <Fragment key={i}>
+          {i > 0 ? '\n' : null}
+          <MdBlock text={b} />
+        </Fragment>
+      ))}
+    </>
+  )
+})
+
+// Memoised by its own props: a streamed delta elsewhere in the thread leaves finished answers untouched (no re-parse).
+export const Md = memo(function Md({ text, caret }: { text: string; caret?: boolean }) {
   const segs = useMemo(() => segments(text), [text])
   return (
     <div className="md" data-caret={caret || undefined}>
       {segs.map((s, i) =>
-        s.k === 'md' ? (
-          <Markdown key={i} remarkPlugins={[remarkGfm]} components={mdComponents}>
-            {s.text}
-          </Markdown>
-        ) : s.k === 'call' ? (
-          <Callout key={i} s={s} />
-        ) : (
-          <ProductCards key={i} items={s.items} />
-        ),
+        s.k === 'md' ? <MdSegment key={i} text={s.text} streaming={!!caret} /> : s.k === 'call' ? <Callout key={i} s={s} /> : <ProductCards key={i} items={s.items} />,
       )}
     </div>
   )
-}
+})

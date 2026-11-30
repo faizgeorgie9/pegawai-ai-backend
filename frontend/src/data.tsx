@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { api, asStr, errText, subscribe, toGroupMsg } from './bff'
 import type { Bot, BotStatus, Group, Me, Raw, RunInfo, Settings, SseState } from './bff'
-import { botPath, go, groupPath } from './router'
+import { botPath, go, groupPath, pelangganPath } from './router'
+import { cachedRead } from './session-cache'
 
 // App-wide data: the account, the bots, the groups and the active runs, kept fresh by the one global /api/events
 // stream. Views subscribe to the live events they care about (group messages, typing) through `on`.
@@ -60,6 +61,22 @@ const clip = (s: string, n = 60) => (s.length > n ? s.slice(0, n).trimEnd() + 'â
 const csPreview = (m: unknown): string | undefined => {
   const x = (m as { workflow?: string; structured?: { customer_reply_draft?: unknown } } | undefined)
   return typeof x?.structured?.customer_reply_draft === 'string' ? x.structured.customer_reply_draft : x?.workflow === 'cs' ? 'draf balasan belum terstruktur' : undefined
+}
+
+// The three reads Beranda's first frame waits on: the guide's steps and both task panels. They are shared
+// through `cachedRead` with the boot-time warm-up in App.tsx, so the warm-up and the mounted page are one
+// request, not two.
+export const readBoard = () => cachedRead('tasks-board', () => api.tasksBoard({}))
+export const readKb = () => cachedRead('kb-items', () => api.kbItems())
+export const readConnections = () => cachedRead('connections', () => api.connections())
+
+// Starts those reads beside /auth/me instead of one round trip behind it. App.tsx calls this only when a
+// stored token exists and the hash is Beranda. If the session turns out to be invalid, clearSession() drops
+// the cache, so nothing read here can reach the login screen or the next account.
+export function warmBerandaReads(): void {
+  void readBoard().catch(() => {})
+  void readKb().catch(() => {})
+  void readConnections().catch(() => {})
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -172,6 +189,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   useEffect(reload, [reload])
 
+  // The Aplikasi page and its Keahlian tab wait on reads that take seconds in the BFF (the catalog runs two
+  // Hermes CLI calls, the skills ask the gateway per agent). Start those reads once the workspace has painted,
+  // in idle time, so the menu click lands on content instead of a skeleton. `cachedRead` gives the page the same
+  // in-flight promise, so this never doubles a request; a failure here is ignored (the page shows its own error
+  // and restarts the read with Coba lagi).
+  const warmed = useRef(false)
+  useEffect(() => {
+    if (loadState !== 'ok') return
+    const warm = () => {
+      if (warmed.current) return
+      warmed.current = true
+      void cachedRead('connections', () => api.connections()).catch(() => {})
+      void cachedRead('apps-catalog', () => api.appsCatalog()).catch(() => {})
+      void cachedRead('skills', () => api.skillsAll()).catch(() => {})
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = window.setTimeout(warm, 2000)
+    return () => window.clearTimeout(id)
+  }, [loadState])
+
   // One global stream for the sidebar, the runs pill, group chat and notifications.
   useEffect(() => {
     let timer = 0
@@ -204,6 +244,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         bot_status: (d) =>
           setBots((cur) => cur.map((b) => (b.id === asStr(d.bot_id) ? { ...b, status: (['working', 'discussing'].includes(asStr(d.status)) ? asStr(d.status) : 'idle') as BotStatus, activity: asStr(d.activity) } : b))),
         group_message: (d) => emit('group_message', { ...d, message: toGroupMsg((d.message ?? {}) as Raw), group_id: asStr(d.group_id) }),
+        handover: (d) => {
+          emit('handover', d)
+          if (asStr(d.state) === 'needs_human') toast(`${asStr(d.customer, 'Pelanggan')} di WhatsApp minta bicara dengan manusia`, pelangganPath(asStr(d.conversation_id)), 'input')
+        },
         action: (d) => emit('action', d),
         group_typing: (d) => emit('group_typing', d),
         group_reasoning: (d) => emit('group_reasoning', d),

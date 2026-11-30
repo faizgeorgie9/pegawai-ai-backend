@@ -1,0 +1,38 @@
+[
+  {
+    "name": "entry (index JS + CSS, gzip)",
+    "path": ["dist/assets/index-*.js", "dist/assets/index-*.css"],
+    "gzip": true,
+    "limit": "19 kB"
+  },
+  {
+    "name": "vendor: react (gzip)",
+    "path": "dist/assets/react-*.js",
+    "gzip": true,
+    "limit": "74.5 kB"
+  },
+  {
+    "name": "vendor: markdown (gzip)",
+    "path": "dist/assets/markdown-*.js",
+    "gzip": true,
+    "limit": "53 kB"
+  },
+  {
+    "name": "route: connections / Aplikasi (gzip)",
+    "path": "dist/assets/connections-*.js",
+    "gzip": true,
+    "limit": "30 kB"
+  },
+  {
+    "name": "route: ChatLayout (gzip)",
+    "path": "dist/assets/ChatLayout-*.js",
+    "gzip": true,
+    "limit": "20.7 kB"
+  },
+  {
+    "name": "route: Dashboard / Beranda (gzip)",
+    "path": "dist/assets/Dashboard-*.js",
+    "gzip": true,
+    "limit": "5 kB"
+  }
+]

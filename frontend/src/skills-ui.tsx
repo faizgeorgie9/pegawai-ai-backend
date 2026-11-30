@@ -1,13 +1,21 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, errText } from './bff'
 import type { AgentSkills as AgentSkillsData, Skill } from './bff'
-import { useAdminMode } from './adminMode'
+import { useAdminMode, useIsAdmin } from './adminMode'
+import { probeFeature, useFeatureState } from './features'
 import { Dialog, ErrorLine } from './ui'
-import { Loading, toolsetText, useLoad } from './ui-extra'
+import { toolsetText } from './ui-extra'
+import { Loading, useLoad } from './ui-basic'
 import { cachedRead, forgetReads } from './session-cache'
+import { CustomSkills } from './custom-skills'
 
 const clean = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, '').trim()
 export const skillText = (s: Pick<Skill, 'name' | 'label' | 'description'>) => toolsetText(s.name, clean(s.label), s.description)
+
+// The BFF asks the gateway for every agent's toolsets, which takes seconds. The tab reads it through
+// `cachedRead('skills')` (one read per minute, shared with the agent screens), so switching back and forth
+// never fetches twice. This starts that same read while the pointer or keyboard focus is still on the tab.
+export const primeSkills = () => void cachedRead('skills', () => api.skillsAll()).catch(() => {})
 
 // One switch per skill of one agent. The BFF answers with the real state after each change (it never trusts the click).
 export function SkillSwitches({ slug, skills, onChange }: { slug: string; skills: Skill[]; onChange: (s: Skill[]) => void }) {
@@ -55,14 +63,25 @@ export function SkillSwitches({ slug, skills, onChange }: { slug: string; skills
   )
 }
 
-// Agent detail: this agent's skills as switches.
+// Agent detail: this agent's skills as switches, then the owner's own written instructions.
 export function AgentSkills({ slug }: { slug: string }) {
+  const canEdit = useIsAdmin()
+  // "Cara kerja khusus" has its own endpoint; without it the section is hidden instead of showing an error.
+  const skillFiles = useFeatureState('skillFiles')
+  useEffect(() => {
+    if (skillFiles === 'unknown') probeFeature('skillFiles', slug)
+  }, [skillFiles, slug])
   const fn = useCallback(() => api.agentSkills(slug), [slug])
   const r = useLoad(fn)
   const [local, setLocal] = useState<Skill[] | null>(null)
   if (r.state === 'loading') return <Loading text="Memuat keahlian..." shape="lines" />
   if (r.state === 'error' || !r.data) return <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
-  return <SkillSwitches slug={slug} skills={local ?? r.data} onChange={setLocal} />
+  return (
+    <>
+      <SkillSwitches slug={slug} skills={local ?? r.data} onChange={setLocal} />
+      {skillFiles === 'on' && <CustomSkills slug={slug} canEdit={canEdit} />}
+    </>
+  )
 }
 
 // Card shapes of the loaded grid; the third line is the "Dipakai" line, so the grid height does not jump.

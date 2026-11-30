@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import Activity from './Activity'
 import { api, errText } from './bff'
 import type { Bot, Group, Scope, Usage } from './bff'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
-import { CostMeter, Perkiraan } from './ui-extra'
+import { CostMeter, Loading, Perkiraan } from './ui-basic'
 import { go } from './router'
 import { BotAvatar, CLOSE, ErrorLine, Icon, botColor, clock, nf, roleLabel, teamLabel } from './ui'
 import './panel.css'
+
+// The Aktivitas tab is the only panel tab that needs the activity table and admin.css. Loading it on demand keeps
+// both off the chat route until the tab is opened; the fallback is the same table skeleton Activity paints first.
+const Activity = lazy(() => import('./Activity'))
 
 // Side panel of a conversation (spec-panel-samping): Berpikir, Token, Aktivitas, Info. The open tab and the width
 // live in a tiny module store (shared by bot chat and group chat) and are remembered in localStorage.
@@ -187,7 +190,11 @@ export function SidePanel(p: PanelProps) {
       <div className="p-body">
         {tab !== 'info' && !p.scope && <p className="quiet pad">Belum ada percakapan. Kirim pesan dulu, lalu datanya muncul di sini.</p>}
         {tab === 'token' && p.scope && <Tokens {...p} scope={p.scope} />}
-        {tab === 'aktivitas' && p.scope && <Activity scope={p.scope} version={p.version} />}
+        {tab === 'aktivitas' && p.scope && (
+          <Suspense fallback={<Loading text="Memuat aktivitas..." shape="table" />}>
+            <Activity scope={p.scope} version={p.version} />
+          </Suspense>
+        )}
         {tab === 'info' && (p.group ? <GroupInfo group={p.group} members={p.members ?? []} /> : p.bot ? <BotInfo bot={p.bot} /> : null)}
       </div>
     </aside>

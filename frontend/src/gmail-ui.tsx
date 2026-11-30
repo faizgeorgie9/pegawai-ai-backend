@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { api, errText } from './bff'
-import { useConnections } from './connections'
+import { useConnections } from './connections-data'
 import { Dialog } from './ui'
-import { Loading } from './ui-extra'
+import { Loading } from './ui-basic'
 
 // "Simpan sebagai draf Gmail" under an agent message. The BFF only creates a draft (bff/integrations.py); nothing is ever sent.
 const MAIL = 'M4 6h16v12H4zM4 7l8 6 8-6'

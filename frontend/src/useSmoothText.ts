@@ -5,10 +5,14 @@ export const reducedMotion = () => typeof window !== 'undefined' && !!window.mat
 // Deltas arrive in bursts. While `streaming`, reveal the buffered text at a steady pace and close any backlog fast
 // (exponential catch-up, ~99% of it within 400 ms), so the shown text never trails the real text by more than that.
 // When streaming ends the full text shows at once. Reduced motion: no smoothing, no caret.
-// Commits to React at most every 50 ms (driven by requestAnimationFrame) so long answers do not re-render per frame.
+// Commits are driven by requestAnimationFrame but rate-limited, so long answers do not re-render per frame.
 const BASE = 90 // chars per second when there is almost no backlog
 const TAU = 0.085 // seconds: backlog decays by e^(-dt/TAU)
-const COMMIT_MS = 50
+// Each commit re-parses the growing tail of the answer. Short replies commit at 15 fps; a long answer (a 20 KB plan)
+// costs more per parse, so it commits at 10 fps. Both still read as continuous, because every commit reveals several characters.
+const COMMIT_MS = 66
+const COMMIT_LONG_MS = 100
+const LONG_TEXT = 2000
 
 export function useSmoothText(target: string, streaming: boolean): { text: string; caret: boolean } {
   const [shown, setShown] = useState(0)
@@ -38,7 +42,7 @@ export function useSmoothText(target: string, streaming: boolean): { text: strin
       let p = Math.floor(pos.current)
       const c = tgt.current.charCodeAt(p - 1)
       if (c >= 0xd800 && c <= 0xdbff) p++ // do not cut a surrogate pair
-      if (p !== committed && (now - lastCommit >= COMMIT_MS || p >= len)) {
+      if (p !== committed && (now - lastCommit >= (len > LONG_TEXT ? COMMIT_LONG_MS : COMMIT_MS) || p >= len)) {
         committed = p
         lastCommit = now
         setShown(p)
