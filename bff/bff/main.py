@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -241,7 +241,7 @@ async def get_features():
         "ai_accounts": True,
         "telegram": True,
         "skill_files": True,
-        "social": False,
+        "social": True,
     }
 
 
@@ -995,10 +995,15 @@ async def connections_start(provider: str):
 
 @public.get("/connections/{family}/callback")
 async def connections_callback(family: str, request: Request):
-    """Google sends the browser here without our session header; the single-use state row names the user."""
-    if family != "google":
+    """OAuth providers send the browser here without our session header; the single-use state row names the user."""
+    if family not in {"google", "instagram", "canva"}:
         raise ApiError(404, "Tidak ditemukan")
     return RedirectResponse(await connections.callback(None, family, dict(request.query_params)), status_code=303)
+
+
+@api.get("/social/posts")
+async def social_posts_list(platform: str = "instagram", limit: int = 20):
+    return await social.list_posts(current_user(), platform=platform, limit=limit)
 
 
 @api.delete("/connections/{provider}", status_code=204)

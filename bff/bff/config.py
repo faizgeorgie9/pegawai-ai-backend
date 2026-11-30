@@ -26,6 +26,12 @@ SOULS_DIR = Path(os.environ.get("SOULS_DIR") or ROOT.parent.parent / "bots" / "s
 # Connections (Google Drive, Gmail): OAuth client credentials live only here, never in code. See docs/sprint4/setup-koneksi.md.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+# R2: Instagram Login (Business/Creator) + Canva Connect / MCP per user.
+INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "").strip()
+INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "").strip()
+CANVA_CLIENT_ID = os.environ.get("CANVA_CLIENT_ID", "").strip()
+CANVA_CLIENT_SECRET = os.environ.get("CANVA_CLIENT_SECRET", "").strip()
+CANVA_MCP_URL = os.environ.get("CANVA_MCP_URL", "https://mcp.canva.com/mcp").strip()
 # Origin the browser uses to open the app (the Vite proxy / reverse proxy serves the BFF under /bff). Redirect URIs are built from it.
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:5173").strip().rstrip("/")
 # Fernet key that encrypts stored tokens. Without it no token is ever stored.

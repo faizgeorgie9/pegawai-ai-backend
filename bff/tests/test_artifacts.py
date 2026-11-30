@@ -442,7 +442,7 @@ async def test_artifact_routes_isolation_range_and_public_token(art_env):
             "ai_accounts": True,
             "telegram": True,
             "skill_files": True,
-            "social": False,
+            "social": True,
         }
 
         # Owner lists artifacts (bot_id, session_id, type filters + OutputPage contract) & GET /api/runs/{rid}

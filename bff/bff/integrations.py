@@ -133,10 +133,14 @@ CHECK_TTL = 60.0
 _CHECKS = {
     "gdrive": ("GET", f"{DRIVE_API}/files", {"pageSize": 1, "fields": "files(id)"}, None),
     "gmail": ("GET", f"{GMAIL_API}/users/me/profile", None, None),
+    "instagram": ("GET", "https://graph.instagram.com/v21.0/me", {"fields": "id,username,account_type"}, None),
+    "canva": ("GET", "https://api.canva.com/rest/v1/users/me/profile", None, None),
 }
 NEEDS_SCOPE_REASON = {
     "gdrive": "Izin baru dibutuhkan agar agen bisa membuat, mengubah, dan memindahkan berkas. Agen tetap bisa mencari dan membaca.",
     "gmail": "Izin baru dibutuhkan agar agen bisa merapikan dan mengirim email (dengan persetujuan Anda).",
+    "instagram": "Izin Instagram dibutuhkan agar agen bisa menyiapkan dan menerbitkan postingan (dengan persetujuan Anda).",
+    "canva": "Izin Canva dibutuhkan agar agen bisa membaca, membuat, dan mengekspor desain di akun Canva Anda.",
 }
 _cache: dict[tuple, tuple[float, dict]] = {}  # shortcut: per process, lost on restart; fine for a 60 s cache
 
