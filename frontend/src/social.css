@@ -94,7 +94,8 @@
 .ig-guide:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- post list inside the connected Instagram card ---- */
-.app-row[data-app="instagram"] > .app-card-act, .app-row[data-app="canva"] > .app-card-act { align-self: start; }
+.app-row[data-app="instagram"] > .app-card-act, .app-row[data-app="canva"] > .app-card-act,
+.app-row[data-app="youtube"] > .app-card-act, .app-row[data-app="tiktok"] > .app-card-act { align-self: start; }
 .app-row > .app-ig-toggle, .app-mini > .app-ig-toggle { grid-column: 1 / -1; justify-self: start; margin-top: var(--s-1); }
 .social-posts { grid-column: 1 / -1; min-width: 0; padding: var(--s-3) 0 0; border-top: 1px solid var(--rule); }
 .social-posts h3 { margin: 0 0 var(--s-1); font-size: 14px; font-weight: 600; }

@@ -3,3 +3,10 @@ dist
 .env.local
 
 .taste-skill/
+
+# Playwright (output saja)
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+e2e/.auth/

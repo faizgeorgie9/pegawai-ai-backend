@@ -245,6 +245,80 @@ function PreviewMedia({ p }: { p: SocialActionPayload }) {
   )
 }
 
+// The upload result normally arrives on the event stream. When it does not (a dropped stream, a tab that was
+// asleep), the card reads the action again itself: after 2 s, then doubling up to 30 s. Once ten minutes of
+// asking have changed nothing it stops and leaves the next check to the user, so a card left open all night
+// never keeps a phone awake with requests. A hidden tab pauses the watch and reads again when it returns.
+const WATCH_START_MS = 2_000
+const WATCH_MAX_MS = 30_000
+const WATCH_TOTAL_MS = 10 * 60_000
+
+function useUploadWatch(actionId: string, running: boolean, onSettled: (a: PendingAction) => void) {
+  const [gaveUp, setGaveUp] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    setGaveUp(false)
+    if (!running) return
+    let dead = false
+    let delay = WATCH_START_MS
+    let waited = 0
+    let timer: number | undefined
+
+    const stop = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+    }
+
+    const schedule = (ms: number) => {
+      stop()
+      if (!dead) timer = window.setTimeout(check, ms)
+    }
+
+    const check = async () => {
+      timer = undefined
+      if (dead || document.hidden) return
+      let settled: PendingAction | undefined
+      try {
+        const rows = await api.actions()
+        if (dead) return
+        const next = rows.find((x) => x.id === actionId)
+        if (next && next.status !== 'approved' && next.status !== 'pending') settled = next
+      } catch {
+        // The network may be briefly away; the next check is soon enough, and the stream may still report.
+      }
+      if (dead) return
+      if (settled) {
+        onSettled(settled)
+        return
+      }
+      waited += delay
+      if (waited >= WATCH_TOTAL_MS) {
+        setGaveUp(true)
+        return
+      }
+      delay = Math.min(WATCH_MAX_MS, delay * 2)
+      schedule(delay)
+    }
+
+    const onVisibility = () => {
+      if (dead) return
+      if (document.hidden) stop()
+      else schedule(delay)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    // "Periksa lagi" asks once right away; the first automatic read waits one step.
+    schedule(attempt === 0 ? WATCH_START_MS : 0)
+    return () => {
+      dead = true
+      stop()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [actionId, running, onSettled, attempt])
+
+  return { gaveUp, checkNow: () => setAttempt((n) => n + 1) }
+}
+
 // The same yellow approval wrapper as an email card. The agent only asks; nothing is published before Setujui.
 export function PostApprovalCard({ action }: { action: PendingAction }) {
   const [local, setLocal] = useState<PendingAction | null>(null)
@@ -281,20 +355,7 @@ export function PostApprovalCard({ action }: { action: PendingAction }) {
   // The stream usually reports the upload result; if it does not (or the tab missed it), the card asks again
   // while the upload is running, so "Sedang diunggah…" can never stay on screen after it ended.
   const uploading = a.status === 'approved'
-  const actionId = a.id
-  useEffect(() => {
-    if (!uploading) return
-    const t = window.setInterval(() => {
-      void api.actions().then(
-        (rows) => {
-          const next = rows.find((x) => x.id === actionId)
-          if (next && next.status !== 'approved' && next.status !== 'pending') setLocal(next)
-        },
-        () => undefined,
-      )
-    }, 2000)
-    return () => window.clearInterval(t)
-  }, [uploading, actionId])
+  const watch = useUploadWatch(a.id, uploading, setLocal)
 
   async function sendChange() {
     const text = request.trim()
@@ -405,9 +466,23 @@ export function PostApprovalCard({ action }: { action: PendingAction }) {
           ) : a.status === 'approved' ? (
             <>
               <p role="status">Sedang diunggah ke Instagram…</p>
-              <span aria-hidden="true">
-                <ProgressLine label="Sedang diunggah ke Instagram" />
-              </span>
+              {watch.gaveUp ? (
+                <>
+                  <p className="note-box">
+                    Pemeriksaan otomatis sudah berhenti setelah 10 menit. Postingan mungkin masih diproses. Tekan Periksa lagi untuk melihat
+                    hasilnya.
+                  </p>
+                  <div className="approval-actions">
+                    <button type="button" className="btn soft" onClick={watch.checkNow}>
+                      Periksa lagi
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <span aria-hidden="true">
+                  <ProgressLine label="Sedang diunggah ke Instagram" />
+                </span>
+              )}
             </>
           ) : (
             <p className={a.status === 'done' ? 'plan-done' : 'action-result'} role="status">

@@ -242,7 +242,7 @@ export interface PendingAction {
   created_at: string
   decided_at: string | null
 }
-export type ConnProvider = 'gdrive' | 'gmail' | 'instagram' | 'canva'
+export type ConnProvider = 'gdrive' | 'gmail' | 'instagram' | 'canva' | 'youtube' | 'tiktok'
 export interface Connection {
   provider: ConnProvider
   name: string
