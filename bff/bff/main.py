@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -237,7 +237,7 @@ async def get_features():
     """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
     return {
         "output": True,
-        "pelanggan": False,
+        "pelanggan": True,
         "ai_accounts": True,
         "telegram": True,
         "skill_files": True,
@@ -1004,6 +1004,41 @@ async def connections_callback(family: str, request: Request):
 @api.get("/social/posts")
 async def social_posts_list(platform: str = "instagram", limit: int = 20):
     return await social.list_posts(current_user(), platform=platform, limit=limit)
+
+
+# ---------- Pelanggan / Human Handover (K3) ----------
+
+@api.get("/conversations")
+async def conversations_list(
+    channel: str = "whatsapp",
+    state: Optional[str] = None,
+    bot_id: Optional[str] = None,
+    before: Optional[str] = None,
+    limit: int = 30,
+):
+    return await handover.list_conversations(current_user(), state=state, bot_id=bot_id, before=before, limit=limit)
+
+
+@api.get("/conversations/{cid}")
+async def conversation_get(cid: str):
+    return await handover.get_conversation(current_user(), cid)
+
+
+@api.get("/conversations/{cid}/messages")
+async def conversation_messages(cid: str, before: Optional[str] = None, limit: int = 50):
+    return await handover.list_messages(current_user(), cid, before=before, limit=limit)
+
+
+@api.post("/conversations/{cid}/takeover")
+async def conversation_takeover(cid: str):
+    uid = current_user()
+    u = await db.q1("select name from users where id = %s", uid)
+    return await handover.takeover(uid, cid, staff_name=(u or {}).get("name") or "Staf")
+
+
+@api.post("/conversations/{cid}/return")
+async def conversation_return(cid: str):
+    return await handover.hand_back(current_user(), cid)
 
 
 @api.delete("/connections/{provider}", status_code=204)

@@ -1,0 +1,295 @@
+"""K3 Pelanggan / Human Handover: WhatsApp conversation queue, messages, takeover, and return-to-bot."""
+import hashlib
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+from . import db
+from .errors import ApiError
+
+log = logging.getLogger("bff.handover")
+
+TAKEOVER_DURATION_S = 7200
+_VALID_STATES = ("bot", "needs_human", "human")
+
+
+def conv_id(user_id: str, sender: str) -> str:
+    digest = hashlib.sha256(f"{user_id}:{sender}".encode("utf-8")).hexdigest()[:16]
+    return f"wa_{digest}"
+
+
+def _phone_tail(sender: str) -> str:
+    digits = "".join(ch for ch in (sender or "") if ch.isdigit())
+    return digits[-4:] if len(digits) >= 4 else (sender or "")[-4:]
+
+
+def _infer_reason(intent: str, status: str) -> str:
+    u = (intent or "").upper()
+    if u in ("HUMAN_TAKEOVER", "HUMAN_TAKEOVER_ACTIVE"):
+        return "asked_human"
+    if "REFUND" in u or "RETURN" in u:
+        return "refund"
+    if "COMPLAINT" in u or "ESCALAT" in u or status == "escalated":
+        return "complaint"
+    return "other" if status == "needs_human" else ""
+
+
+def _publish_handover(cid: str, state: str) -> None:
+    try:
+        from .engine import hub
+        hub.publish("*", "handover", {"id": cid, "state": state})
+    except Exception:
+        pass
+
+
+def _conv_view(r: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(r["id"]),
+        "channel": "whatsapp",
+        "customer": str(r.get("customer") or ""),
+        "phone_tail": _phone_tail(str(r.get("sender") or "")),
+        "bot_id": str(r.get("bot_id") or "siti"),
+        "state": str(r.get("state") or "bot") if r.get("state") in _VALID_STATES else "bot",
+        "reason": str(r.get("reason") or ""),
+        "taken_by": str(r.get("taken_by") or ""),
+        "resume_at": r.get("resume_at"),
+        "last_message": str(r.get("last_message") or ""),
+        "last_at": r.get("last_at") or r.get("updated_at") or r.get("since"),
+        "message_count": int(r.get("message_count") or 0),
+        "since": r.get("since") or r.get("updated_at"),
+    }
+
+
+async def sync_from_message(
+    user_id: str,
+    sender: str,
+    customer_name: str,
+    bot_id: str,
+    *,
+    status: str,
+    intent: str,
+) -> None:
+    cid = conv_id(user_id, sender)
+    cust = (customer_name or "").strip()
+    existing = await db.q1(
+        "SELECT id, state FROM whatsapp_handovers WHERE user_id = %s AND sender = %s",
+        user_id, sender,
+    )
+    if intent == "BOT_RESUME":
+        new_state, reason, taken_by, resume_at = "bot", "", "", None
+    elif status == "needs_human":
+        if existing and existing.get("state") == "human":
+            # Keep active staff takeover while refreshing customer/updated_at
+            await db.ex(
+                "UPDATE whatsapp_handovers SET customer = COALESCE(NULLIF(%s, ''), customer), updated_at = now() WHERE id = %s",
+                cust, cid,
+            )
+            _publish_handover(cid, "human")
+            return
+        new_state = "needs_human"
+        reason = _infer_reason(intent, status)
+        taken_by = ""
+        resume_at = datetime.now(timezone.utc) + timedelta(seconds=TAKEOVER_DURATION_S)
+    elif existing:
+        await db.ex(
+            "UPDATE whatsapp_handovers SET customer = COALESCE(NULLIF(%s, ''), customer), "
+            "bot_id = CASE WHEN %s <> 'human' THEN %s ELSE bot_id END, updated_at = now() WHERE id = %s",
+            cust, bot_id, bot_id, cid,
+        )
+        return
+    else:
+        new_state, reason, taken_by, resume_at = "bot", "", "", None
+
+    await db.ex(
+        """
+        INSERT INTO whatsapp_handovers (id, user_id, sender, customer, bot_id, state, reason, taken_by, resume_at, since, updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+        ON CONFLICT (user_id, sender) DO UPDATE SET
+            customer = COALESCE(NULLIF(excluded.customer, ''), whatsapp_handovers.customer),
+            bot_id = CASE WHEN excluded.bot_id <> 'human' THEN excluded.bot_id ELSE whatsapp_handovers.bot_id END,
+            state = excluded.state,
+            reason = excluded.reason,
+            taken_by = excluded.taken_by,
+            resume_at = excluded.resume_at,
+            since = CASE WHEN whatsapp_handovers.state <> excluded.state THEN now() ELSE whatsapp_handovers.since END,
+            updated_at = now()
+        """,
+        cid, user_id, sender, cust, bot_id if bot_id != "human" else "siti",
+        new_state, reason, taken_by, resume_at,
+    )
+    _publish_handover(cid, new_state)
+
+
+async def _ensure_backfilled(user_id: str) -> None:
+    """Create default handover rows for any historical whatsapp_messages senders missing from whatsapp_handovers."""
+    missing = await db.q(
+        """
+        SELECT DISTINCT ON (m.sender)
+            m.sender, m.customer_name, m.bot_id, m.status, m.created_at
+        FROM whatsapp_messages m
+        LEFT JOIN whatsapp_handovers h ON h.user_id = m.user_id AND h.sender = m.sender
+        WHERE m.user_id = %s AND h.id IS NULL
+        ORDER BY m.sender, m.created_at DESC
+        """,
+        user_id,
+    )
+    for r in missing:
+        cid = conv_id(user_id, r["sender"])
+        st = "needs_human" if r.get("status") == "needs_human" else "bot"
+        rsn = "asked_human" if st == "needs_human" else ""
+        bid = r.get("bot_id") or "siti"
+        if bid == "human":
+            bid = "siti"
+        await db.ex(
+            """
+            INSERT INTO whatsapp_handovers (id, user_id, sender, customer, bot_id, state, reason, since, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (user_id, sender) DO NOTHING
+            """,
+            cid, user_id, r["sender"], str(r.get("customer_name") or ""), bid, st, rsn, r["created_at"], r["created_at"],
+        )
+
+
+async def _load_enriched(user_id: str) -> list[dict[str, Any]]:
+    await _ensure_backfilled(user_id)
+    rows = await db.q(
+        """
+        SELECT h.*,
+               COALESCE(agg.cnt, 0) AS message_count,
+               COALESCE(agg.last_msg, '') AS last_message,
+               COALESCE(agg.last_at, h.updated_at) AS last_at
+        FROM whatsapp_handovers h
+        LEFT JOIN LATERAL (
+            SELECT COUNT(*)::int AS cnt,
+                   (ARRAY_AGG(m.message ORDER BY m.created_at DESC))[1] AS last_msg,
+                   MAX(m.created_at) AS last_at
+            FROM whatsapp_messages m
+            WHERE m.user_id = h.user_id AND m.sender = h.sender
+        ) agg ON true
+        WHERE h.user_id = %s
+        ORDER BY COALESCE(agg.last_at, h.updated_at) DESC, h.id DESC
+        """,
+        user_id,
+    )
+    return [_conv_view(r) for r in rows]
+
+
+async def list_conversations(
+    user_id: str,
+    *,
+    state: Optional[str] = None,
+    bot_id: Optional[str] = None,
+    before: Optional[str] = None,
+    limit: int = 30,
+) -> dict[str, Any]:
+    all_items = await _load_enriched(user_id)
+    counts = {"needs_human": 0, "human": 0, "bot": 0}
+    for it in all_items:
+        if it["state"] in counts:
+            counts[it["state"]] += 1
+
+    filtered = all_items
+    if state == "open":
+        filtered = [x for x in filtered if x["state"] in ("needs_human", "human")]
+    elif state in _VALID_STATES:
+        filtered = [x for x in filtered if x["state"] == state]
+    if bot_id:
+        filtered = [x for x in filtered if x["bot_id"] == bot_id]
+    if before:
+        idx = next((i for i, x in enumerate(filtered) if x["id"] == before), None)
+        if idx is not None:
+            filtered = filtered[idx + 1:]
+
+    cap = max(1, min(int(limit), 100))
+    page = filtered[:cap]
+    nxt = page[-1]["id"] if len(filtered) > cap and page else None
+    return {"items": page, "next": nxt, "counts": counts}
+
+
+async def get_conversation(user_id: str, cid: str) -> dict[str, Any]:
+    items = await _load_enriched(user_id)
+    for it in items:
+        if it["id"] == cid:
+            return it
+    raise ApiError(404, "Percakapan tidak ditemukan.")
+
+
+async def list_messages(
+    user_id: str,
+    cid: str,
+    *,
+    before: Optional[str] = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
+    if not row:
+        raise ApiError(404, "Percakapan tidak ditemukan.")
+
+    cap = max(1, min(int(limit), 100))
+    msg_rows = await db.q(
+        """
+        SELECT id, direction, message, response_text, bot_id, created_at
+        FROM whatsapp_messages
+        WHERE user_id = %s AND sender = %s
+        ORDER BY created_at ASC, id ASC
+        """,
+        user_id, row["sender"],
+    )
+    items: list[dict[str, Any]] = []
+    for m in msg_rows:
+        mid = str(m["id"])
+        bid = str(m.get("bot_id") or row["bot_id"] or "siti")
+        if m.get("direction") == "outbound":
+            items.append({"id": mid, "from": "staff" if bid == "human" else "bot", "bot_id": bid, "text": str(m.get("message") or ""), "at": m["created_at"]})
+        else:
+            items.append({"id": mid, "from": "customer", "bot_id": bid, "text": str(m.get("message") or ""), "at": m["created_at"]})
+            if m.get("response_text"):
+                items.append({"id": f"{mid}:reply", "from": "bot", "bot_id": bid, "text": str(m["response_text"]), "at": m["created_at"]})
+
+    if before:
+        idx = next((i for i, x in enumerate(items) if x["id"] == before), None)
+        if idx is not None:
+            items = items[:idx]
+    if len(items) > cap:
+        nxt = items[-cap]["id"]
+        items = items[-cap:]
+    else:
+        nxt = None
+    return {"items": items, "next": nxt}
+
+
+async def takeover(user_id: str, cid: str, *, staff_name: str = "Staf") -> dict[str, Any]:
+    row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
+    if not row:
+        raise ApiError(404, "Percakapan tidak ditemukan.")
+    from . import whatsapp
+    whatsapp.pause_sender(row["sender"], duration_seconds=TAKEOVER_DURATION_S)
+    resume_at = datetime.now(timezone.utc) + timedelta(seconds=TAKEOVER_DURATION_S)
+    await db.ex(
+        """
+        UPDATE whatsapp_handovers
+        SET state = 'human', taken_by = %s, resume_at = %s, since = now(), updated_at = now()
+        WHERE id = %s AND user_id = %s
+        """,
+        (staff_name or "Staf").strip(), resume_at, cid, user_id,
+    )
+    _publish_handover(cid, "human")
+    return await get_conversation(user_id, cid)
+
+
+async def hand_back(user_id: str, cid: str) -> dict[str, Any]:
+    row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
+    if not row:
+        raise ApiError(404, "Percakapan tidak ditemukan.")
+    from . import whatsapp
+    whatsapp.resume_sender(row["sender"])
+    await db.ex(
+        """
+        UPDATE whatsapp_handovers
+        SET state = 'bot', reason = '', taken_by = '', resume_at = NULL, since = now(), updated_at = now()
+        WHERE id = %s AND user_id = %s
+        """,
+        cid, user_id,
+    )
+    _publish_handover(cid, "bot")
+    return await get_conversation(user_id, cid)
