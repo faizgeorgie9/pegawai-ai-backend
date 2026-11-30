@@ -392,6 +392,53 @@ async def connect_manual_token(
     )
 
 
+async def _find_managed_pairing(
+    creator_id: int,
+    child_username: str,
+    child_first_name: str,
+) -> Optional[dict[str, Any]]:
+    """Match an incoming `managed_bot` update to a pending pairing even when the user customized the username."""
+    exact = await db.q1(
+        "select * from telegram_pairings where lower(suggested_username) = lower(%s) "
+        "and status = 'pending' and expires_at > now() order by created_at desc limit 1",
+        child_username,
+    )
+    if exact:
+        return exact
+
+    active = await db.q(
+        "select p.*, b.name as bot_name from telegram_pairings p "
+        "left join bots b on b.id = p.bot_id "
+        "where p.status = 'pending' and p.expires_at > now() order by p.created_at desc"
+    )
+    if not active:
+        return None
+
+    owner_rows = await db.q("select distinct user_id from bot_channels where owner_tg_id = %s", creator_id)
+    known_users = {str(r["user_id"]) for r in owner_rows if r.get("user_id")}
+    pool = [r for r in active if str(r.get("user_id")) in known_users] if known_users else list(active)
+    if not pool:
+        return None
+
+    uname_l = child_username.lower()
+    fname_l = child_first_name.strip().lower()
+
+    def _matches_identity(row: dict[str, Any]) -> bool:
+        bname = str(row.get("bot_name") or "").strip().lower()
+        bid = str(row.get("bot_id") or "").strip().lower()
+        return bool(
+            (fname_l and bname and bname == fname_l)
+            or (bid and (uname_l.startswith(f"{bid}_") or uname_l == f"{bid}bot"))
+        )
+
+    narrowed = [r for r in pool if _matches_identity(r)]
+    if len(narrowed) == 1:
+        return narrowed[0]
+    if known_users and len(pool) == 1:
+        return pool[0]
+    return None
+
+
 async def process_managed_bot_update(update_payload: dict[str, Any]) -> dict[str, Any]:
     """Handle Telegram Bot API 9.6 `managed_bot` update from @pegawai_ai_bot."""
     mb = update_payload.get("managed_bot")
@@ -410,14 +457,11 @@ async def process_managed_bot_update(update_payload: dict[str, Any]) -> dict[str
     )
     child_bot_id = int(tg_bot["id"])
     child_username = str(tg_bot.get("username") or "").lstrip("@")
+    child_first_name = str(tg_bot.get("first_name") or "").strip()
     if not child_username:
         return {"ok": True, "status": "missing_bot_username"}
 
-    pairing = await db.q1(
-        "select * from telegram_pairings where lower(suggested_username) = lower(%s) "
-        "and status = 'pending' and expires_at > now() order by created_at desc limit 1",
-        child_username,
-    )
+    pairing = await _find_managed_pairing(creator_id, child_username, child_first_name)
     if not pairing:
         log.info("No active pairing matched managed bot @%s", child_username)
         return {"ok": True, "status": "pairing_not_found"}
@@ -459,6 +503,25 @@ async def process_managed_bot_update(update_payload: dict[str, Any]) -> dict[str
         )
     except ApiError:
         log.warning("setManagedBotAccessSettings failed cleanly for child bot %s", child_bot_id)
+
+    # Best-effort immediate greeting from the new child bot (Telegram may reject with 403 until user opens chat).
+    try:
+        bot_row = await bots.get_bot(pairing["user_id"], pairing["bot_id"])
+        bot_label = str((bot_row or {}).get("name") or child_first_name or pairing["bot_id"]).strip()
+        await _tg_api(
+            child_token,
+            "sendMessage",
+            {
+                "chat_id": creator_id,
+                "text": (
+                    f"Halo {creator_name}! Saya {bot_label} (@{child_username}), asisten AI Anda sudah aktif di Telegram.\n\n"
+                    "Silakan kirim pesan atau pertanyaan Anda di sini."
+                ),
+            },
+            timeout=5.0,
+        )
+    except ApiError:
+        pass
 
     return {"ok": True, "status": "managed_bot_connected", "bot_id": pairing["bot_id"], "username": child_username}
 

@@ -482,15 +482,18 @@ export function TelegramTab({ bot }: { bot: Bot }) {
           <div className="tg-wait">
             <div className="tg-wait-main">
               <ol className="tg-steps">
-                <li>Di ponsel, arahkan kamera ke kode ini. Di komputer ini, klik tombol di bawah.</li>
-                <li>Telegram menampilkan nama bot untuk {bot.name}. Tekan <b>Buat</b>.</li>
-                <li>Kembali ke sini. Halaman ini terbarui sendiri.</li>
+                <li>Di ponsel, pindai kode QR di samping. Di laptop/komputer, klik tombol <b>Buka Telegram</b> di bawah.</li>
+                <li>Jika Telegram Desktop belum terpasang di komputer, klik <b>Open in Web</b> di halaman Telegram yang muncul, lalu tekan <b>Buat</b> / <b>Create Bot</b>.</li>
+                <li>Username boleh memakai isian bawaan atau diganti. Setelah bot dibuat, kembali ke sini — halaman akan terbarui sendiri.</li>
               </ol>
               <div className="tg-wait-actions">
                 <a className="btn primary" href={waitLink.link} target="_blank" rel="noopener noreferrer">
                   Buka Telegram
                 </a>
                 <CopyButton text={waitLink.link} what="tautan" />
+                <button className="btn link" type="button" disabled={busy === 'disconnect'} onClick={() => void disconnect()}>
+                  {busy === 'disconnect' ? 'Membatalkan…' : 'Batalkan'}
+                </button>
               </div>
               <div className="tg-wait-state">
                 <p className="tg-waiting" role="status">
@@ -523,20 +526,27 @@ export function TelegramTab({ bot }: { bot: Bot }) {
               {problem}
             </p>
           )}
+          {admin && <TokenForm slug={bot.id} onDone={async () => await fetchInfo(true)} />}
         </>
       )}
 
       {state === 'ok' && status === 'pending' && !waitLink && (
         <>
           <p role="status">Menunggu konfirmasi di Telegram…</p>
-          <button className="btn soft tg-start" type="button" disabled={busy === 'start'} onClick={() => void start()}>
-            {busy === 'start' ? 'Menyiapkan…' : 'Buat tautan baru'}
-          </button>
+          <div className="tg-wait-actions">
+            <button className="btn soft tg-start" type="button" disabled={busy === 'start'} onClick={() => void start()}>
+              {busy === 'start' ? 'Menyiapkan…' : 'Buat tautan baru'}
+            </button>
+            <button className="btn link" type="button" disabled={busy === 'disconnect'} onClick={() => void disconnect()}>
+              {busy === 'disconnect' ? 'Membatalkan…' : 'Batalkan'}
+            </button>
+          </div>
           {problem && (
             <p className="problem-bar" role="alert">
               {problem}
             </p>
           )}
+          {admin && <TokenForm slug={bot.id} onDone={async () => await fetchInfo(true)} />}
         </>
       )}
 
