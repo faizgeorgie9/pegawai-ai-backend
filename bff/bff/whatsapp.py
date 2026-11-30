@@ -860,6 +860,14 @@ async def send_meta_whatsapp_message(to: str, text: str) -> bool:
         log.warning("Exception sending WhatsApp message via Meta API: %s", e)
         return False
 
+async def _sync_handover(user_id: str, sender: str, customer_name: str, bot_id: str, *, status: str, intent: str) -> None:
+    try:
+        from . import handover
+        await handover.sync_from_message(user_id, sender, customer_name, bot_id, status=status, intent=intent)
+    except Exception as e:
+        log.debug("Handover sync skipped: %s", e)
+
+
 async def route_and_process_message(user_id: str, sender: str, customer_name: str, message: str,
                                     requested_bot: Optional[str] = None, metadata: Optional[dict] = None) -> dict:
     """Process incoming WhatsApp message, execute CS routing, log to database, and return response."""
@@ -890,6 +898,7 @@ async def route_and_process_message(user_id: str, sender: str, customer_name: st
                 """, msg_id, user_id, sender, customer_name, message, bot_id, status, reply_text, json.dumps(meta))
             except Exception as e:
                 log.warning("DB store error: %s", e)
+            await _sync_handover(user_id, sender, customer_name, bot_id, status=status, intent=intent)
             if EVOLUTION_API_URL and EVOLUTION_API_KEY:
                 import asyncio
                 asyncio.create_task(send_evolution_whatsapp_message(sender, reply_text))
@@ -927,6 +936,7 @@ async def route_and_process_message(user_id: str, sender: str, customer_name: st
                 """, msg_id, user_id, sender, customer_name, message, json.dumps(meta))
             except Exception as e:
                 log.warning("DB store error: %s", e)
+            await _sync_handover(user_id, sender, customer_name, "human", status="needs_human", intent="HUMAN_TAKEOVER_ACTIVE")
             log.info("Human agent takeover active for %s. Message logged as needs_human without bot reply.", sender)
             return {
                 "id": str(msg_id),
@@ -977,6 +987,7 @@ async def route_and_process_message(user_id: str, sender: str, customer_name: st
         """, msg_id, user_id, sender, customer_name, message, bot_id, status, reply_text, json.dumps(meta))
     except Exception as e:
         log.warning("Failed to store whatsapp_message into db (will continue): %s", e)
+    await _sync_handover(user_id, sender, customer_name, bot_id, status=status, intent=intent)
 
     # Outbound messaging to real WhatsApp:
     # 1. Prefer Evolution API (Baileys) if configured and reachable

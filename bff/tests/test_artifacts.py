@@ -438,7 +438,7 @@ async def test_artifact_routes_isolation_range_and_public_token(art_env):
         assert r_feat.status_code == 200
         assert r_feat.json() == {
             "output": True,
-            "pelanggan": False,
+            "pelanggan": True,
             "ai_accounts": True,
             "telegram": True,
             "skill_files": True,
