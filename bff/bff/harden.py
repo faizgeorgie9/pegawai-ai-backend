@@ -48,6 +48,65 @@ def cli_enabled_toolsets(slug: str) -> list[str]:
     return [m.group(1) for line in out.splitlines() if (m := re.match(r"\s*\S+\s+enabled\s+(\S+)", line))]
 
 
+_TG_START_HOOK_YAML = (
+    "name: telegram-start\n"
+    "description: Reply to Telegram /start with a friendly employee greeting\n"
+    "events:\n"
+    "  - \"command:start\"\n"
+)
+
+_TG_START_HOOK_HANDLER = '''"""Greet Telegram users when they tap Start (/start) instead of dropping the ping silently."""
+from pathlib import Path
+from typing import Any, Optional
+
+_PROFILE = Path(__file__).resolve().parents[2]
+
+
+def _employee_name() -> str:
+    soul = _PROFILE / "SOUL.md"
+    if soul.is_file():
+        for ln in soul.read_text(encoding="utf-8", errors="ignore").splitlines():
+            s = ln.strip()
+            if s.startswith("# "):
+                raw = s[2:].split("\\u2014", 1)[0].split(" - ", 1)[0].strip()
+                if raw:
+                    return raw
+    return _PROFILE.name.replace("_", " ").replace("-", " ").title()
+
+
+def handle(event_type: str, context: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
+    if (context or {}).get("platform") != "telegram":
+        return None
+    name = _employee_name()
+    return {
+        "decision": "handled",
+        "message": (
+            f"Halo! Saya {name}, asisten AI Anda di Telegram.\\n\\n"
+            "Silakan langsung ketik pesan atau pertanyaan Anda di sini."
+        ),
+    }
+'''
+
+
+def ensure_telegram_start_hook(slug: str) -> bool:
+    """Install the per-profile Hermes hook that greets users on `/start` over Telegram."""
+    try:
+        pdir = hermes.profile_dir(slug)
+    except Exception:
+        return False
+    if not pdir.is_dir():
+        return False
+    hook_dir = pdir / "hooks" / "telegram-start"
+    hook_dir.mkdir(parents=True, exist_ok=True)
+    changed = False
+    for fname, body in (("HOOK.yaml", _TG_START_HOOK_YAML), ("handler.py", _TG_START_HOOK_HANDLER)):
+        target = hook_dir / fname
+        if not target.exists() or target.read_text(encoding="utf-8", errors="ignore") != body:
+            target.write_text(body, encoding="utf-8")
+            changed = True
+    return changed
+
+
 def harden(slug: str) -> bool:
     """Edit the profile config.yaml. Returns True when the file changed."""
     path = hermes.profile_dir(slug) / "config.yaml"
@@ -89,6 +148,7 @@ def harden(slug: str) -> bool:
             shutil.copy2(path, backup)
         with path.open("w", encoding="utf-8") as f:
             yaml.dump(data, f)
+    ensure_telegram_start_hook(slug)
     return changed
 
 
@@ -129,6 +189,7 @@ def harden_telegram(slug: str) -> bool:
             shutil.copy2(path, backup)
         with path.open("w", encoding="utf-8") as f:
             yaml.dump(data, f)
+    ensure_telegram_start_hook(slug)
     return changed
 
 

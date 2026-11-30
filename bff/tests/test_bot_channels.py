@@ -114,6 +114,21 @@ def tg_env(tmp_path, monkeypatch):
         if "select session_id from chat_sessions where user_id = %s and bot_id = %s" in s:
             uid, bid = params
             return [{"session_id": sid} for sid, v in state["chat_sessions"].items() if v["user_id"] == uid and v["bot_id"] == bid]
+        if "from telegram_pairings p" in s and "status = 'pending'" in s:
+            now = datetime.now(timezone.utc)
+            out = []
+            for p in state["telegram_pairings"].values():
+                if p["status"] == "pending" and p["expires_at"] > now:
+                    row = dict(p)
+                    b = state["bots"].get(p["bot_id"])
+                    row["bot_name"] = b["name"] if b else None
+                    out.append(row)
+            out.sort(key=lambda r: r["created_at"], reverse=True)
+            return out
+        if "select distinct user_id from bot_channels where owner_tg_id = %s" in s:
+            cid = int(params[0])
+            seen_u = {r["user_id"] for r in state["bot_channels"].values() if r.get("owner_tg_id") == cid and r.get("user_id")}
+            return [{"user_id": u} for u in seen_u]
         return []
 
     async def fake_ex(sql, *params):
@@ -244,6 +259,7 @@ async def test_managed_bots_full_lifecycle_env_hardening_and_allowlist(tg_env):
 
             mock.post(f"https://api.telegram.org/bot{config.TELEGRAM_MANAGER_BOT_TOKEN}/getManagedBotToken").mock(side_effect=_get_tok)
             mock.post(f"https://api.telegram.org/bot{config.TELEGRAM_MANAGER_BOT_TOKEN}/setManagedBotAccessSettings").mock(side_effect=_set_acc)
+            mock.post(f"https://api.telegram.org/bot{child_token}/sendMessage").respond(200, json={"ok": True, "result": {"message_id": 1}})
 
             r_wh = await client.post(
                 "/api/telegram/manager-webhook",
@@ -272,6 +288,8 @@ async def test_managed_bots_full_lifecycle_env_hardening_and_allowlist(tg_env):
         assert "hermes-telegram" not in cfg["platform_toolsets"]["telegram"]
         assert "clarify" in cfg["platform_toolsets"]["telegram"]
         assert cfg["approvals"]["mode"] == "manual"
+        hook_dir = tg_env["hermes_home"] / "profiles" / "siti" / "hooks" / "telegram-start"
+        assert (hook_dir / "HOOK.yaml").is_file() and (hook_dir / "handler.py").is_file()
 
         # 4. GET connected checks health (200 getMe) and NEVER echoes token
         with respx.mock(assert_all_called=True) as mock:
@@ -447,3 +465,90 @@ def test_hermes_rescan_and_recycle_use_control_socket_verbs(tmp_path, monkeypatc
         ("unserve", str(hermes_home), "siti"),
         ("serve", str(hermes_home), "siti"),
     ]
+
+
+@pytest.mark.anyio
+async def test_managed_bot_custom_username_fallback_hijack_guard_and_start_hook(tg_env):
+    import importlib.util
+    owner_h = tg_env["hdr"]("user_a")
+    siti_tok = "8812716412:AAGCustomSitiTestBotSecretValue12345"
+    bram_tok = "8899001122:AAGCustomBramTestBotSecretValue12345"
+
+    (tg_env["hermes_home"] / "profiles" / "siti" / "SOUL.md").write_text(
+        "# Siti \u2014 Frontline Support Specialist\n", encoding="utf-8"
+    )
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        r_start = await client.post("/api/agents/siti/telegram/start", headers=owner_h)
+        assert r_start.status_code == 200
+
+        # Unrelated stranger bot must NOT hijack user_a's pending pairing
+        r_stranger = await client.post(
+            "/api/telegram/manager-webhook",
+            json={
+                "update_id": 9001,
+                "managed_bot": {
+                    "user": {"id": 999888777, "first_name": "Stranger"},
+                    "bot": {"id": 7000001, "username": "evil_other_bot", "first_name": "EvilBot"},
+                },
+            },
+            headers={"X-Telegram-Bot-Api-Secret-Token": "mgr-secret-xyz"},
+        )
+        assert r_stranger.status_code == 200 and r_stranger.json()["status"] == "pairing_not_found"
+
+        # Operator edited username on Telegram Web to @siti_test_bot -> matches Siti cleanly, even if sendMessage is 403
+        with respx.mock(assert_all_called=True) as mock:
+            mock.post(f"https://api.telegram.org/bot{config.TELEGRAM_MANAGER_BOT_TOKEN}/getManagedBotToken").respond(
+                200, json={"ok": True, "result": siti_tok}
+            )
+            mock.post(f"https://api.telegram.org/bot{config.TELEGRAM_MANAGER_BOT_TOKEN}/setManagedBotAccessSettings").respond(
+                200, json={"ok": True, "result": True}
+            )
+            mock.post(f"https://api.telegram.org/bot{siti_tok}/sendMessage").respond(
+                403, json={"ok": False, "description": "Forbidden: bot can't initiate conversation with a user"}
+            )
+            r_custom = await client.post(
+                "/api/telegram/manager-webhook",
+                json={
+                    "update_id": 9002,
+                    "managed_bot": {
+                        "user": {"id": 555111222, "first_name": "Faiz"},
+                        "bot": {"id": 8812716412, "username": "siti_test_bot", "first_name": "Siti"},
+                    },
+                },
+                headers={"X-Telegram-Bot-Api-Secret-Token": "mgr-secret-xyz"},
+            )
+        assert r_custom.status_code == 200 and r_custom.json()["username"] == "siti_test_bot"
+
+        # Returning verified creator can customize BOTH name & username on Bram
+        r_bram = await client.post("/api/agents/bram/telegram/start", headers=owner_h)
+        assert r_bram.status_code == 200
+        with respx.mock(assert_all_called=True) as mock:
+            mock.post(f"https://api.telegram.org/bot{config.TELEGRAM_MANAGER_BOT_TOKEN}/getManagedBotToken").respond(
+                200, json={"ok": True, "result": bram_tok}
+            )
+            mock.post(f"https://api.telegram.org/bot{config.TELEGRAM_MANAGER_BOT_TOKEN}/setManagedBotAccessSettings").respond(
+                200, json={"ok": True, "result": True}
+            )
+            mock.post(f"https://api.telegram.org/bot{bram_tok}/sendMessage").respond(200, json={"ok": True, "result": {"message_id": 2}})
+            r_bram_wh = await client.post(
+                "/api/telegram/manager-webhook",
+                json={
+                    "update_id": 9003,
+                    "managed_bot": {
+                        "user": {"id": 555111222, "first_name": "Faiz"},
+                        "bot": {"id": 8899001122, "username": "warna_promo_bot", "first_name": "Marketing Colorbox"},
+                    },
+                },
+                headers={"X-Telegram-Bot-Api-Secret-Token": "mgr-secret-xyz"},
+            )
+        assert r_bram_wh.status_code == 200 and r_bram_wh.json()["bot_id"] == "bram"
+
+    # Verify generated telegram-start hook replies cleanly on Telegram and skips non-Telegram platforms
+    handler_path = tg_env["hermes_home"] / "profiles" / "siti" / "hooks" / "telegram-start" / "handler.py"
+    spec = importlib.util.spec_from_file_location("test_tg_start_hook", handler_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.handle("command:start", {"platform": "api_server"}) is None
+    res = mod.handle("command:start", {"platform": "telegram"})
+    assert res["decision"] == "handled" and "Siti" in res["message"]
