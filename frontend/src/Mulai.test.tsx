@@ -9,6 +9,7 @@ import { flush } from './test/helpers'
 
 const h = vi.hoisted(() => ({
   templates: vi.fn(),
+  businessProfile: vi.fn(),
   createBot: vi.fn(),
   createGroup: vi.fn(),
   refreshBots: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('./bff', async (importOriginal) => {
     api: {
       ...actual.api,
       templates: h.templates,
+      businessProfile: h.businessProfile,
       createBot: h.createBot,
       createGroup: h.createGroup,
     },
@@ -45,11 +47,25 @@ vi.mock('./data', () => ({
 
 const template = (id: string, name: string, role: string, team: string): Template => ({
   id,
+  kind: 'builtin',
   name,
   role,
   team,
   color: 'amber',
   description: '',
+  code: id,
+  division: null,
+  title: role,
+  summary: '',
+  skills: [],
+  fields: [],
+  channels: [],
+  schedules: [],
+  approvals: [],
+  human_only: [],
+  knowledge: { allowed: [], denied: [] },
+  model_tier: '',
+  tools_unavailable: [],
 })
 
 const bot = (id: string, name: string, role: string, team: string): Bot => ({
@@ -67,9 +83,11 @@ const bot = (id: string, name: string, role: string, team: string): Bot => ({
   model: '',
   provider: '',
   effort: '',
+  template_code: '',
 })
 
 beforeEach(() => {
+  h.businessProfile.mockResolvedValue({ values: {}, fields: [], complete: true })
   h.templates.mockResolvedValue([
     template('rian', 'Rian', 'Copywriting Specialist', 'marketing'),
     template('budi', 'Budi', 'Visual Designer', 'marketing'),

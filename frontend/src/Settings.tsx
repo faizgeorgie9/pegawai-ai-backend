@@ -14,10 +14,12 @@ import { cachedRead, onLinkIntent } from './session-cache'
 import { Switch } from './ws-common'
 import { AiAccounts } from './ai-accounts'
 import { useFeatures } from './features'
+import { BusinessProfileSection } from './business-profile'
 
 // #/pengaturan/<bagian>. Left: the sections (a scrolling row on small screens). Right: the section, one sentence per option.
 const SECTIONS = [
   { id: 'umum', label: 'Umum' },
+  { id: 'profil-bisnis', label: 'Profil Bisnis' },
   { id: 'notifikasi', label: 'Notifikasi' },
   { id: 'akun-ai', label: 'Akun AI' },
   { id: 'keamanan', label: 'Keamanan' },
@@ -60,6 +62,7 @@ export default function Settings({ section }: { section?: string }) {
         </nav>
         <div className="set-body">
           {cur === 'umum' && <General />}
+          {cur === 'profil-bisnis' && <BusinessProfileSection />}
           {cur === 'notifikasi' && <Notifications />}
           {cur === 'akun-ai' && <AiAccounts />}
           {cur === 'keamanan' && <Security />}

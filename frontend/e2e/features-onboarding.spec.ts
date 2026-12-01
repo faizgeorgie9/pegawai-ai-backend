@@ -14,6 +14,15 @@ test('gerbang fitur: tautan dalam ke Output saat features=off menampilkan pesan 
 test('onboarding fresh: pilih jenis usaha, buat pegawai, lalu "Tim Anda siap"', async ({ page }) => {
   await open(page, '/#/mulai', { onboarding: 'fresh' })
 
+  // K8: onboarding starts with Profil Bisnis, read by every package employee.
+  await expect(page.getByRole('heading', { name: 'Kenali usaha Anda dulu' })).toBeVisible({ timeout: 20_000 })
+  await page.getByLabel('Nama usaha').fill('Colorbox')
+  await page.getByLabel('Bidang usaha').fill('Fashion')
+  await page.getByLabel('Tentang usaha').fill('Toko kaos grafis.')
+  await page.getByLabel('Jam operasional').fill('Senin–Sabtu 09.00–20.00')
+  await page.getByLabel('Kontak eskalasi').fill('0812-0000-0000')
+  await page.getByRole('button', { name: 'Simpan dan lanjut' }).click()
+
   await expect(page.getByRole('heading', { name: 'Usaha Anda bergerak di bidang apa?' })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: /Fashion dan pakaian/ }).click()
   await page.getByRole('button', { name: 'Lanjut' }).click()

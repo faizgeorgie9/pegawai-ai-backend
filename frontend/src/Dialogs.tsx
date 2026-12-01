@@ -59,6 +59,9 @@ function BotDialog({ onClose }: { onClose: () => void }) {
   const [tplState, setTplState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [tplError, setTplError] = useState('')
   const [tpl, setTpl] = useState('')
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [profileComplete, setProfileComplete] = useState<boolean | null>(null)
+  const [needProfile, setNeedProfile] = useState(false)
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
   const [team, setTeam] = useState('')
@@ -85,14 +88,25 @@ function BotDialog({ onClose }: { onClose: () => void }) {
     )
   }
   useEffect(loadTpls, [])
+  // The form can say up front that a package employee needs Profil Bisnis; the BFF's 409 stays the authority.
+  useEffect(() => {
+    api.businessProfile().then(
+      (p) => setProfileComplete(p.complete),
+      () => setProfileComplete(null),
+    )
+  }, [])
 
   function pickTemplate(t: Template) {
     setTpl(t.id)
-    setRole(t.role)
-    setTeam(t.team)
+    setRole(t.role || t.title)
+    setTeam(t.team || t.division?.name || '')
     setNewTeam(false)
-    setName('')
+    setName(t.kind === 'builtin' ? t.name : '')
+    const next: Record<string, string> = {}
+    for (const f of t.fields) next[f.key] = f.default
+    setValues(next)
     setProblem(null)
+    setNeedProfile(false)
   }
 
   async function submit(e: React.FormEvent) {
@@ -103,25 +117,56 @@ function BotDialog({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setProblem(null)
     try {
-      const b = await api.createBot(tab === 'template' ? { ...body, template: tpl } : { ...body, persona: persona.trim() })
+      const filled = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ''))
+      const b = await api.createBot(
+        tab === 'template'
+          ? { ...body, template: tpl, ...(Object.keys(filled).length ? { values: filled } : {}) }
+          : { ...body, persona: persona.trim() },
+      )
       await refreshBots().catch(() => [])
       refreshMe()
       onClose()
       flash(`Pegawai ${b.name} dibuat`)
       go(botPath(b.id))
     } catch (err) {
+      setNeedProfile(err instanceof ApiError && err.status === 409)
       setProblem(problemOf(err))
       setBusy(false)
     }
   }
 
   const selected = tpls.find((t) => t.id === tpl)
+  const isPackage = selected?.kind === 'package'
+  const needsProfile = isPackage && (profileComplete === false || needProfile)
   const errs: Record<string, string> = {}
   if (!name.trim()) errs.name = 'Nama wajib diisi.'
-  if (!role.trim()) errs.role = 'Peran wajib diisi.'
-  if (!team.trim()) errs.team = newTeam ? 'Nama tim wajib diisi.' : 'Pilih tim.'
+  if (!isPackage && !role.trim()) errs.role = 'Peran wajib diisi.'
+  if (!isPackage && !team.trim()) errs.team = newTeam ? 'Nama tim wajib diisi.' : 'Pilih tim.'
   if (tab === 'custom' && !persona.trim()) errs.persona = 'Tulis tugas pegawai ini, supaya ia tahu cara bekerja.'
   const err = (k: string) => tried && errs[k] && <small className="err" role="alert">{errs[k]}</small>
+  const builtins = tpls.filter((t) => t.kind === 'builtin')
+  const groups = new Map<string, Template[]>()
+  for (const t of tpls.filter((x) => x.kind === 'package')) {
+    const name = t.division?.name || 'Pegawai siap pakai'
+    groups.set(name, [...(groups.get(name) ?? []), t])
+  }
+  const groupList = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'id'))
+  const card = (t: Template) => (
+    <li key={t.id}>
+      <button type="button" className="tpl" aria-pressed={t.id === tpl} disabled={busy} onClick={() => pickTemplate(t)} style={{ ['--bot' as string]: botColor(t) }}>
+        <BotAvatar bot={t} size={36} />
+        <b>{t.kind === 'package' ? t.title || t.name : t.name}</b>
+        <span>{t.kind === 'package' ? t.division?.name : roleLabel(t.role)}</span>
+        <small>{TEMPLATE_DESC[t.id] ?? t.summary ?? t.description}</small>
+        {t.kind === 'package' && t.skills.length > 0 && (
+          <small className="quiet">
+            Bisa: {t.skills.slice(0, 3).map((x) => x.title).join(', ')}
+            {t.skills.length > 3 ? `, dan ${t.skills.length - 3} lainnya` : ''}
+          </small>
+        )}
+      </button>
+    </li>
+  )
   const form = (
     <div className="fields">
       <label className="field">
@@ -129,27 +174,41 @@ function BotDialog({ onClose }: { onClose: () => void }) {
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Nama pegawai baru" aria-invalid={tried && !!errs.name} />
         {err('name')}
       </label>
-      <label className="field">
-        <span>Peran</span>
-        <input value={role} maxLength={40} onChange={(e) => setRole(e.target.value)} placeholder="Contoh: Analis data" aria-invalid={tried && !!errs.role} />
-        {err('role')}
-      </label>
-      <label className="field">
-        <span>Tim</span>
-        <select aria-invalid={tried && !!errs.team} value={newTeam ? NEW : team} onChange={(e) => (e.target.value === NEW ? (setNewTeam(true), setTeam('')) : (setNewTeam(false), setTeam(e.target.value)))}>
-          <option value="" disabled>
-            Pilih tim
-          </option>
-          {teams.map((t) => (
-            <option key={t} value={t}>
-              {teamLabel(t)}
-            </option>
-          ))}
-          <option value={NEW}>Tim baru…</option>
-        </select>
-        {newTeam && <input value={team} maxLength={40} onChange={(e) => setTeam(e.target.value)} placeholder="Nama tim baru" aria-label="Nama tim baru" aria-invalid={tried && !!errs.team} />}
-        {err('team')}
-      </label>
+      {isPackage ? (
+        (selected?.fields ?? []).map((f) => (
+          <label className="field" key={f.key}>
+            <span>
+              {f.label} <Opt />
+            </span>
+            <input value={values[f.key] ?? f.default} maxLength={500} autoComplete="off" onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
+            {f.help && <small className="quiet">{f.help}</small>}
+          </label>
+        ))
+      ) : (
+        <>
+          <label className="field">
+            <span>Peran</span>
+            <input value={role} maxLength={40} onChange={(e) => setRole(e.target.value)} placeholder="Contoh: Analis data" aria-invalid={tried && !!errs.role} />
+            {err('role')}
+          </label>
+          <label className="field">
+            <span>Tim</span>
+            <select aria-invalid={tried && !!errs.team} value={newTeam ? NEW : team} onChange={(e) => (e.target.value === NEW ? (setNewTeam(true), setTeam('')) : (setNewTeam(false), setTeam(e.target.value)))}>
+              <option value="" disabled>
+                Pilih tim
+              </option>
+              {teams.map((t) => (
+                <option key={t} value={t}>
+                  {teamLabel(t)}
+                </option>
+              ))}
+              <option value={NEW}>Tim baru…</option>
+            </select>
+            {newTeam && <input value={team} maxLength={40} onChange={(e) => setTeam(e.target.value)} placeholder="Nama tim baru" aria-label="Nama tim baru" aria-invalid={tried && !!errs.team} />}
+            {err('team')}
+          </label>
+        </>
+      )}
     </div>
   )
 
@@ -159,29 +218,45 @@ function BotDialog({ onClose }: { onClose: () => void }) {
         <div className="seg" role="tablist" aria-label="Cara membuat pegawai">
           {(['template', 'custom'] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} disabled={busy} onClick={() => { setTab(t); setProblem(null) }}>
-              {t === 'template' ? 'Dari template' : 'Buat sendiri'}
+              {t === 'template' ? 'Pegawai siap pakai' : 'Buat sendiri'}
             </button>
           ))}
         </div>
 
         {tab === 'template' ? (
           <>
-            {tplState === 'loading' && <p className="quiet state">Memuat template...</p>}
+            {tplState === 'loading' && <p className="quiet state">Memuat pegawai…</p>}
             {tplState === 'error' && <ErrorLine text={tplError} onRetry={loadTpls} />}
-            {tplState === 'ok' && tpls.length === 0 && <p className="quiet state">Belum ada template.</p>}
-            <ul className="tpl-grid">
-              {tpls.map((t) => (
-                <li key={t.id}>
-                  <button type="button" className="tpl" aria-pressed={t.id === tpl} disabled={busy} onClick={() => pickTemplate(t)} style={{ ['--bot' as string]: botColor(t) }}>
-                    <BotAvatar bot={t} size={36} />
-                    <b>{t.name}</b>
-                    <span>{roleLabel(t.role)}</span>
-                    <small>{TEMPLATE_DESC[t.id] ?? t.description}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {selected && <fieldset disabled={busy}>{form}</fieldset>}
+            {tplState === 'ok' && tpls.length === 0 && <p className="quiet state">Belum ada pegawai siap pakai.</p>}
+            {tplState === 'ok' && profileComplete === false && (
+              <p className="note-box">
+                Pegawai siap pakai butuh Profil Bisnis.{' '}
+                <a href="#/pengaturan/profil-bisnis">Isi Profil Bisnis dulu</a>.
+              </p>
+            )}
+            {builtins.length > 0 && (
+              <>
+                <h3 className="dlg-group">Pegawai bawaan</h3>
+                <ul className="tpl-grid">{builtins.map(card)}</ul>
+              </>
+            )}
+            {groupList.map(([name, rows]) => (
+              <section key={name} aria-label={name}>
+                <h3 className="dlg-group">{name}</h3>
+                <ul className="tpl-grid">{rows.map(card)}</ul>
+              </section>
+            ))}
+            {selected && (
+              <fieldset disabled={busy}>
+                {needsProfile && (
+                  <p className="note-box">
+                    Profil Bisnis belum lengkap.{' '}
+                    <a href="#/pengaturan/profil-bisnis">Isi Profil Bisnis dulu</a>.
+                  </p>
+                )}
+                {form}
+              </fieldset>
+            )}
           </>
         ) : (
           <fieldset disabled={busy}>
@@ -204,6 +279,12 @@ function BotDialog({ onClose }: { onClose: () => void }) {
         )}
 
         <ProblemLine p={problem} onPlan={() => setDialog({ kind: 'plan' })} />
+        {needProfile && (
+          <p className="note-box" role="alert">
+            Profil Bisnis belum lengkap.{' '}
+            <a href="#/pengaturan/profil-bisnis">Isi Profil Bisnis dulu</a>.
+          </p>
+        )}
         {busy && (
           <div className="progress" role="status">
             <span className="bar-ind" aria-hidden="true" />
@@ -214,7 +295,7 @@ function BotDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className="btn quiet-btn" onClick={onClose} disabled={busy}>
             Batal
           </button>
-          <button type="submit" className="btn primary" disabled={busy || (tab === 'template' && !selected)}>
+          <button type="submit" className="btn primary" disabled={busy || (tab === 'template' && (!selected || needsProfile))}>
             Buat pegawai
           </button>
         </footer>

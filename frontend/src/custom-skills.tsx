@@ -107,9 +107,13 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
     }
   }, [slug])
 
-  const items = [...(list?.items ?? [])].sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.updated_at - a.updated_at)
+  // Package skills are read-only and live in their own list; "Cara kerja khusus" is the owner's own files.
+  const builtin = [...(list?.items ?? [])].filter((s) => s.source === 'builtin').sort((a, b) => a.name.localeCompare(b.name))
+  const items = [...(list?.items ?? [])]
+    .filter((s) => s.source !== 'builtin')
+    .sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.updated_at - a.updated_at)
   const allowed = canEdit && (list?.can_edit ?? true)
-  // The 30-item budget is the owner's own instructions; the employee package ships read-only templates on top.
+  // The 30-item budget is the owner's own instructions; the employee package ships read-only skills on top.
   const full = items.filter((s) => s.source === 'user').length >= MAX_ITEMS
 
   const clearRowErr = (name: string) => setRowErr((m) => ({ ...m, [name]: '' }))
@@ -176,6 +180,36 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
   }
 
   return (
+    <>
+    {list && builtin.length > 0 && (
+      <section className="cs-sec cs-builtin" aria-labelledby="cs-builtin-h">
+        <header className="cs-head">
+          <h3 id="cs-builtin-h">Keahlian bawaan</h3>
+          <span className="pill plain">Dari paket pegawai</span>
+        </header>
+        <p className="quiet cs-intro">Sudah terpasang dan langsung dipakai. Bisa dilihat, tidak bisa diubah.</p>
+        <ul className="cs-list">
+          {builtin.map((s) => (
+            <li key={s.name} className="cs-row">
+              <span className="pill ok">Aktif</span>
+              <div className="cs-txt">
+                <p className="cs-title clamp2">{s.description || humanName(s.name)}</p>
+                <p className="cs-meta">
+                  <span className="pill plain">Bawaan</span>
+                  <span>Tidak bisa diubah</span>
+                  {admin && <span className="admin-tag">{s.name}</span>}
+                </p>
+              </div>
+              <div className="cs-acts">
+                <button type="button" className="btn soft" onClick={() => setPicked({ kind: 'editor', mode: 'view', item: s })}>
+                  Lihat
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <section className="cs-sec" aria-labelledby="cs-h">
       <header className="cs-head">
         <h3 id="cs-h">Cara kerja khusus</h3>
@@ -223,6 +257,7 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
       {items.length > 0 && (
         <ul className="cs-list">
           {items.map((s) => {
+            const rowAllowed = allowed && (s.can_edit ?? true)
             const title = humanName(s.name)
             const busyRow = busy?.name === s.name
             const scanning = SCAN[s.scan]
@@ -263,7 +298,7 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
                   </div>
                 ) : (
                   <>
-                    {allowed ? (
+                    {rowAllowed ? (
                       <label
                         className="ws-switch cs-sw"
                         title={s.scan === 'dangerous' ? 'Cara kerja ini tidak bisa diaktifkan.' : undefined}
@@ -303,11 +338,11 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
                         type="button"
                         className="btn soft"
                         disabled={busyRow}
-                        onClick={() => setPicked({ kind: 'editor', mode: allowed ? 'edit' : 'view', item: s })}
+                        onClick={() => setPicked({ kind: 'editor', mode: rowAllowed ? 'edit' : 'view', item: s })}
                       >
-                        {allowed ? 'Ubah' : 'Lihat'}
+                        {rowAllowed ? 'Ubah' : 'Lihat'}
                       </button>
-                      {allowed && (
+                      {rowAllowed && (
                         <button
                           type="button"
                           className="btn link"
@@ -364,6 +399,7 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
         />
       )}
     </section>
+    </>
   )
 }
 

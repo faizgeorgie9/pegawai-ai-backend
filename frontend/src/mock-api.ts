@@ -7,6 +7,7 @@
 import { ApiError, asNum, asStr } from './bff'
 import type { Raw } from './bff'
 import { csvBlob, MockAssetError, pdfBlob, pngBlob, textBlob, wavBlob, webmBlob, zipLikeBlob } from './mock-assets'
+import { PACKAGE_PROFILE_FIELDS, PACKAGE_SKILLS, PACKAGE_TEMPLATES } from './mock-packages.generated'
 
 export const MOCK_MARK = '__PA_MOCK__'
 if (import.meta.env.PROD) throw new Error('mock-api tidak boleh ada di build produksi')
@@ -44,7 +45,7 @@ const DEFAULTS: Record<string, string> = {
   handoverPing: 'off', // off | auto
   a2a: 'on', // on | off
   onboarding: 'off', // off | fresh | limit | teamfail
-  templates: 'real', // real | sample | few | fail
+  templates: 'real', // real | packages | sample | few | fail
 }
 
 function scenarios(): Record<string, string> {
@@ -124,6 +125,8 @@ if (typeof window !== 'undefined') {
       localStorage.removeItem(LATENCY_KEY)
       localStorage.removeItem(HV_KEY)
       localStorage.removeItem(FRESH_KEY)
+      localStorage.removeItem(PKG_KEY)
+      localStorage.removeItem(PROFILE_KEY)
       sessionStorage.removeItem('pa.features') // a real-mode session's probe answers must not outlive the scenario
     },
     latency(ms) {
@@ -646,6 +649,87 @@ function saveFresh(f: FreshState) {
 
 const isFresh = () => ['fresh', 'limit', 'teamfail'].includes(sc('onboarding'))
 
+// ---- K8 Karyawan-AI packages: the generated fixtures, a stored Profil Bisnis, and package employees ----
+// `templates: 'packages'` uses the fixtures instead of the BFF, so #/mulai and the new-employee dialog can be
+// tried before the backend serves the package list.
+const PKG_KEY = 'pa.mock.packages'
+const PROFILE_KEY = 'pa.mock.profile'
+const isPackages = () => sc('templates') === 'packages'
+
+interface PkgState {
+  bots: Raw[]
+  groups: Raw[]
+  seq: number
+}
+
+function pkgStore(): PkgState {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PKG_KEY) ?? '{}') as Partial<PkgState>
+    return { bots: Array.isArray(raw.bots) ? raw.bots : [], groups: Array.isArray(raw.groups) ? raw.groups : [], seq: asNum(raw.seq) }
+  } catch {
+    return { bots: [], groups: [], seq: 0 }
+  }
+}
+
+function savePkg(f: PkgState) {
+  localStorage.setItem(PKG_KEY, JSON.stringify(f))
+}
+
+const packageTemplate = (code: string): Raw | undefined => PACKAGE_TEMPLATES.find((t) => asStr(t.code) === code)
+const packageBot = (id: string): Raw | undefined => pkgStore().bots.find((b) => asStr(b.id) === id)
+
+function savedProfile(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') as Record<string, unknown>
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, asStr(v)]))
+  } catch {
+    return {}
+  }
+}
+
+function profileView(): Raw {
+  const saved = savedProfile()
+  const values: Record<string, string> = {}
+  for (const f of PACKAGE_PROFILE_FIELDS) values[f.key] = saved[f.key] ?? f.default
+  for (const [k, v] of Object.entries(saved)) if (!(k in values)) values[k] = v
+  const complete = PACKAGE_PROFILE_FIELDS.every((f) => !f.required || values[f.key].trim().length > 0)
+  return { values, fields: PACKAGE_PROFILE_FIELDS, complete }
+}
+
+// The same rules the BFF enforces, with the label of the field the owner sees.
+function profileError(values: Raw): string {
+  for (const f of PACKAGE_PROFILE_FIELDS) {
+    const v = asStr(values[f.key]).trim()
+    if (f.required && !v) return `${f.label} wajib diisi.`
+  }
+  for (const [k, raw] of Object.entries(values)) {
+    if (asStr(raw).length <= 500) continue
+    const label = PACKAGE_PROFILE_FIELDS.find((f) => f.key === k)?.label ?? k
+    return `${label} maksimal 500 karakter.`
+  }
+  return ''
+}
+
+// Builtin skills of a package employee, shown read-only next to the owner's own "Cara kerja khusus".
+function packageBuiltinSkills(code: string): SkillState[] {
+  const rows = PACKAGE_SKILLS[code] ?? []
+  const at = Math.floor(Date.now() / 1000) - 86400
+  return rows.map((s) => ({
+    name: s.name,
+    description: s.description,
+    category: 'bawaan',
+    content: s.content,
+    bytes: new TextEncoder().encode(s.content).length,
+    updated_at: at,
+    scan: 'safe',
+    scan_note: '',
+    enabled: true,
+    source: 'builtin',
+    can_edit: false,
+    versions: [],
+  }))
+}
+
 // ---- events: the same handler map as the real /events stream, so a sample ping reaches toast and badge ----
 let eventHandlers: Record<string, (d: Raw) => void> | null = null
 let pingTimer = 0
@@ -737,7 +821,8 @@ interface SkillState {
   scan: 'safe' | 'caution' | 'dangerous'
   scan_note: string
   enabled: boolean
-  source: 'user' | 'template'
+  source: 'builtin' | 'user' | 'template'
+  can_edit?: boolean
   versions: { id: string; content: string; created_at: number }[]
 }
 
@@ -812,6 +897,7 @@ function skillItem(s: SkillState): Raw {
     scan: s.scan,
     enabled: s.enabled,
     source: s.source,
+    can_edit: s.can_edit ?? null,
     scan_note: s.scan_note,
   }
 }
@@ -1281,7 +1367,11 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
     if (m !== 'GET') await wait(sc('skills') === 'slowscan' ? 6000 : latency())
     const name = seg[3] ?? ''
     const action = seg[4] ?? ''
-    const all = skills()
+    // A package employee lists the package's skills first, read-only; the owner's own files follow.
+    const pkgBot = isPackages() ? pkgStore().bots.find((x) => asStr(x.id) === seg[1]) : undefined
+    const builtin = pkgBot ? packageBuiltinSkills(asStr(pkgBot.template_code)) : []
+    const custom = skills()
+    const all = [...builtin, ...custom]
     if (m === 'GET' && !name) {
       return {
         items: all.map(skillItem),
@@ -1293,10 +1383,11 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
       if (!s) throw notFound()
       return { name: s.name, category: s.category, content: s.content, scan: s.scan, scan_note: s.scan_note, versions: s.versions.map((v) => ({ id: v.id, created_at: v.created_at })) } as T
     }
+    if (name && builtin.some((x) => x.name === name)) throw new ApiError('Keahlian bawaan tidak bisa diubah.', 403)
     if (m === 'POST' && !name) {
       const parsed = parseSkill(asStr(b.content))
       if (typeof parsed === 'string') throw new ApiError(parsed, 422)
-      if (all.length >= 30) throw new ApiError('Batas 30 cara kerja tercapai. Hapus yang tidak dipakai.', 422)
+      if (custom.length >= 30) throw new ApiError('Batas 30 cara kerja tercapai. Hapus yang tidak dipakai.', 422)
       if (all.some((x) => x.name === parsed.name)) throw new ApiError('Nama ini sudah dipakai.', 409)
       const s: SkillState = {
         name: parsed.name,
@@ -1312,10 +1403,10 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
         versions: [],
       }
       applyScan(s, s.content)
-      all.push(s)
+      custom.push(s)
       return skillItem(s) as T
     }
-    const s = all.find((x) => x.name === name)
+    const s = custom.find((x) => x.name === name)
     if (!s) throw notFound()
     if (m === 'PUT' && !action) {
       const parsed = parseSkill(asStr(b.content))
@@ -1336,7 +1427,7 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
       return skillItem(s) as T
     }
     if (m === 'DELETE' && !action) {
-      skillState = all.filter((x) => x.name !== name)
+      skillState = custom.filter((x) => x.name !== name)
       return undefined as T
     }
     throw notFound()
@@ -1485,6 +1576,7 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
     return [] as T
   }
   if (m === 'GET' && seg[0] === 'bots' && seg[2] === 'sessions') {
+    if (isPackages() && packageBot(seg[1])) return [] as T
     const rows = await real()
     const list = Array.isArray(rows) ? rows : []
     const now = Math.floor(Date.now() / 1000)
@@ -1508,6 +1600,85 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
       return { ...t, attachments: sc('attachments') === 'huge' ? [A.huge] : [A.img1, A.pdf] } as T
     }
     return t as T
+  }
+
+  // K8: Profil Bisnis is answered in sample mode too, so its form and the 409 rule can be tried before the BFF exists.
+  if (m === 'GET' && seg.length === 1 && seg[0] === 'business-profile') return profileView() as T
+  if (m === 'PUT' && seg.length === 1 && seg[0] === 'business-profile') {
+    const values = b.values
+    if (!values || typeof values !== 'object' || Array.isArray(values)) throw new ApiError('Isian Profil Bisnis tidak dikenali.', 400)
+    const err = profileError(values as Raw)
+    if (err) throw new ApiError(err, 400)
+    await wait()
+    const merged = { ...savedProfile() }
+    for (const [k, v] of Object.entries(values as Raw)) merged[k] = asStr(v)
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(merged))
+    return profileView() as T
+  }
+
+  // K8: package employees live in localStorage while `templates: 'packages'` is on.
+  if (isPackages() && m === 'POST' && seg.length === 1 && seg[0] === 'bots') {
+    const code = asStr(b.template)
+    const tpl = packageTemplate(code) ?? SAMPLE_TEMPLATES.find((t) => asStr(t.id) === code)
+    if (tpl) {
+      const isPackage = asStr(tpl.kind) === 'package'
+      if (isPackage && profileView().complete !== true) throw new ApiError('Lengkapi Profil Bisnis dulu.', 409)
+      const name = asStr(b.name).trim()
+      if (!name) throw new ApiError('Nama wajib diisi.', 400)
+      const f = pkgStore()
+      if (f.bots.some((x) => asStr(x.name).toLowerCase() === name.toLowerCase())) throw new ApiError('Nama ini sudah dipakai.', 400)
+      await wait(600)
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pegawai'
+      const bot: Raw = {
+        id: `${slug}-mock`,
+        name,
+        role: asStr(b.role, asStr(tpl.role)),
+        team: asStr(b.team, asStr(tpl.team)),
+        color: asStr(tpl.color, 'slate'),
+        builtin: false,
+        status: 'idle',
+        activity: '',
+        about: asStr(tpl.summary, asStr(tpl.description)),
+        persona: asStr(tpl.summary, asStr(tpl.description)),
+        created_at: new Date().toISOString(),
+        model: null,
+        provider: null,
+        reasoning_effort: null,
+        template: isPackage ? asStr(tpl.code) : asStr(tpl.id),
+        template_code: isPackage ? asStr(tpl.code) : '',
+        values: b.values && typeof b.values === 'object' ? b.values : {},
+      }
+      f.bots.push(bot)
+      f.seq += 1
+      savePkg(f)
+      return bot as T
+    }
+  }
+  if (isPackages() && m === 'GET' && seg.length === 1 && seg[0] === 'bots') {
+    const own = pkgStore().bots
+    try {
+      const rows = (await real()) as unknown
+      return [...own, ...(Array.isArray(rows) ? rows : [])] as T
+    } catch {
+      return own as T
+    }
+  }
+  if (isPackages() && m === 'GET' && seg.length === 2 && seg[0] === 'bots') {
+    const own = packageBot(seg[1])
+    if (own) return own as T
+  }
+  if (isPackages() && m === 'GET' && seg[0] === 'bots' && seg[2] === 'sessions' && packageBot(seg[1])) return [] as T
+  if (isPackages() && m === 'GET' && seg.length === 1 && seg[0] === 'groups') return pkgStore().groups as T
+  if (isPackages() && m === 'POST' && seg.length === 1 && seg[0] === 'groups') {
+    const ids = Array.isArray(b.bot_ids) ? b.bot_ids.map((x: unknown) => asStr(x)) : []
+    if (ids.length < 2 || ids.length > 6) throw new ApiError('Grup harus punya 2 sampai 6 anggota', 400)
+    await wait(300)
+    const f = pkgStore()
+    const group = { id: `mock-grp-${f.seq + 1}`, name: asStr(b.name), members: ids, running: false }
+    f.seq += 1
+    f.groups.push(group)
+    savePkg(f)
+    return group as T
   }
 
   // K2: the WhatsApp eligibility flag on the agent list and one agent (only when the scenario is not real).
@@ -1648,10 +1819,19 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
     return waStatus() as T
   }
 
-  // K5: the templates the BFF really has, or a fixed sample so #/mulai can be seen without a backend.
+  // K5/K8: the templates the BFF really has, or fixtures (with the 20 Karyawan-AI packages) so #/mulai can be seen without a backend.
   if (m === 'GET' && seg[0] === 'templates') {
     const scenario = sc('templates')
     if (scenario === 'fail') throw new ApiError('Layanan belum bisa dihubungi. Coba lagi sebentar lagi.', 500)
+    if (scenario === 'packages') {
+      await wait(0)
+      if (seg[1]) {
+        const tpl = packageTemplate(seg[1]) ?? SAMPLE_TEMPLATES.find((t) => asStr(t.id) === seg[1])
+        if (!tpl) throw notFound()
+        return tpl as T
+      }
+      return [...SAMPLE_TEMPLATES, ...PACKAGE_TEMPLATES] as T
+    }
     if (scenario !== 'real') {
       await wait()
       return (scenario === 'few' ? SAMPLE_TEMPLATES.filter((t) => t.id === 'siti') : SAMPLE_TEMPLATES) as T
