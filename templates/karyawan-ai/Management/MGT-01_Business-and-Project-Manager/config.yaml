@@ -1,0 +1,132 @@
+# config.yaml | MGT-01 Business & Project Manager | DRAFT v1.0 (rev. 5 skill)
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MGT-01
+role_name: Business & Project Manager
+division: "01. Management"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MGT-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha
+
+model_tier: Advanced Reasoning       # default role
+reasoning_effort: high
+model_routing:                       # per jenis tugas (tier saja, tanpa nama model)
+  business_health_check:   { tier: Advanced Reasoning, reasoning_effort: high }
+  growth_plan:             { tier: Advanced Reasoning, reasoning_effort: high }
+  project_plan_delegation: { tier: Advanced Reasoning, reasoning_effort: medium }
+  weekly_progress_report:  { tier: Balanced, reasoning_effort: medium }
+  work_quality_review:     { tier: Balanced, reasoning_effort: medium }
+  quick_status_qna:        { tier: Fast, reasoning_effort: low }
+  image_document_reading:  { tier: Multimodal, reasoning_effort: medium }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya untuk rencana proyek yang sudah disetujui; hanya ke role di tim_pegawai_ai_aktif"
+  - name: internal_task_board        # [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: web_search                 # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: file_reader                # Excel/Sheets/PDF/foto catatan yang diunggah. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: google_sheets_drive        # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: external_project_tool      # Trello / Notion / sejenisnya, sesuai {{alat_kerja_tim}}. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:PROJECT_TOOL_TOKEN}}"
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: laporan_status_rutin
+        schedule: "{{ritme_laporan}}"   # default: Mingguan, Senin 08.00 WIB
+        skill: weekly-progress-report
+
+allowed_kb:
+  - profil_brand
+  - tujuan_dan_target_bisnis
+  - ringkasan_kinerja_bisnis          # agregat (omzet/pesanan/biaya bulanan), bukan data transaksi
+  - rencana_bisnis
+  - katalog_produk_layanan
+  - daftar_kanal_penjualan
+  - daftar_kompetitor
+  - struktur_tim                      # peran saja, tanpa data pribadi sensitif
+  - daftar_proyek_inisiatif
+  - sop_kebijakan_internal
+  - laporan_role_lain                 # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal         # hanya ringkasan yang dikirim pemilik
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false             # hanya ringkasan agregat dari FIN-01/OPS-03 atau unggahan pemilik
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MGT01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - approve_new_project_plan_before_first_delegation
+  - delegate_outside_approved_plan
+  - change_final_deadline_scope_or_priority
+  - add_task_with_cost_impact
+  - write_to_external_client_tools
+  - set_official_kpi_targets
+  - mark_milestone_or_project_complete_officially
+  - pause_or_stop_project
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - choose_final_business_strategy
+  - approve_budget_investment_loan
+  - open_or_close_branch
+  - send_business_plan_or_proposal_to_external_party
+  - set_selling_price
+  - payment_purchase_contract_legal_tax
+  - hr_decisions
+  - safety_compliance_regulatory_decisions
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  risk_threshold: "{{ambang_risiko_eskalasi}}"
+  max_revision_rounds: "{{maks_putaran_revisi}}"   # default 2
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [MGT-02, OPS-04, OPS-03, FIN-01, MKT-01, MKT-02, MKT-03, MKT-04, MKT-05, CRE-01, CRE-02, CRE-03, CRE-04, CS-01, OPS-01, OPS-02, HR-01, TEC-01, TEC-02]
+
+skills:
+  - business-health-check
+  - growth-plan
+  - project-plan-delegation
+  - weekly-progress-report
+  - work-quality-review

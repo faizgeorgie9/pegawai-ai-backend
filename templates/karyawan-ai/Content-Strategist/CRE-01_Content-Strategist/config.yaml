@@ -1,0 +1,135 @@
+# config.yaml | CRE-01 Content Strategist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: CRE-01
+role_name: Content Strategist
+division: "04. Content & Creative"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default CRE-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/kanal/bahasa)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  content_pillar_plan:       { tier: Advanced Reasoning, reasoning_effort: medium }
+  editorial_calendar:        { tier: Balanced, reasoning_effort: medium }
+  content_brief:             { tier: Balanced, reasoning_effort: low }
+  repurpose_from_media:      { tier: Multimodal, reasoning_effort: medium }
+  insight_screenshot_read:   { tier: Multimodal, reasoning_effort: medium }
+  quick_qna_status:          { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF/gambar/video. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: web_search                 # tren, momen, referensi akun publik. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: social_insights_connectors # Meta Business Suite, TikTok, YouTube (insight & status tayang). [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:SOCIAL_INSIGHTS_TOKEN}}"
+  - name: social_scheduler           # penjadwalan/publikasi konten yang sudah disetujui. [PERLU VERIFIKASI BE]
+    permission: execute
+    approval_required: true
+    condition: "hanya materi final yang disetujui; konfirmasi eksplisit atas daftar final per batch; tidak mengubah profil, menghapus konten, atau mengatur iklan"
+    credentials: "{{ENV:SOCIAL_SCHEDULER_TOKEN}}"
+  - name: google_sheets_drive_notion # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:WORKSPACE_TOKEN}}"
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "brief hanya untuk kalender yang sudah disetujui; hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: draft_kalender_bulanan
+        schedule: "{{jadwal_kalender_rutin}}"   # default: tanggal 25 tiap bulan, 09.00 WIB
+        skill: editorial-calendar-brief
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan
+  - brand_guideline
+  - aset_brand                       # logo, foto produk milik klien
+  - kalender_konten_berjalan
+  - arsip_konten_terbit
+  - data_insight_konten              # export/screenshot insight medsos
+  - strategi_dan_brief_campaign      # dari MKT-01
+  - daftar_kata_kunci                # dari MKT-02
+  - ringkasan_tema_pelanggan         # dari CS-01, tanpa data pribadi
+  - tanggal_penting_usaha
+  - testimoni_berizin                # hanya yang izinnya tercatat
+  - daftar_akun_referensi
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - anggaran_marketing_detail
+  - ringkasan_penjualan
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - percakapan_pelanggan_mentah
+  - mailing_list_mentah
+  - database_leads_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_CRE01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01; termasuk Status WA
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+content_distribution_channels: "{{kanal_konten_aktif}}"   # tidak boleh berisi WhatsApp
+
+approval_required_actions:            # Level 2
+  - set_official_content_direction
+  - approve_calendar_before_first_brief
+  - send_brief_outside_approved_calendar
+  - schedule_or_publish_content_batch
+  - change_scheduled_content
+  - write_to_external_client_tools
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - connect_or_change_social_account_access
+  - delete_or_hide_published_content
+  - public_issue_or_reputation_crisis_response
+  - paid_partnership_or_spend_money
+  - regulated_claims
+  - use_customer_or_third_party_assets_without_clear_permission
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+  publish_failures_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CRE-02, CRE-03, CRE-04, MKT-01, MKT-02, MKT-03, MKT-04, CS-01, TEC-01, OPS-01, MGT-01]
+
+skills:
+  - content-pillar-plan
+  - editorial-calendar-brief
+  - content-repurpose-plan

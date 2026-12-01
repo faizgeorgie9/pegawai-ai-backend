@@ -1,0 +1,152 @@
+# config.yaml | OPS-04 Business Administrator | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: OPS-04
+role_name: Business Administrator
+division: "06. Business Operations"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default OPS-04-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per cabang/outlet/proyek/program/lini produksi)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  unit_report_recap:           { tier: Balanced, reasoning_effort: medium }
+  plan_vs_actual_calculation:  { tier: Advanced Reasoning, reasoning_effort: medium }
+  records_cleanup_tracker:     { tier: Balanced, reasoning_effort: medium }
+  sop_draft_checklist:         { tier: Balanced, reasoning_effort: medium }
+  process_bottleneck_analysis: { tier: Advanced Reasoning, reasoning_effort: high }
+  photo_form_checklist:        { tier: Multimodal, reasoning_effort: low }   # foto formulir, checklist tulisan tangan, dokumen
+  reminder_draft:              { tier: Fast, reasoning_effort: low }
+  quick_qna:                   { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF/foto formulir & checklist/teks laporan yang di-copy. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: calculator                 # alat hitung untuk rencana vs realisasi & hari jatuh tempo. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: google_sheets              # tracker data/dokumen milik klien. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # tampilkan sebelum -> sesudah; tanpa hapus
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: google_drive               # arsip dokumen/SOP di {{lokasi_arsip}}. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # simpan/pindah arsip; tanpa hapus
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: email                      # pengingat internal ke PIC unit. [PERLU VERIFIKASI BE]
+    permission: read                 # baca laporan yang dikirim lewat email
+    draft_permission: write
+    send_permission: approval_required    # per pengingat: penerima, isi
+    credentials: "{{ENV:EMAIL_TOKEN}}"
+  - name: document_generator         # rekap, tracker (CSV/XLSX), SOP & checklist cetak (PDF/DOCX). [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # item tertunda, status dokumen, keputusan pemilik, versi SOP. [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: rekap_laporan_harian
+        schedule: "{{ritme_rekap}}"         # default: hari kerja 21.30 WIB
+        skill: ops-report-recap
+      - id: rekap_mingguan
+        schedule: "Senin 08.30 WIB"          # default, dapat disesuaikan klien
+        skill: ops-report-recap
+      - id: cek_jatuh_tempo_dokumen
+        schedule: "Senin 08.00 WIB"          # default, dapat disesuaikan klien
+        skill: admin-records-tracker
+
+allowed_kb:
+  - profil_brand
+  - daftar_unit_dan_pic                    # cabang/outlet/proyek/lini + penanggung jawab laporan
+  - laporan_harian_dan_berkala_unit        # laporan closing, checklist buka/tutup, update proyek
+  - notulen_dan_update_tim_proyek
+  - rencana_dan_realisasi_produksi         # jumlah/target per lini/shift (tanpa nilai rupiah)
+  - kriteria_checklist_inspeksi            # dari penanggung jawab mutu; hanya untuk mengelompokkan
+  - formulir_template_dan_checklist
+  - sop_dan_alur_kerja
+  - arsip_dokumen_operasional              # izin usaha, dokumen proyek, surat jalan (arsip)
+  - data_administrasi_sektoral             # anggota, peserta/pendaftar, rekap kunjungan non-klinis, tamu/itinerary disetujui, kendaraan & jadwal servis
+  - kalender_program_dan_jadwal_operasional
+  - laporan_role_lain                      # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_tagihan_dan_bukti_bayar        # diteruskan ke FIN-01, tidak diolah
+  - buku_besar_dan_laporan_keuangan
+  - data_iuran_dan_tunggakan_anggota       # milik FIN-01
+  - data_hpp_margin_dan_harga
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_karyawan_absensi_dan_shift        # milik HR-01
+  - data_kandidat
+  - rekam_medis_dan_data_klinis
+  - kontrak_dan_dokumen_legal_rahasia      # hanya status ada/tidak & masa berlaku bila diberikan pemilik
+  - kredensial_dan_api_key
+
+can_access_finance: false
+
+data_masking:
+  mask_identity_numbers: true          # KTP/NIK, KK, paspor, rekening tampil tersamar
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_OPS04}}"   # 1 bot = 1 Pegawai AI
+    multi_user_pic_reports: false       # PIC unit kirim laporan langsung ke bot. [PERLU VERIFIKASI BE]
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  email_outbound:
+    enabled: true                     # hanya pengingat internal yang sudah disetujui. [PERLU VERIFIKASI BE]
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+admin_policy:
+  units: "{{daftar_unit}}"
+  unit_pic: "{{pic_per_unit}}"
+  required_report_fields: "{{isi_laporan_rutin}}"
+  report_deadline: "{{batas_waktu_laporan}}"        # default 21.00 WIB
+  due_date_warning_days: "{{pengingat_jatuh_tempo_hari}}"   # default 30
+  target_gap_threshold: "{{batas_selisih_target}}"  # default 20%
+  archive_location: "{{lokasi_arsip}}"
+  missing_report_escalation_periods: 2
+
+approval_required_actions:            # Level 2
+  - send_reminder_or_document_request_to_unit_pic
+  - send_admin_message_to_member_participant_guest_or_external
+  - write_or_update_client_sheets_drive_or_system
+  - merge_or_deactivate_duplicate_records
+  - save_or_move_archive_documents
+  - distribute_approved_sop_to_team
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - approve_or_enact_sop_and_work_rules
+  - technical_quality_pass_fail_or_safety_decision
+  - clinical_decision_or_medical_record_access
+  - legal_contract_permit_decision_or_signature
+  - change_project_or_production_target_priority_schedule
+  - employee_performance_judgement_or_sanction
+  - permanent_delete_client_data_or_archive
+  - physical_work_open_close_inspect_count_deliver
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [MGT-01, MGT-02, HR-01, FIN-01, OPS-01, OPS-02, OPS-03, CS-01, TEC-02, CRE-02]
+  handoff_sources: [MGT-01, MGT-02, OPS-02, HR-01, FIN-01]
+
+skills:
+  - ops-report-recap
+  - admin-records-tracker
+  - sop-process-doc

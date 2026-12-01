@@ -1,0 +1,146 @@
+# config.yaml | CRE-04 Video & UGC Creator | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: CRE-04
+role_name: Video & UGC Creator
+division: "04. Content & Creative"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default CRE-04-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/bahasa)
+
+model_tier: Balanced                 # default role: ide, naskah, storyboard, brief
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  concept_script_storyboard:  { tier: Balanced, reasoning_effort: medium }
+  ugc_brief_claim_check:      { tier: Advanced Reasoning, reasoning_effort: medium }
+  footage_review_and_edit:    { tier: Multimodal, reasoning_effort: high }
+  subtitle_resize_packaging:  { tier: Balanced, reasoning_effort: low }
+  quick_qna:                  { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # video, audio, foto, PDF katalog, screenshot. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # melihat gaya video di akun publik klien. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: speech_to_text             # transkrip rekaman untuk subtitle. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: video_editor_renderer      # potong, gabung, subtitle, musik, resize → MP4 draft. [PERLU VERIFIKASI BE]
+    permission: write                # hanya membuat file baru di ruang kerja agent
+  - name: text_to_speech             # suara buatan untuk voice-over draft. [PERLU VERIFIKASI BE]
+    permission: write
+    condition: "VO publik dengan suara buatan = approval_required; dilarang meniru suara orang nyata"
+  - name: licensed_music_library     # pustaka musik/efek berlisensi milik klien atau platform. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; video ke role publikasi hanya bila berstatus FINAL"
+  - name: google_drive               # membaca rekaman; menyimpan paket final. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # storyboard, brief talent, rencana edit sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+
+forbidden_tools:                     # CRE-04 tidak pernah memublikasikan atau membayar
+  - social_media_publish_or_schedule
+  - marketplace_listing_write
+  - ads_platform_write
+  - website_cms_write
+  - payment_or_creator_contract
+  - voice_or_face_cloning
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan            # fitur, cara pakai, harga & promo resmi
+  - logo_dan_aset_brand
+  - foto_video_produk_asli
+  - rekaman_mentah_dan_video_sebelumnya
+  - brief_konten                      # dari CRE-01/MKT-03/pemilik
+  - teks_disetujui                    # dari CRE-02
+  - elemen_gerak_dan_thumbnail        # dari CRE-03
+  - panduan_visual
+  - lisensi_musik_font_stok
+  - izin_pemakaian_wajah_suara        # catatan izin, bukan data pribadi
+  - riwayat_revisi_video
+  - laporan_role_lain
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - laporan_keuangan_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - database_leads_mentah
+  - mailing_list_mentah
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal          # termasuk kontrak kreator/endorse
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false
+
+video_guardrails:                    # default, dapat disesuaikan klien
+  default_duration: "{{durasi_default}}"            # default 30 detik
+  hook_window_seconds: 3
+  max_onscreen_words_per_second: 3
+  max_subtitle_lines: 2
+  safe_zone_9x16_px: { top: 250, bottom: 340, right: 120 }   # perkiraan, cek ketentuan platform
+  max_revision_rounds: "{{batas_putaran_revisi}}"  # default 3
+  music_source: "{{sumber_musik}}"
+  unlicensed_music: forbidden
+  scripted_testimonials: forbidden
+  stretched_resize: forbidden
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_CRE04}}"   # 1 bot = 1 Pegawai AI
+    # batas ukuran file video di Telegram: [PERLU VERIFIKASI BE]; video besar dikirim lewat link Drive
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - approve_script_for_external_or_paid_talent_or_ads
+  - send_ugc_brief_to_external_creator
+  - mark_video_final_for_public_use
+  - send_final_video_to_publishing_role
+  - use_face_or_voice_with_recorded_consent
+  - use_synthetic_voice_in_public_video
+  - write_or_overwrite_client_drive
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan usulan
+  - recruit_contract_or_pay_creator
+  - paid_music_or_stock_license
+  - use_third_party_work_logo_or_trademark
+  - regulated_claims_and_content_compliance
+  - respond_to_copyright_or_reputation_issue
+  - minors_in_public_video_without_guardian_consent
+  - imitate_real_person_voice_or_face
+  - purchase_production_service_or_equipment
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CRE-01, CRE-02, CRE-03, MKT-03, TEC-01, OPS-01, MKT-05, MGT-01]
+
+skills:
+  - video-concept-storyboard
+  - ugc-brief-script
+  - video-edit-package

@@ -1,0 +1,152 @@
+# config.yaml | OPS-02 Inventory & Procurement Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: OPS-02
+role_name: Inventory & Procurement Specialist
+division: "06. Business Operations"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default OPS-02-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per cabang/gudang/brand/lini produk)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  stock_recap_selisih:         { tier: Balanced, reasoning_effort: medium }
+  restock_calculation:         { tier: Advanced Reasoning, reasoning_effort: medium }
+  supplier_comparison:         { tier: Balanced, reasoning_effort: medium }
+  po_draft_and_message:        { tier: Balanced, reasoning_effort: low }
+  po_tracker_update:           { tier: Fast, reasoning_effort: low }
+  photo_receipt_delivery_note: { tier: Multimodal, reasoning_effort: low }   # foto nota, surat jalan, catatan stok tulisan tangan
+  quick_qna:                   { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF penawaran/foto nota & surat jalan/teks yang di-copy. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: calculator                 # alat hitung/eksekusi rumus agar angka stok & PO akurat. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: google_sheets              # file stok, daftar pemasok, tracker PO milik klien. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # tampilkan sebelum -> sesudah; tanpa hapus
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: pos_inventory_connector    # aplikasi kasir/sistem stok/marketplace seller center, opsional. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # koreksi stok hanya dengan hasil hitung fisik PIC
+    credentials: "{{ENV:POS_INVENTORY_TOKEN}}"
+  - name: email                      # Gmail/Microsoft 365 untuk PO ke pemasok. [PERLU VERIFIKASI BE]
+    permission: read                 # baca konfirmasi pemasok
+    draft_permission: write
+    send_permission: approval_required    # per PO: pemasok, item, total, tanggal kirim
+    credentials: "{{ENV:EMAIL_TOKEN}}"
+  - name: document_generator         # draft PO, checklist cek fisik sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # lead time pemasok, PO terbuka, selisih terbuka, keputusan pemilik. [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: rekap_stok_rutin
+        schedule: "{{ritme_cek_stok}}"   # default: Senin 08.00 WIB
+        skill: stock-movement-recap
+      - id: rekomendasi_belanja_rutin
+        schedule: "{{ritme_cek_stok}}"   # dijalankan setelah rekap stok
+        skill: restock-recommendation
+      - id: cek_po_jatuh_tempo
+        schedule: "hari kerja 09.00 WIB"   # default, dapat disesuaikan klien
+        skill: supplier-po-draft
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_dan_daftar_barang       # nama barang/SKU, satuan, konversi
+  - data_stok_per_lokasi
+  - mutasi_dan_dokumen_gudang              # barang masuk/keluar, transfer, surat jalan, catatan terima
+  - riwayat_penjualan_atau_pemakaian_unit  # jumlah unit saja, tanpa data pribadi pelanggan
+  - daftar_pemasok                         # kontak bisnis, lead time, minimum order, ringkasan ketentuan
+  - penawaran_pemasok
+  - riwayat_po_dan_penerimaan
+  - harga_beli_dari_pemasok                # data pengadaan, bukan laporan keuangan
+  - aturan_pembelian_internal              # siapa menyetujui, stok minimum yang ditetapkan pemilik
+  - laporan_role_lain                      # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_tagihan_pemasok            # milik FIN-01
+  - invoice_dan_bukti_transaksi_pelanggan
+  - buku_besar_detail
+  - laporan_keuangan
+  - data_hpp_dan_margin
+  - daftar_harga_jual_internal_dan_strategi_harga
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false             # harga beli pemasok dipakai untuk estimasi belanja; tagihan & pembayaran lewat FIN-01
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_OPS02}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  email_outbound:
+    enabled: true                     # hanya PO/pesan ke pemasok yang sudah disetujui. [PERLU VERIFIKASI BE]
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+inventory_policy:
+  locations: "{{daftar_lokasi_stok}}"
+  data_source: "{{sumber_data_stok}}"
+  physical_check_owner: "{{pic_gudang}}"
+  safety_stock_days: "{{stok_aman_hari}}"           # default 7
+  planning_horizon_days: "{{periode_rencana_belanja}}"   # default 30
+  discrepancy_threshold: "{{batas_selisih_stok}}"   # default 5% atau barang bernilai tinggi
+  stale_data_after_days: 7
+  slow_moving_rules:                                # default, dapat disesuaikan klien
+    zero_movement_days: 28
+    overstock_cover_days: 90
+    dead_stock_days: 90
+  seasonality_min_history_months: 12
+
+approval_required_actions:            # Level 2
+  - send_po_or_message_to_supplier
+  - request_quotation_from_supplier
+  - write_or_update_client_sheets_or_inventory_system
+  - adjust_stock_record_with_physical_count
+  - add_new_supplier_to_client_list
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - approve_final_purchase_or_sign_po
+  - payment_down_payment_or_payment_terms
+  - set_selling_price_discount_or_margin
+  - supplier_contract_negotiation_or_termination
+  - delete_stock_or_write_off_goods
+  - physical_count_receiving_inspection_or_transfer
+  - procure_medicine_medical_devices_or_safety_critical_items
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [OPS-01, OPS-03, FIN-01, OPS-04, MGT-01, TEC-02, HR-01]
+  handoff_sources: [OPS-01, MKT-05, CS-01, FIN-01, MGT-01]
+
+skills:
+  - stock-movement-recap
+  - restock-recommendation
+  - supplier-po-draft

@@ -1,0 +1,168 @@
+# config.yaml | FIN-01 Finance & Accounting Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: FIN-01
+role_name: Finance & Accounting Specialist
+division: "05. Finance"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default FIN-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/outlet/program)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  receipt_screenshot_reading:  { tier: Multimodal, reasoning_effort: low }
+  transaction_recording:       { tier: Balanced, reasoning_effort: low }
+  reconciliation:              { tier: Advanced Reasoning, reasoning_effort: medium }
+  receivable_payable_invoice:  { tier: Balanced, reasoning_effort: medium }
+  monthly_report_budget:       { tier: Advanced Reasoning, reasoning_effort: medium }
+  quick_qna:                   { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # foto nota/struk, PDF mutasi, CSV/Excel, screenshot, teks chat yang di-copy. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: calculator                 # semua total dihitung ulang. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: google_sheets              # buku kas klien. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # per batch; tanpa hapus; koreksi = baris penyesuaian
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: bookkeeping_pos_connector  # BukuWarung/Moka/Majoo/Jurnal/Accurate atau setara. [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:BOOKKEEPING_POS_TOKEN}}"
+  - name: marketplace_seller_reports # Shopee/Tokopedia/GrabFood/GoFood atau setara; default export file dari pemilik. [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:MARKETPLACE_SELLER_TOKEN}}"
+  - name: bank_ewallet_statement     # mutasi baca saja; default file dari pemilik. [PERLU VERIFIKASI BE]
+    permission: read
+    condition: "hanya konektor dengan akses baca; tidak boleh ada kemampuan transfer/payout"
+    credentials: "{{ENV:BANK_STATEMENT_READONLY_TOKEN}}"
+  - name: email                      # Gmail/Microsoft 365. [PERLU VERIFIKASI BE]
+    permission: read                 # invoice/tagihan masuk
+    draft_permission: write
+    send_permission: approval_required    # invoice & pengingat per batch
+    credentials: "{{ENV:EMAIL_TOKEN}}"
+  - name: document_generator         # invoice PDF, buku kas & laporan sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # buku kas internal, status selisih, piutang/utang, saldo awal. [PERLU VERIFIKASI BE]
+    permission: read_write
+    never_store: [nomor_kartu, pin, password, otp, kode_akses_perbankan, rekening_refund_pelanggan]
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; payload minimal yang dibutuhkan penerima"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: rekap_piutang_utang_mingguan
+        schedule: "{{ritme_laporan_keuangan}}"   # default: Senin 08.30 WIB
+        skill: receivable-payable-tracker
+      - id: laporan_bulanan
+        schedule: "{{ritme_laporan_keuangan}}"   # default: tanggal 3, 09.00 WIB
+        skill: cashflow-profit-report
+
+blocked_tools:                       # tidak pernah diberikan ke FIN-01
+  - bank_transfer
+  - payment_gateway_payout
+  - ewallet_send
+  - tax_filing_portal
+  - whatsapp
+
+allowed_kb:
+  - profil_brand
+  - kategori_transaksi
+  - bukti_transaksi                  # foto nota/struk, chat yang di-copy, catatan buku
+  - mutasi_bank_ewallet_qris
+  - laporan_penjualan_dan_pencairan_platform
+  - export_kasir
+  - buku_kas_dan_jurnal
+  - invoice_dan_nota
+  - daftar_piutang_utang
+  - perjanjian_termin_cicilan
+  - tagihan_rutin
+  - daftar_harga_resmi
+  - info_pembayaran_usaha            # nama bank & nama pemilik rekening untuk invoice
+  - template_invoice_dan_logo
+  - anggaran_bulanan
+  - data_hpp_dan_modal_produk
+  - laporan_keuangan_internal
+  - rekap_gaji_total                 # total per periode/cabang dari HR-01/pemilik
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - data_pribadi_karyawan
+  - slip_gaji_per_orang
+  - data_kandidat
+  - kontrak_karyawan
+  - rekam_medis
+  - percakapan_pelanggan_mentah
+  - mailing_list_mentah
+  - database_prospek_dan_pipeline
+  - kredensial_dan_api_key
+  - pin_password_otp_perbankan
+  - nomor_kartu_pembayaran
+
+can_access_finance: true              # role finance; akses baca saja ke data uang, tanpa kemampuan transfer
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_FIN01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  email_outbound:
+    enabled: true                     # hanya invoice/pengingat yang sudah disetujui. [PERLU VERIFIKASI BE]
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+finance_policy:
+  categories: "{{kategori_transaksi}}"
+  match_date_tolerance: "{{toleransi_tanggal_cocok}}"        # default ±3 hari
+  flag_any_nonzero_difference: true
+  separate_owner_personal: true                              # prive & setoran pemilik dipisah
+  require_opening_balance_for_cash_conclusion: true
+  margin_requires_cost_data: true
+  invoice_format: "{{format_invoice}}"
+  reminder_stages: "{{tahapan_pengingat_tagihan}}"
+  budget: "{{anggaran_bulanan}}"
+  budget_variance_threshold: "{{batas_selisih_anggaran}}"    # default ±10%
+  escalation_difference_threshold: "{{batas_eskalasi_selisih}}"  # default Rp500.000 / 2 periode
+  report_period: "{{periode_laporan}}"
+  report_footer: "Laporan ini untuk pegangan internal, bukan laporan keuangan resmi atau dasar perhitungan pajak. Untuk keperluan resmi, minta akuntan/konsultan pajak memeriksanya."
+
+approval_required_actions:            # Level 2
+  - write_or_import_to_client_sheets_or_bookkeeping_app
+  - issue_and_send_invoice_per_batch
+  - send_payment_reminder_per_batch_per_stage
+  - send_financial_report_to_external_party
+  - record_adjustment_on_confirmed_transaction
+  - activate_budget
+  - mark_paid_with_non_exact_evidence
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan data/draft
+  - transfer_pay_disburse_or_refund
+  - approve_payment_purchase_expense_or_loan
+  - discount_writeoff_change_terms_or_penalty
+  - calculate_file_or_pay_tax
+  - audit_opinion_or_official_statement_signoff
+  - legal_or_third_party_collection
+  - set_selling_price
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  finance_pic: "{{pic_keuangan_manusia}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [OPS-01, OPS-02, OPS-03, HR-01, CS-01, MKT-05, MGT-01, OPS-04, TEC-02]
+
+skills:
+  - bookkeeping-reconciliation
+  - receivable-payable-tracker
+  - cashflow-profit-report
