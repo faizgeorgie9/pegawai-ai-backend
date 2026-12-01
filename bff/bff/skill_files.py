@@ -22,7 +22,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from . import bots, config, db, hermes
+from . import bots, config, db, hermes, package_data, packages
 from .errors import ApiError
 
 MAX_FILE_BYTES = 64 * 1024  # 64 KB
@@ -508,16 +508,27 @@ def _scan_disk_skills(slug: str) -> dict[str, dict[str, Any]]:
                 if len(raw) > MAX_FILE_BYTES or b"\x00" in raw:
                     continue
                 content = raw.decode("utf-8")
-                parsed = parse_and_validate_skill(content, cat_dir.name)
+                try:
+                    parsed = parse_and_validate_skill(content, cat_dir.name)
+                    name, description = parsed.name, parsed.description
+                except ApiError:
+                    # A package SKILL.md may carry an unquoted ": " in its description (invalid strict
+                    # YAML). The package loader's lenient parser still finds name/description, so the
+                    # skill stays readable instead of silently disappearing from the list.
+                    lenient_name, lenient_desc = packages._skill_frontmatter(content)
+                    if not lenient_name or not _NAME_RE.fullmatch(lenient_name):
+                        continue
+                    name, description = lenient_name, lenient_desc
                 stat = skill_md.stat()
-                found[parsed.name] = {
-                    "name": parsed.name,
-                    "description": parsed.description,
+                found[name] = {
+                    "name": name,
+                    "description": (package_data.SKILL_DESCRIPTIONS.get(name) or description)
+                    if cat_dir.name == BUILTIN_CATEGORY else description,
                     "category": cat_dir.name,
                     "bytes": stat.st_size,
                     "updated_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                     "scan": "safe",
-                    "enabled": parsed.name not in disabled,
+                    "enabled": name not in disabled,
                     "source": "builtin" if cat_dir.name == BUILTIN_CATEGORY else "template",
                     "content": content,
                     "path": skill_md,
@@ -544,9 +555,15 @@ def _item_view(row: dict[str, Any], can_edit: bool | None = None) -> dict[str, A
     if hasattr(upd, "isoformat"):
         upd = upd.isoformat()
     source = _api_source(row.get("source"))
+    description = row["description"]
+    title = ""
+    if source == "builtin":  # rows recorded before the plain registry keep the raw SKILL.md text
+        description = package_data.SKILL_DESCRIPTIONS.get(row["name"]) or description
+        title = package_data.SKILL_TITLES.get(row["name"], "")
     return {
         "name": row["name"],
-        "description": row["description"],
+        "title": title,
+        "description": description,
         "category": row["category"],
         "bytes": int(row["bytes"]),
         "updated_at": upd,
@@ -740,6 +757,8 @@ async def set_skill_enabled(user_id: str, slug: str, name: str, enabled: bool, r
     db_row, disk = await _find_existing_skill(user_id, slug, name)
     if not db_row and not disk:
         raise ApiError(404, "Skill tidak ditemukan.")
+    if _is_builtin(db_row, disk):
+        raise ApiError(403, "Keahlian bawaan tidak bisa diubah.")
 
     if (db_row or disk).get("scan") == "dangerous" and enabled:
         raise ApiError(422, "Skill berbahaya tidak boleh diaktifkan.")

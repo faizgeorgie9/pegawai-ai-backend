@@ -201,8 +201,9 @@ def sse_response(gen) -> StreamingResponse:
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-async def _pump(key: str, q: asyncio.Queue, first=(), skip=None):
-    """Yield SSE frames for a hub queue: retry hint, first frames, live events, keepalive every 15 s."""
+async def _pump(key: str | tuple[str, ...], q: asyncio.Queue, first=(), skip=None):
+    """Yield SSE frames for a hub queue: retry hint, first frames, live events, keepalive every 15 s.
+    `key` may be several hub keys when one queue is subscribed to more than one (the account event stream)."""
     n = 0
     try:
         yield "retry: 3000\n\n"
@@ -222,7 +223,8 @@ async def _pump(key: str, q: asyncio.Queue, first=(), skip=None):
             if t == "done":
                 return
     finally:
-        hub.unsubscribe(key, q)
+        for k in (key if isinstance(key, tuple) else (key,)):
+            hub.unsubscribe(k, q)
 
 
 # ---------- health, account ----------
@@ -1640,8 +1642,11 @@ async def thinking(session_id: str | None = None, group_id: str | None = None):
 
 @api.get("/events")
 async def events():
-    q = hub.subscribe("*")
-    return sse_response(_pump("*", q))
+    # The shared stream carries opaque status events only; handover frames with a customer name go to
+    # this account's own key, so another tenant's browser never receives them.
+    keys = ("*", f"user:{current_user()}")
+    q = hub.subscribe_many(*keys)
+    return sse_response(_pump(keys, q))
 
 
 @api.get("/office")

@@ -27,6 +27,12 @@ class Hub:
         self.subs.setdefault(key, set()).add(q)
         return q
 
+    def subscribe_many(self, *keys: str) -> asyncio.Queue:
+        q: asyncio.Queue = asyncio.Queue(maxsize=2000)
+        for key in keys:
+            self.subs.setdefault(key, set()).add(q)
+        return q
+
     def unsubscribe(self, key: str, q: asyncio.Queue) -> None:
         self.subs.get(key, set()).discard(q)
 

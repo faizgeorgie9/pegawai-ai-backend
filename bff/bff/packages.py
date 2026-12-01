@@ -172,13 +172,13 @@ def _parse_fields(user_text: str) -> tuple[dict, ...]:
     fields = []
     for key, default in asked.items():
         label, help_ = package_data.ROLE_FIELD_INFO.get(key, (key.replace("_", " ").capitalize(), ""))
-        fields.append({"key": key, "label": label, "help": help_, "default": default})
+        fields.append({"key": key, "label": label, "help": help_, "default": package_data.clean_role_default(default)})
     return tuple(fields)
 
 
 def _system_defaults(user_text: str) -> dict[str, str]:
     _asked, system = _parse_user_sections(user_text)
-    return system
+    return {key: package_data.clean_role_default(value) for key, value in system.items()}
 
 
 def _load_skills(folder: Path) -> tuple[Skill, ...]:
@@ -195,7 +195,8 @@ def _load_skills(folder: Path) -> tuple[Skill, ...]:
         if fm_name and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", fm_name):
             name = fm_name
         title = package_data.SKILL_TITLES.get(name) or name.replace("-", " ").capitalize()
-        out.append(Skill(name=name, title=title, description=description, content=content))
+        plain = package_data.SKILL_DESCRIPTIONS.get(name) or description
+        out.append(Skill(name=name, title=title, description=plain, content=content))
     return tuple(out)
 
 
@@ -439,7 +440,7 @@ async def rerender_package_bots(user_id: str) -> None:
     from . import db, hermes
 
     try:
-        rows = await db.q("select id, template_code, package_values from bots "
+        rows = await db.q("select id, template_code, package_values, package_meta from bots "
                           "where user_id = %s and template_code is not null and deleted_at is null", user_id)
     except Exception:
         return
@@ -455,7 +456,12 @@ async def rerender_package_bots(user_id: str) -> None:
             if not path.is_file():
                 continue
             values = bot.get("package_values") or {}
-            rendered = render_package(pkg, profile["values"], values, system=_system_values(user_id))
+            meta = bot.get("package_meta") if isinstance(bot.get("package_meta"), dict) else {}
+            instance = meta.get("kode_instance") if isinstance(meta.get("kode_instance"), str) else ""
+            if not instance:
+                instance = await instance_code_for(user_id, pkg.code, bot["id"])
+            rendered = render_package(pkg, profile["values"], values,
+                                      system=await system_values(user_id, pkg.code, instance))
             path.write_text(rendered["USER.md"], encoding="utf-8")
         except Exception as e:  # one broken profile must not block the profile save
             log.warning("USER.md pegawai %s tidak bisa diperbarui: %r", bot.get("id"), e)
@@ -659,6 +665,18 @@ async def next_instance_code(user_id: str, code: str) -> str:
 
     row = await db.q1("select count(*)::int as n from bots where user_id = %s and template_code = %s", user_id, code)
     return f"{code}-{(int((row or {}).get('n') or 0) + 1):02d}"
+
+
+async def instance_code_for(user_id: str, code: str, bot_id: str) -> str:
+    """The code a package employee got at hire. Recovered from hire order (deleted rows keep their
+    rank, exactly as `next_instance_code` counted them) for bots hired before it was stored."""
+    from . import db
+
+    row = await db.q1(
+        "select count(*)::int as n from bots b where b.user_id = %s and b.template_code = %s "
+        "and (b.created_at, b.id) <= (select created_at, id from bots where id = %s and user_id = %s)",
+        user_id, code, bot_id, user_id)
+    return f"{code}-{max(1, int((row or {}).get('n') or 1)):02d}"
 
 
 def package_meta(pkg: Package, role_values: dict) -> dict:

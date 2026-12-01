@@ -552,3 +552,14 @@ async def test_managed_bot_custom_username_fallback_hijack_guard_and_start_hook(
     assert mod.handle("command:start", {"platform": "api_server"}) is None
     res = mod.handle("command:start", {"platform": "telegram"})
     assert res["decision"] == "handled" and "Siti" in res["message"]
+
+
+def test_bot_view_channels_only_for_package_bots():
+    """Builtin/legacy bots keep `channels: null` so the frontend's customer_support fallback still shows WhatsApp."""
+    base = {"id": "siti", "name": "Siti", "role": "CS", "team": "customer_support", "color": "teal",
+            "builtin": True, "template_code": None, "package_meta": {}}
+    assert bots.view(base)["channels"] is None
+
+    package = {**base, "id": "sari", "builtin": False, "template_code": "CS-01",
+               "package_meta": {"channels": ["whatsapp", "telegram"]}}
+    assert bots.view(package)["channels"] == {"whatsapp": True}

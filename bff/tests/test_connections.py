@@ -56,8 +56,6 @@ async def connect_google(user, provider="gdrive", scope=DRIVE_SCOPE):
     with respx.mock:
         respx.post(connections.GOOGLE_TOKEN).respond(json=google_ok(scope))
         respx.get(connections.GOOGLE_USERINFO).respond(json={"email": "owner@example.com"})
-        if provider == "youtube":
-            respx.get(connections.YOUTUBE_CHANNELS).respond(json={"items": [{"id": "UC1", "snippet": {"title": "Colorbox"}}]})
         return await connections.callback(user, "google", {"code": "c1", "state": state})
 
 
@@ -167,7 +165,7 @@ def test_youtube_and_tiktok_are_offered_with_the_right_scopes(monkeypatch):
     assert tt["redirect_uri"] == "http://localhost:5173/bff/api/connections/tiktok/callback" and len(tt["state"]) >= 40
 
 
-def test_youtube_and_tiktok_callbacks_store_the_visible_name(monkeypatch):
+def test_youtube_and_tiktok_callbacks_store_the_account_name(monkeypatch):
     now = datetime.now(timezone.utc) + timedelta(minutes=5)
     pending = {"provider": "youtube"}
     inserted: list[tuple] = []
@@ -187,11 +185,10 @@ def test_youtube_and_tiktok_callbacks_store_the_visible_name(monkeypatch):
     with respx.mock(assert_all_called=True) as mock:
         mock.post(connections.GOOGLE_TOKEN).respond(200, json=google_ok(f"openid {connections.YOUTUBE_SCOPE}"))
         mock.get(connections.GOOGLE_USERINFO).respond(200, json={"email": "owner@example.com"})
-        mock.get(connections.YOUTUBE_CHANNELS).respond(200, json={"items": [{"id": "UC9", "snippet": {"title": "Colorbox Official"}}]})
         url = asyncio.run(connections.callback("u1", "google", {"code": "c", "state": "s"}))
     assert "connect=ok" in url and "app=youtube" in url
-    assert inserted[0][1] == "youtube" and inserted[0][6] == "Colorbox Official"  # account = channel title
-    assert inserted[0][7] == json.dumps({"channel_id": "UC9", "channel_title": "Colorbox Official"})
+    assert inserted[0][1] == "youtube" and inserted[0][6] == "owner@example.com"  # the Google account that granted it
+    assert inserted[0][7] == json.dumps({})  # no channel lookup: the upload-only scope cannot read it
 
     pending["provider"] = "tiktok"
     monkeypatch.setattr(config, "TIKTOK_CLIENT_KEY", "tk-key")
@@ -633,6 +630,30 @@ async def _test_needs_scope(missing_for):
         respx.get(f"{integrations.DRIVE_API}/files").respond(403, content=google_err("accessNotConfigured"))
         integrations._cache.clear()
         assert {c["provider"]: c["status"] for c in await integrations.list_checked("u1")}["gdrive"] == "broken"  # a failed check wins
+
+
+def test_youtube_health_check_uses_a_call_the_upload_scope_allows(monkeypatch):
+    """channels.list rejects youtube.upload, so the probe must not report a working connection as broken."""
+    async def list_all(_uid):
+        return [{"provider": "youtube", "name": "YouTube", "status": "connected", "connected_at": "t1"}]
+
+    async def token(_uid, _provider):
+        return "at-1"
+
+    async def missing(_uid, _provider):
+        return []
+
+    monkeypatch.setattr(connections, "list_all", list_all)
+    monkeypatch.setattr(connections, "access_token", token)
+    monkeypatch.setattr(connections, "missing_scopes", missing)
+    integrations._cache.clear()
+    with respx.mock(assert_all_called=False) as mock:
+        info = mock.get(connections.GOOGLE_USERINFO).respond(200, json={"email": "owner@example.com"})
+        channels = mock.get("https://www.googleapis.com/youtube/v3/channels").respond(
+            403, content=google_err("insufficientPermissions"))
+        got = {c["provider"]: c for c in asyncio.run(integrations.list_checked("u1"))}
+    assert got["youtube"]["status"] == "connected"
+    assert info.called and not channels.called
 
 
 def test_gmail_reason_and_missing_scopes_helper(monkeypatch):

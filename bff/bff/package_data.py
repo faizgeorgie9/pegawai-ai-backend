@@ -9,6 +9,7 @@ the ones USER.md Bagian 1 references from the shared brand profile; role fields 
 Bagian 2, where "Ditanyakan saat onboarding" is asked and "Tidak ditanyakan" is a system
 default. Do not surface that wording anywhere.
 """
+import re
 
 # Folder name -> division shown to the owner.
 DIVISIONS = {
@@ -238,6 +239,103 @@ SKILL_TITLES = {
     "error-troubleshoot-report": "Laporan gangguan sistem",
     "release-handover-doc": "Dokumen serah terima rilis",
 }
+
+# Skill slug -> one-line plain description for the owner. The SKILL.md description is written for
+# reviewers (long, with internal markers and English tool names), so it never reaches a normal UI.
+SKILL_DESCRIPTIONS = {
+    "listing-sync-check": "Membandingkan daftar produk resmi dengan yang tayang di toko online, lalu menandai selisihnya.",
+    "order-change-request": "Menyiapkan permintaan ubah, batal, atau tukar pesanan untuk Anda setujui.",
+    "order-status-crosscheck": "Menggabungkan status pesanan dari beberapa kanal dan menandai yang belum beres.",
+    "sales-ops-recap": "Merangkum jumlah dan nilai pesanan dari semua kanal penjualan.",
+    "restock-recommendation": "Menghitung perkiraan barang habis dan menyusun usulan belanja stok.",
+    "stock-movement-recap": "Merangkum stok masuk, keluar, dan pindah lokasi, lalu menandai selisih.",
+    "supplier-po-draft": "Menyiapkan draf pesanan ke pemasok untuk Anda setujui.",
+    "sales-performance-report": "Membuat laporan omzet, jumlah pesanan, dan produk terlaris.",
+    "competitor-price-check": "Membandingkan harga Anda dengan pesaing beserta sumber dan tanggal cek.",
+    "pricing-margin-scenario": "Menghitung dampak harga atau diskon ke margin dan menawarkan pilihan.",
+    "ops-report-recap": "Merekap laporan harian tim dan menandai siapa yang belum lapor.",
+    "admin-records-tracker": "Merapikan data administrasi menjadi tabel dan menandai dokumen yang kurang.",
+    "sop-process-doc": "Menulis prosedur kerja dan checklist dari cerita atau catatan Anda.",
+    "content-pillar-plan": "Menyusun arah konten: pilar, audiens, tema bulanan, dan ritme unggah.",
+    "editorial-calendar-brief": "Membuat kalender unggahan dan brief singkat untuk setiap konten.",
+    "content-repurpose-plan": "Mengubah satu konten menjadi rencana versi untuk platform lain.",
+    "informative-content-draft": "Menulis artikel, deskripsi produk, atau teks halaman dari fakta Anda.",
+    "persuasive-copy-pack": "Menulis beberapa versi caption, iklan pendek, dan teks promosi.",
+    "copy-review-check": "Memeriksa tulisan sebelum tayang: fakta, ejaan, dan kejelasan.",
+    "promo-graphic-design": "Membuat draf desain promosi sesuai ukuran dan panduan merek.",
+    "motion-graphic-storyboard": "Menyusun storyboard animasi pendek untuk promosi atau pembuka.",
+    "asset-resize-revision": "Membuat versi ukuran lain dari desain dan mencatat revisinya.",
+    "video-concept-storyboard": "Menyusun ide, naskah, dan storyboard video promosi.",
+    "ugc-brief-script": "Menyiapkan naskah dan arahan untuk video yang direkam sendiri.",
+    "video-edit-package": "Menyusun rencana potongan, subtitle, dan bahan editing video.",
+    "customer-inquiry-answer": "Menjawab pertanyaan pelanggan hanya dari info usaha yang tersedia.",
+    "order-status-check": "Mengecek dan menyampaikan status pesanan pelanggan.",
+    "complaint-return-handling": "Mencatat keluhan, mencocokkan dengan aturan retur, dan mengajukan keputusan.",
+    "case-escalation": "Meneruskan kasus sulit ke Anda dengan ringkasan yang jelas.",
+    "cs-daily-recap": "Merekap percakapan dan tiket layanan pelanggan setiap hari.",
+    "bookkeeping-reconciliation": "Mencatat pemasukan dan pengeluaran lalu mencocokkannya dengan bukti.",
+    "receivable-payable-tracker": "Memantau tagihan masuk dan keluar beserta jatuh temponya.",
+    "cashflow-profit-report": "Membuat laporan arus kas dan laba sederhana.",
+    "job-post-draft": "Menulis draf iklan lowongan dari kebutuhan posisi Anda.",
+    "candidate-screening": "Menyaring pelamar berdasarkan syarat yang Anda tetapkan.",
+    "interview-kit-recap": "Menyiapkan panduan wawancara dan merangkum hasilnya.",
+    "attendance-shift-leave-recap": "Merekap kehadiran, shift, dan cuti karyawan.",
+    "onboarding-training-plan": "Menyusun rencana orientasi untuk karyawan baru.",
+    "business-health-check": "Memeriksa kondisi usaha dari data penjualan, biaya, dan pelanggan.",
+    "growth-plan": "Menyusun rencana pertumbuhan usaha beserta langkah prioritasnya.",
+    "project-plan-delegation": "Memecah tujuan menjadi rencana kerja dan tugas untuk tim.",
+    "weekly-progress-report": "Melaporkan kemajuan pekerjaan setiap minggu.",
+    "work-quality-review": "Memeriksa mutu hasil kerja tim sebelum diserahkan.",
+    "schedule-coordination": "Mengatur jadwal dan mengingatkan agenda penting Anda.",
+    "travel-itinerary": "Menyusun rencana perjalanan beserta jadwal kegiatannya.",
+    "inbox-triage-reply": "Merapikan kotak masuk dan menyiapkan draf balasan.",
+    "meeting-brief-minutes": "Menyiapkan ringkasan sebelum rapat dan notulen sesudahnya.",
+    "owner-daily-brief": "Mengirim ringkasan harian usaha untuk Anda.",
+    "market-audience-research": "Meriset pasar dan calon pelanggan dari sumber yang terbuka.",
+    "marketing-strategy-plan": "Menyusun rencana pemasaran dan menilai hasilnya.",
+    "campaign-plan-brief": "Menyiapkan brief kampanye beserta target dan jadwalnya.",
+    "marketing-performance-report": "Melaporkan hasil kampanye pemasaran secara berkala.",
+    "keyword-topic-research": "Mencari kata kunci yang dicari calon pelanggan Anda.",
+    "seo-page-audit": "Memeriksa halaman agar lebih mudah ditemukan di mesin pencari.",
+    "technical-seo-fix-brief": "Menyiapkan arahan perbaikan teknis untuk halaman Anda.",
+    "seo-progress-report": "Melaporkan kemajuan usaha Anda di mesin pencari.",
+    "ads-campaign-plan": "Menyusun rencana iklan berbayar beserta anggarannya.",
+    "ad-launch-prep": "Menyiapkan bahan dan teks sebelum iklan diluncurkan.",
+    "ads-performance-check": "Memeriksa biaya dan hasil iklan yang sudah berjalan.",
+    "ads-optimization-plan": "Menyusun usulan perbaikan agar iklan lebih hemat dan efektif.",
+    "email-campaign-draft": "Menulis draf email promosi untuk pelanggan.",
+    "email-sequence-builder": "Menyusun rangkaian email otomatis untuk pelanggan baru.",
+    "mailing-list-segmentation": "Mengelompokkan daftar pelanggan berdasarkan minat dan kebiasaan.",
+    "email-send-prep": "Memeriksa tujuan, isi, dan jadwal sebelum email dikirim.",
+    "email-performance-report": "Melaporkan hasil email promosi yang sudah dikirim.",
+    "prospect-list-builder": "Menyusun daftar calon pelanggan dari sumber yang terbuka.",
+    "outreach-followup-draft": "Menulis draf pesan pendekatan dan tindak lanjut.",
+    "pipeline-update-recap": "Merekap peluang penjualan dan tahapannya.",
+    "sales-proposal-handover": "Menyiapkan penawaran dan menyerahkan kesepakatan ke tim terkait.",
+    "landing-page-blueprint": "Merancang kerangka dan isi halaman promosi.",
+    "page-build-update": "Merakit halaman promosi dan memperbarui isinya.",
+    "prelaunch-page-check": "Memeriksa halaman sebelum ditayangkan ke pelanggan.",
+    "system-solution-plan": "Menyusun rencana perbaikan atau penambahan sistem.",
+    "build-test-package": "Menyiapkan paket pembangunan dan uji perubahan sistem.",
+    "error-troubleshoot-report": "Menelusuri gangguan sistem dan melaporkan penyebabnya.",
+    "release-handover-doc": "Menulis dokumen serah terima saat rilis baru dipasang.",
+}
+
+_INTERNAL_NOTE = re.compile(r"\s*\[PERLU[^\]]*\]")
+_INTERNAL_LEVEL = re.compile(r"\s*\([^()]*\bLevel \d+\b[^()]*\)")
+_INTERNAL_JARGON = re.compile(r"\s*\b(?:tool render|tool edit|spec sheet|oleh agent)\b", re.I)
+
+
+def clean_role_default(text: str) -> str:
+    """Owner-facing role-field default: internal review markers and English tool jargon removed.
+    A `{{var}}` placeholder is kept: the BFF resolves it when rendering the employee's files."""
+    if not isinstance(text, str):
+        return ""
+    text = _INTERNAL_NOTE.sub("", text)
+    text = _INTERNAL_LEVEL.sub("", text)
+    text = _INTERNAL_JARGON.sub("", text)
+    return " ".join(text.split())
+
 
 # Default recurring jobs. `days`/`time` are set only where the package names a concrete time the
 # BFF scheduler can run (0 = Monday); the rest are recorded and shown, never faked.

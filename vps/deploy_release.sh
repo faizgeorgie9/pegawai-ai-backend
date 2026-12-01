@@ -43,7 +43,11 @@ SHA="${1:-}"
 REL="$REL_ROOT/$SHA"
 [ -d "$REL/bff" ] || die "tidak ada $REL/bff"
 [ -d "$REL/www" ] || die "tidak ada $REL/www"
-[ -d "$REL/templates/karyawan-ai" ] || die "tidak ada $REL/templates/karyawan-ai"
+if [ ! -d "$REL/templates/karyawan-ai" ]; then
+    # A release cut before the Karyawan-AI packages has no templates; it must still install
+    # (and roll back to it) with the templates folder left untouched.
+    log "PERINGATAN: $REL tidak memuat templates/karyawan-ai (rilis lama), folder templates dibiarkan"
+fi
 [ -f "$REL/SHA" ] || die "tidak ada $REL/SHA"
 
 # -------------------------------------------------- 0. kunci deploy (flock)
@@ -122,8 +126,10 @@ rsync -a --delete \
     --exclude '.ruff_cache/' \
     --exclude 'knowledge/marketing/' \
     "$REL/bff/" "$APP/bff/"
-mkdir -p "$APP/templates"
-rsync -a --delete --exclude '__pycache__/' "$REL/templates/karyawan-ai/" "$APP/templates/karyawan-ai/"
+if [ -d "$REL/templates/karyawan-ai" ]; then
+    mkdir -p "$APP/templates"
+    rsync -a --delete --exclude '__pycache__/' "$REL/templates/karyawan-ai/" "$APP/templates/karyawan-ai/"
+fi
 REQ_AFTER=$(cat "$APP/bff/pyproject.toml" "$APP/bff/uv.lock" | sha256sum | cut -d' ' -f1)
 
 # ----------------------------------------------------------- 3. dependensi

@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import time
 import unicodedata
@@ -56,8 +57,9 @@ def view(b: dict) -> dict:
             "builtin": b["builtin"], "about": _about(b),
             "model": b.get("model"), "provider": b.get("provider"), "reasoning_effort": b.get("reasoning_effort"), "created_at": b.get("created_at"), "delete_error": b.get("delete_error"),
             "template_code": b.get("template_code"),
-            # mapped from the package's config.yaml; WhatsApp only ever true for CS-01
-            "channels": {"whatsapp": "whatsapp" in (meta.get("channels") or [])},
+            # mapped from the package's config.yaml; WhatsApp only ever true for CS-01.
+            # Non-package bots keep the old shape (None) so the frontend's team fallback applies.
+            "channels": {"whatsapp": "whatsapp" in (meta.get("channels") or [])} if b.get("template_code") else None,
             **engine.bot_state(b["id"])}
 
 
@@ -206,6 +208,7 @@ async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
     rendered = packages.render_package(pkg, profile["values"], values, system=system)
     effort = package_data.MODEL_TIER_EFFORT.get(str(pkg.config.get("model_tier")), "low")
     meta = packages.package_meta(pkg, values)
+    meta["kode_instance"] = instance
     try:
         source = CLONE_FROM.get(pkg.division_folder, "rian")
         await asyncio.to_thread(_hermes_cli, "profile", "create", slug, "--clone-from", source, "--no-alias")
@@ -297,10 +300,15 @@ async def create_bot(user_id: str, body: dict) -> dict:
 
 
 def _cleanup(slug: str) -> None:
+    """Best effort removal of a profile whose hire failed. If Hermes refuses (locked state.db), the
+    directory is removed directly so a failed hire does not reserve the slug or leave a half profile."""
     try:
         _hermes_cli("profile", "delete", slug, "-y", timeout=60)
-    except ApiError:
-        pass
+        return
+    except Exception as e:
+        msg = e.message if isinstance(e, ApiError) else repr(e)
+        log.warning("profil %s gagal dihapus di Hermes (%s); menghapus foldernya langsung", slug, msg)
+    shutil.rmtree(hermes.profile_dir(slug), ignore_errors=True)
 
 
 async def _wait_served(slug: str) -> float:
@@ -425,6 +433,14 @@ async def delete_bot(user_id: str, bot_id: str) -> None:
         raise ApiError(409, "Bot sedang bekerja. Hentikan tugasnya dulu.")
     await groups.remove_bot_from_groups(bot_id)
     await db.ex("delete from chat_sessions where bot_id = %s", bot_id)
+    from . import scheduler  # local: scheduler imports bots at module load
+    rows = await db.q("select id from schedules where user_id = %s and bot_id = %s "
+                      "and kind = 'recurring' and status <> 'cancelled'", user_id, bot_id)
+    for row in rows:
+        try:
+            await scheduler.delete(user_id, str(row["id"]))  # also archives its scheduled tasks
+        except ApiError as e:
+            log.warning("jadwal %s milik bot %s tidak bisa dibatalkan: %s", row["id"], bot_id, e.message)
     await db.ex("update bots set deleted_at = now(), delete_error = null where id = %s", bot_id)
     settings.invalidate_model_cache(user_id, bot_id)
     # shortcut: if the BFF stops before this task ends, the profile stays on disk (the slug stays reserved); clean it by hand
@@ -437,6 +453,10 @@ async def _remove_profile(bot_id: str) -> None:
     try:
         await asyncio.to_thread(_hermes_cli, "profile", "delete", bot_id, "-y", timeout=60)
     except Exception as e:  # ApiError from the CLI, or anything unexpected: never let the task die silently
+        # The CLI also exits nonzero when the profile is already gone (e.g. a retried delete after the
+        # directory was removed): the deletion's goal is reached, so keep the row soft-deleted.
+        if not await asyncio.to_thread(hermes.profile_dir(bot_id).exists):
+            return
         msg = e.message if isinstance(e, ApiError) else repr(e)
         log.error("profil %s gagal dihapus di Hermes: %s", bot_id, msg)
         await db.ex("update bots set deleted_at = null, delete_error = %s where id = %s",

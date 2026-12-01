@@ -61,7 +61,7 @@ def pkg_env(tmp_path, monkeypatch):
             uid = params[0]
             return [{"template_code": b["template_code"]} for b in state["bots"].values()
                     if b["user_id"] == uid and b.get("template_code")]
-        if "select id, template_code, package_values from bots" in s:
+        if "select id, template_code, package_values" in s:
             uid = params[0]
             return [dict(b) for b in state["bots"].values() if b["user_id"] == uid and b.get("template_code")]
         if "from skill_files" in s:
@@ -321,6 +321,68 @@ async def test_package_hire_renders_installs_and_records(pkg_env, monkeypatch):
     assert len(recorded) == 5 and all(r["source"] == "builtin" for r in recorded)
     meta = pkg_env["state"]["bots"][slug]["package_meta"]
     assert "whatsapp" in meta["channels"] and meta["knowledge"]["denied"]
+    assert meta["kode_instance"] == "CS-01-01"
+
+
+# ---------- plain owner-facing text (F3) ----------
+
+_INTERNAL_TEXT = ("[PERLU", "level 2", "level 3", "tool render", "tool edit", "spec sheet", "oleh agent", "draf r&d")
+
+
+def test_role_field_defaults_carry_no_internal_notes_and_keep_placeholders():
+    for pkg in packages.load_all().values():
+        for field in pkg.fields:
+            value = field["default"].lower()
+            for marker in _INTERNAL_TEXT:
+                assert marker not in value, (pkg.code, field["key"], field["default"])
+            assert "{{" not in field["default"] or "}}" in field["default"]
+    # A default that references another field is kept raw: the BFF resolves it when rendering.
+    ops02 = packages.get("OPS-02")
+    assert any("{{" in f["default"] for f in ops02.fields)
+
+
+def test_templates_send_plain_skill_text_while_raw_content_stays_available():
+    for pkg in packages.load_all().values():
+        for item in packages.template_view(pkg)["skills"]:
+            assert item["description"] == package_data.SKILL_DESCRIPTIONS[item["name"]]
+            assert len(item["description"]) <= 100
+            for marker in _INTERNAL_TEXT:
+                assert marker not in item["description"].lower()
+    raw = {s.name: s.content for s in packages.get("CS-01").skills}
+    assert "[PERLU CEK LISENSI]" in raw["case-escalation"]  # raw SKILL.md is still available for the detail page
+
+
+def test_every_package_skill_can_be_opened_from_disk(tmp_path, monkeypatch):
+    """8 SKILL.md files carry an unquoted `: `; the lenient parser must still list them with content."""
+    monkeypatch.setattr(config, "HERMES_HOME", tmp_path / "hermes")
+    expected = {s.name for p in packages.load_all().values() for s in p.skills}
+    found: dict = {}
+    for pkg in packages.load_all().values():
+        slug = "scan" + pkg.code.replace("-", "").lower()
+        packages.install_skills(slug, pkg)
+        found.update(skill_files._scan_disk_skills(slug))
+    assert len(expected) == 76 and set(found) == expected
+    for name, item in found.items():
+        assert item["content"].startswith("---")
+        assert item["description"] == package_data.SKILL_DESCRIPTIONS[name]
+
+
+@pytest.mark.anyio
+async def test_profile_save_rerenders_with_the_stored_instance_code(pkg_env, monkeypatch):
+    _stub_hermes(monkeypatch)
+    pkg_env["state"]["business"]["default"] = dict(BUSINESS)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        created = await c.post("/api/bots", json={"name": "Sari", "template": "CS-01", "values": {}},
+                               headers=pkg_env["hdr"]("owner"))
+        assert created.status_code == 201, created.text
+        slug = created.json()["id"]
+        pdir = pkg_env["home"] / "profiles" / slug
+        assert "- CS-01-01: CS-01-01" in (pdir / "USER.md").read_text(encoding="utf-8")
+
+        saved = await c.put("/api/business-profile", json={"values": {**BUSINESS}}, headers=pkg_env["hdr"]("owner"))
+        assert saved.status_code == 200
+    text = (pdir / "USER.md").read_text(encoding="utf-8")
+    assert "- CS-01-01: CS-01-01" in text and "belum diisi" not in text
 
 
 @pytest.mark.anyio
@@ -336,6 +398,11 @@ async def test_builtin_skill_cannot_be_edited_or_deleted(pkg_env, monkeypatch):
         assert listing.status_code == 200
         items = listing.json()["items"]
         assert items and all(i["source"] == "builtin" and i["can_edit"] is False for i in items)
+        assert all(i["title"] and i["description"] == package_data.SKILL_DESCRIPTIONS[i["name"]] for i in items)
+
+        toggle = await c.put(f"/api/agents/{slug}/skill-files/case-escalation/enabled",
+                             json={"enabled": False}, headers=pkg_env["hdr"]("owner"))
+        assert toggle.status_code == 403 and toggle.json()["error"] == "Keahlian bawaan tidak bisa diubah."
 
         put = await c.put(f"/api/agents/{slug}/skill-files/case-escalation",
                           json={"content": "---\nname: case-escalation\ndescription: x\n---\nbaru\n"},

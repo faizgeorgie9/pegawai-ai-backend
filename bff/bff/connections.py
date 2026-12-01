@@ -31,7 +31,6 @@ CANVA_TOKEN = "https://api.canva.com/rest/v1/oauth/token"
 CANVA_PROFILE = "https://api.canva.com/rest/v1/users/me/profile"
 
 YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
-YOUTUBE_CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 
 TIKTOK_AUTH = "https://www.tiktok.com/v2/auth/authorize/"
 TIKTOK_TOKEN = "https://open.tiktokapis.com/v2/oauth/token/"
@@ -269,16 +268,9 @@ async def _exchange_google(provider: str, code: str, verifier: str) -> dict:
         headers = {"Authorization": f"Bearer {d['access_token']}"}
         u = await c.get(GOOGLE_USERINFO, headers=headers)
         account = u.json().get("email") if u.status_code == 200 else None
+        # No channel lookup: the upload-only grant has no permission for channels.list, and a call
+        # that always fails would only hide the account name behind an error.
         meta: dict = {}
-        if provider == "youtube":
-            # The card names the channel, not the Google account that owns it.
-            ch = await c.get(YOUTUBE_CHANNELS, params={"part": "snippet", "mine": "true"}, headers=headers)
-            items = (ch.json().get("items") or []) if ch.status_code == 200 else []
-            first = items[0] if items else {}
-            title = str((first.get("snippet") or {}).get("title") or "").strip()
-            if title:
-                account = title
-            meta = {"channel_id": first.get("id") or "", "channel_title": title}
     return {"access": d["access_token"], "refresh": d.get("refresh_token"), "expires_at": _expiry(d),
             "scopes": (d.get("scope") or "").split(), "account": account, "meta": meta}
 

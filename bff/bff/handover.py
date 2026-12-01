@@ -34,11 +34,12 @@ def _infer_reason(intent: str, status: str) -> str:
     return "other" if status == "needs_human" else ""
 
 
-def _publish_handover(conv: dict[str, Any]) -> None:
-    """SSE `handover` frame: the payload names the conversation and why, so the toast can link straight to it."""
+def _publish_handover(user_id: str, conv: dict[str, Any]) -> None:
+    """SSE `handover` frame for the owner only: the payload names the customer, so it never goes on
+    the shared `*` stream that every tenant's browser subscribes to."""
     try:
         from .engine import hub
-        hub.publish("*", "handover", {
+        hub.publish(f"user:{user_id}", "handover", {
             "conversation_id": str(conv.get("id") or ""),
             "state": str(conv.get("state") or "bot"),
             "reason": str(conv.get("reason") or ""),
@@ -93,7 +94,7 @@ async def sync_from_message(
                 cust, cid,
             )
             row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
-            _publish_handover(_conv_view(row or {**existing, "customer": cust, "state": "human"}))
+            _publish_handover(user_id, _conv_view(row or {**existing, "customer": cust, "state": "human"}))
             return
         new_state = "needs_human"
         reason = _infer_reason(intent, status)
@@ -127,7 +128,7 @@ async def sync_from_message(
         new_state, reason, taken_by, resume_at,
     )
     row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
-    _publish_handover(_conv_view(row or {"id": cid, "state": new_state, "reason": reason, "customer": cust, "bot_id": bot_id}))
+    _publish_handover(user_id, _conv_view(row or {"id": cid, "state": new_state, "reason": reason, "customer": cust, "bot_id": bot_id}))
 
 
 async def _ensure_backfilled(user_id: str) -> None:
@@ -169,7 +170,7 @@ async def _expire_due(user_id: str) -> None:
         user_id,
     )
     for r in rows or []:
-        _publish_handover(_conv_view(r))
+        _publish_handover(user_id, _conv_view(r))
 
 
 async def _load_enriched(user_id: str) -> list[dict[str, Any]]:
@@ -297,7 +298,7 @@ async def takeover(user_id: str, cid: str, *, staff_name: str = "Staf") -> dict[
         (staff_name or "Staf").strip(), resume_at, cid, user_id,
     )
     conv = await get_conversation(user_id, cid)
-    _publish_handover(conv)
+    _publish_handover(user_id, conv)
     return conv
 
 
@@ -316,5 +317,5 @@ async def hand_back(user_id: str, cid: str) -> dict[str, Any]:
         cid, user_id,
     )
     conv = await get_conversation(user_id, cid)
-    _publish_handover(conv)
+    _publish_handover(user_id, conv)
     return conv

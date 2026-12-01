@@ -380,7 +380,9 @@ cd "$REL" || { echo "TIDAK_BISA_MASUK"; exit 2; }
 if [ "$(cat SHA 2>/dev/null)" != "@@SHA@@" ]; then echo "SHA_TIDAK_COCOK"; exit 3; fi
 if ! sha256sum -c --quiet MANIFEST.sha256; then echo "MANIFEST_GAGAL"; exit 4; fi
 N_MAN=$(wc -l < MANIFEST.sha256)
-N_FILES=$(find bff www -type f | wc -l)
+ROOTS="bff www"
+if [ -d templates ]; then ROOTS="$ROOTS templates"; fi
+N_FILES=$(find $ROOTS -type f | wc -l)
 if [ "$N_MAN" -ne "$N_FILES" ]; then
     echo "JUMLAH_TIDAK_COCOK manifest=$N_MAN berkas=$N_FILES"
     exit 5
@@ -436,7 +438,9 @@ if [ ! -f "$WORK/SHA" ]; then echo "GAGAL: arsip tidak memuat SHA"; exit 6; fi
 if [ "$(cat "$WORK/SHA")" != "$SHA" ]; then echo "GAGAL: SHA di arsip tidak cocok"; exit 7; fi
 ( cd "$WORK" && sha256sum -c --quiet MANIFEST.sha256 ) || { echo "GAGAL: verifikasi MANIFEST gagal"; exit 8; }
 N_MAN=$(wc -l < "$WORK/MANIFEST.sha256")
-N_FILES=$(cd "$WORK" && find bff www -type f | wc -l)
+ROOTS="bff www"
+if [ -d "$WORK/templates" ]; then ROOTS="$ROOTS templates"; fi
+N_FILES=$(cd "$WORK" && find $ROOTS -type f | wc -l)
 if [ "$N_MAN" -ne "$N_FILES" ]; then
     echo "GAGAL: jumlah berkas ($N_FILES) tidak sama dengan manifest ($N_MAN)"
     exit 9

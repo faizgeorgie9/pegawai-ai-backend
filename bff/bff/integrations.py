@@ -135,7 +135,8 @@ _CHECKS = {
     "gmail": ("GET", f"{GMAIL_API}/users/me/profile", None, None),
     "instagram": ("GET", "https://graph.instagram.com/v21.0/me", {"fields": "id,username,account_type"}, None),
     "canva": ("GET", "https://api.canva.com/rest/v1/users/me/profile", None, None),
-    "youtube": ("GET", connections.YOUTUBE_CHANNELS, {"part": "id", "mine": "true"}, None),
+    # Upload-only token: channels.list would 403 (it does not accept youtube.upload), so probe userinfo.
+    "youtube": ("GET", connections.GOOGLE_USERINFO, None, None),
     "tiktok": ("GET", connections.TIKTOK_USERINFO, {"fields": "display_name"}, None),
 }
 NEEDS_SCOPE_REASON = {
