@@ -22,6 +22,9 @@ HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (Path(os.environ.get("LOCALA
 HERMES_BIN = os.environ.get("HERMES_BIN") or shutil.which("hermes") or "hermes"
 # Persona files for the five template bots (repo: bots/souls).
 SOULS_DIR = Path(os.environ.get("SOULS_DIR") or ROOT.parent.parent / "bots" / "souls")
+# Karyawan-AI employee packages (SOUL/AGENTS/USER/config.yaml/skills). Shipped with the release;
+# a deployment may point elsewhere with BFF_PACKAGES_DIR.
+PACKAGES_DIR = Path(os.environ.get("BFF_PACKAGES_DIR") or ROOT.parent / "templates" / "karyawan-ai")
 
 # Connections (Google Drive, Gmail): OAuth client credentials live only here, never in code. See docs/sprint4/setup-koneksi.md.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()

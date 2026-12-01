@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -41,6 +41,7 @@ async def lifespan(app: FastAPI):
     await scheduler.recover()
     await kb.recover()
     await bots.adopt_sessions()
+    await packages.register_existing_privileges()
     cleaner = asyncio.create_task(db.cleanup_loop())
     sched = asyncio.create_task(scheduler.loop())
     async with bridge_app.mcp.session_manager.run():
@@ -286,6 +287,17 @@ async def set_plan(request: Request):
 @api.get("/templates")
 async def templates():
     return await bots.templates()
+
+
+@api.get("/business-profile")
+async def get_business_profile():
+    return await packages.business_profile(current_user())
+
+
+@api.put("/business-profile")
+async def put_business_profile(request: Request):
+    b = await body_of(request)
+    return await packages.save_business_profile(current_user(), b.get("values"), current_role())
 
 
 @api.get("/bots")
@@ -1677,6 +1689,12 @@ async def get_master_templates():
 async def get_master_template_by_id(role_id: str):
     """Retrieve full master template files and schema for a specific role."""
     return master_template.get_template_detail(role_id)
+
+
+# `/templates/{code}` is declared after the literal `/templates/master` routes so those keep matching first.
+@api.get("/templates/{code}")
+async def template_detail(code: str):
+    return await bots.template_detail(code)
 
 
 @api.post("/templates/render")

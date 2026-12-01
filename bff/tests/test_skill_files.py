@@ -229,7 +229,7 @@ async def test_skill_crud_scan_version_restore_and_hermes_sync(skill_env):
         assert item1["category"] == "khusus"
         assert item1["scan"] == "safe"
         assert item1["enabled"] is True
-        assert item1["source"] == "user"
+        assert item1["source"] == "custom"
 
         saved_path = skill_env["home"] / "profiles" / "bram" / "skills" / "khusus" / "gaya-ramadan" / "SKILL.md"
         assert saved_path.is_file()
@@ -272,13 +272,13 @@ async def test_skill_crud_scan_version_restore_and_hermes_sync(skill_env):
         cfg2 = YAML().load((skill_env["home"] / "profiles" / "bram" / "config.yaml").read_text(encoding="utf-8"))
         assert "gaya-ramadan" not in cfg2["skills"]["disabled"]
 
-        # 8. List shows both template and user skills
+        # 8. List shows both the bundled example and the owner-written skill
         r_list = await c.get("/api/agents/bram/skill-files", headers=owner_h)
         assert r_list.status_code == 200
         assert r_list.json()["can_edit"] is True
         by_name = {x["name"]: x for x in r_list.json()["items"]}
         assert by_name["campaign-copywriting"]["source"] == "template"
-        assert by_name["gaya-ramadan"]["source"] == "user"
+        assert by_name["gaya-ramadan"]["source"] == "custom"
 
         # 9. Delete -> 204 & removes directory
         r_del = await c.delete("/api/agents/bram/skill-files/gaya-ramadan", headers=owner_h)
@@ -377,7 +377,7 @@ async def test_template_package_does_not_consume_the_owner_limit(skill_env):
             headers=skill_env["hdr"]("default"),
         )
         assert res.status_code == 201
-        assert res.json()["source"] == "user"
+        assert res.json()["source"] == "custom"
 
 
 # ==============================================================================

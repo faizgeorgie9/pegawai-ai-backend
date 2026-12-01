@@ -714,11 +714,13 @@ function Invoke-DeployFlow {
 
     $bffSource = Join-Path $source 'bff'
     $frontendSource = Join-Path $source 'frontend'
+    $templatesSource = Join-Path $source 'templates'
     foreach ($required in @(
             (Join-Path $bffSource 'pyproject.toml'),
             (Join-Path $bffSource 'uv.lock'),
             (Join-Path $frontendSource 'package.json'),
-            (Join-Path $frontendSource 'package-lock.json')
+            (Join-Path $frontendSource 'package-lock.json'),
+            (Join-Path $templatesSource 'karyawan-ai')
         )) {
         if (-not (Test-Path -LiteralPath $required)) {
             throw "commit $sha tidak memuat berkas yang dibutuhkan: $required"
@@ -778,6 +780,10 @@ function Invoke-DeployFlow {
         -ExcludeFileNames @('.env', '.env.local')
     $wwwDestination = Join-Path $release 'www'
     Copy-FilteredTree -Source $dist -Destination $wwwDestination
+    # Karyawan-AI employee packages: the BFF loads them from templates/karyawan-ai at run time.
+    $templatesDestination = Join-Path $release 'templates/karyawan-ai'
+    Copy-FilteredTree -Source (Join-Path $templatesSource 'karyawan-ai') -Destination $templatesDestination `
+        -ExcludeDirNames @('__pycache__', '.git')
 
     $leakedEnv = @(Get-ChildItem -LiteralPath $release -Recurse -Force -File | Where-Object { $_.Name -eq '.env' -or $_.Name -eq '.env.local' })
     if ($leakedEnv.Count -gt 0) {
@@ -816,7 +822,8 @@ function Invoke-DeployFlow {
     $manifestCount = $manifestLines.Count
     $bffCount = @(Get-ReleaseFiles -ReleaseDirectory $bffDestination).Count
     $wwwCount = @(Get-ReleaseFiles -ReleaseDirectory $wwwDestination).Count
-    Write-Ok "$bffCount berkas bff + $wwwCount berkas www; MANIFEST.sha256 $manifestCount entri"
+    $templatesCount = @(Get-ReleaseFiles -ReleaseDirectory (Join-Path $release 'templates/karyawan-ai')).Count
+    Write-Ok "$bffCount berkas bff + $wwwCount berkas www + $templatesCount berkas template karyawan; MANIFEST.sha256 $manifestCount entri"
 
     $verified = Test-ReleaseManifest -ReleaseDirectory $release
     Write-Ok "manifest lokal terverifikasi ($verified entri)"
@@ -824,7 +831,7 @@ function Invoke-DeployFlow {
     # ---- 4. arsip
     Write-Step 4 $TotalSteps 'Buat arsip rilis dan verifikasi ulang'
     $tarPath = Join-Path $tempRoot "pegawai-ai-$sha.tar.gz"
-    Invoke-Stream -File 'tar' -Arguments @('-czf', $tarPath, '-C', $release, 'bff', 'www', 'SHA', 'MANIFEST.sha256') -What 'buat arsip rilis'
+    Invoke-Stream -File 'tar' -Arguments @('-czf', $tarPath, '-C', $release, 'bff', 'www', 'templates', 'SHA', 'MANIFEST.sha256') -What 'buat arsip rilis'
     $tarInfo = Get-Item -LiteralPath $tarPath
     $tarHash = (Get-FileHash -LiteralPath $tarPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $tarSize = '{0:N0}' -f $tarInfo.Length
