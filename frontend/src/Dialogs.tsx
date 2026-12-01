@@ -102,9 +102,9 @@ function BotDialog({ onClose }: { onClose: () => void }) {
     setTeam(t.team || t.division?.name || '')
     setNewTeam(false)
     setName(t.kind === 'builtin' ? t.name : '')
-    const next: Record<string, string> = {}
-    for (const f of t.fields) next[f.key] = f.default
-    setValues(next)
+    // Role fields start empty: the shown default is only a hint. Sending it back would pin the generic phrase
+    // into the employee instead of letting the BFF resolve its own default ({{kontak_eskalasi}} and friends).
+    setValues({})
     setProblem(null)
     setNeedProfile(false)
   }
@@ -180,7 +180,13 @@ function BotDialog({ onClose }: { onClose: () => void }) {
             <span>
               {f.label} <Opt />
             </span>
-            <input value={values[f.key] ?? f.default} maxLength={500} autoComplete="off" onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} />
+            <input
+              value={values[f.key] ?? ''}
+              maxLength={500}
+              autoComplete="off"
+              placeholder={f.default || undefined}
+              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+            />
             {f.help && <small className="quiet">{f.help}</small>}
           </label>
         ))

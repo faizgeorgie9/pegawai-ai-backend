@@ -76,4 +76,21 @@ describe('GET /templates normalisation', () => {
     expect(t.approvals).toEqual(['Memutuskan retur'])
     expect(t.knowledge.denied).toEqual(['Laporan keuangan'])
   })
+
+  it('turns a {{var}} default into a plain hint, never braces the owner would see', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        answer([
+          {
+            id: 'OPS-02',
+            kind: 'package',
+            fields: [{ key: 'pic_gudang', label: 'Penanggung jawab gudang', help: '', default: '{{kontak_eskalasi}}' }],
+          },
+        ]),
+      ),
+    )
+    const [t] = await api.templates()
+    expect(t.fields[0].default).toBe('kontak eskalasi')
+  })
 })

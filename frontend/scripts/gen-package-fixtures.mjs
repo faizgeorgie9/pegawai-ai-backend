@@ -27,6 +27,7 @@ print(json.dumps({
   "business_fields": package_data.BUSINESS_FIELDS,
   "role_field_info": package_data.ROLE_FIELD_INFO,
   "skill_titles": package_data.SKILL_TITLES,
+  "skill_descriptions": package_data.SKILL_DESCRIPTIONS,
   "schedule_info": package_data.SCHEDULE_INFO,
   "tool_info": package_data.TOOL_INFO,
   "approvals": package_labels.APPROVALS,
@@ -403,6 +404,19 @@ function parseFields(userText) {
   return fields
 }
 
+// The BFF owns the cleaning rules (package_data.clean_role_default); ask it so a fixture default can never drift
+// from the API's. A `{{var}}` stays raw here: the client turns it into a plain hint.
+function cleanDefaults(values) {
+  if (!values.length) return values
+  const script = `
+import json, sys
+sys.path.insert(0, r"${bffDir.replace(/\\/g, '\\\\')}")
+import package_data
+print(json.dumps([package_data.clean_role_default(v) for v in json.load(sys.stdin)], ensure_ascii=False))
+`
+  return JSON.parse(execFileSync('python', ['-c', script], { input: JSON.stringify(values), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }))
+}
+
 function defaultText(raw) {
   let s = raw.trim()
   if (s.startsWith('`') && s.endsWith('`') && s.length > 2) s = s.slice(1, -1).trim()
@@ -521,7 +535,7 @@ function parseSkill(file) {
   return {
     name,
     title: DATA.skill_titles[name] ?? title.replace(/`/g, '').replace(/\s+/g, ' ').trim().slice(0, 60),
-    description: desc,
+    description: DATA.skill_descriptions[name] ?? desc,
     content: `---\nname: ${name}\ndescription: ${desc.slice(0, 200)}\n---\n\n# ${title.replace(/`/g, '')}\n\n${desc}\n`,
   }
 }
@@ -580,6 +594,12 @@ for (const divisionDir of readdirSync(root)) {
     skillSets[code] = skills
   }
 }
+
+// Role-field defaults are cleaned by the BFF data layer, batched in one call.
+const rawDefaults = packages.flatMap((p) => p.fields.map((f) => f.default))
+const cleanedDefaults = cleanDefaults(rawDefaults)
+let defaultAt = 0
+for (const pkg of packages) for (const field of pkg.fields) field.default = cleanedDefaults[defaultAt++]
 
 packages.sort((a, b) => a.id.localeCompare(b.id))
 

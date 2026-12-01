@@ -48,9 +48,12 @@ test('isi Profil Bisnis, buat pegawai CS-01, lihat keahlian bawaan dan persetuju
   await expect(page.getByRole('heading', { name: 'Hanya dikerjakan manusia' })).toBeVisible()
   await expect(page.getByText('Mengirim atau mengembalikan uang')).toBeVisible()
 
-  // 5. Keahlian: package skills are read-only and separate from the owner's own instructions.
+  // 5. Keahlian: package skills are read-only and separate from the owner's own instructions. The row leads with
+  // the plain title and short plain description, never the raw SKILL.md prose.
   await page.getByRole('tab', { name: 'Keahlian' }).click()
   await expect(page.getByRole('heading', { name: 'Keahlian bawaan' })).toBeVisible()
+  await expect(page.getByText('Jawab pertanyaan pelanggan').first()).toBeVisible()
+  await expect(page.getByText('Menjawab pertanyaan pelanggan hanya dari info usaha yang tersedia.')).toBeVisible()
   await expect(page.getByText('Tidak bisa diubah').first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cara kerja khusus' })).toBeVisible()
 

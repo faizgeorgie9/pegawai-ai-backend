@@ -716,6 +716,7 @@ function packageBuiltinSkills(code: string): SkillState[] {
   const at = Math.floor(Date.now() / 1000) - 86400
   return rows.map((s) => ({
     name: s.name,
+    title: s.title,
     description: s.description,
     category: 'bawaan',
     content: s.content,
@@ -813,6 +814,7 @@ function connItem(provider: MockConnId): Raw {
 // ---- skill files ----
 interface SkillState {
   name: string
+  title?: string
   description: string
   category: string
   content: string
@@ -890,6 +892,7 @@ function skills(): SkillState[] {
 function skillItem(s: SkillState): Raw {
   return {
     name: s.name,
+    title: s.title ?? '',
     description: s.description,
     category: s.category,
     bytes: s.bytes,

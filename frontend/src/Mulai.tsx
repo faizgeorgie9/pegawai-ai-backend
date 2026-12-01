@@ -94,16 +94,16 @@ export default function Mulai() {
 
   const ready = (emp: CatalogEmployee) => emp.status === 'ready' && emp.template !== '' && byId.has(emp.template)
 
-  // A tick, a name, and the optional role fields per employee. Until the owner touches a row, the suggestion in
-  // the catalog decides: preselected names stay ticked, and the name starts as the one the BFF gives a builtin
-  // employee ("Siti"). A package employee gets a blank name, because the owner names their own hire.
+  // A tick, a name, and the optional role fields per employee. Role fields start empty: the default is a hint
+  // (the field placeholder), never a submitted value, so the BFF can resolve {{…}} against the real profile.
+  // Until the owner touches a row, the suggestion in the catalog decides: preselected names stay ticked, and
+  // the name starts as the one the BFF gives a builtin employee ("Siti"). A package employee gets a blank
+  // name, because the owner names their own hire.
   const entry = (div: CatalogDivision, emp: CatalogEmployee): PickState => {
     const saved = picked[pickKey(div, emp)]
     if (saved) return saved
     const tpl = byId.get(emp.template)
-    const values: Record<string, string> = {}
-    for (const f of tpl?.fields ?? []) values[f.key] = f.default
-    return { on: emp.preselect && ready(emp), name: tpl?.kind === 'builtin' ? tpl.name : '', values }
+    return { on: emp.preselect && ready(emp), name: tpl?.kind === 'builtin' ? tpl.name : '', values: {} }
   }
 
   const setEntry = (div: CatalogDivision, emp: CatalogEmployee, patch: Partial<PickState>) => {
@@ -455,15 +455,16 @@ export default function Mulai() {
                                 </label>
                                 {(byId.get(emp.template)?.fields ?? []).length > 0 && (
                                   <div className="start-fields">
-                                    <p className="quiet small">Sesuaikan untuk {emp.title} (opsional, sudah ada isian bawaan)</p>
+                                    <p className="quiet small">Sesuaikan untuk {emp.title} (opsional; kosongkan untuk memakai isian bawaan)</p>
                                     <div className="fields">
                                       {byId.get(emp.template)!.fields.map((f) => (
                                         <label className="field" key={f.key}>
                                           <span>{f.label}</span>
                                           <input
-                                            value={e.values[f.key] ?? f.default}
+                                            value={e.values[f.key] ?? ''}
                                             maxLength={500}
                                             autoComplete="off"
+                                            placeholder={f.default || undefined}
                                             onChange={(ev) => setEntry(div, emp, { values: { ...e.values, [f.key]: ev.target.value } })}
                                           />
                                           {f.help && <small className="quiet">{f.help}</small>}

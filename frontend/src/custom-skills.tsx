@@ -193,7 +193,8 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
             <li key={s.name} className="cs-row">
               <span className="pill ok">Aktif</span>
               <div className="cs-txt">
-                <p className="cs-title clamp2">{s.description || humanName(s.name)}</p>
+                <p className="cs-title clamp2">{s.title || humanName(s.name)}</p>
+                {s.description && <p className="cs-desc clamp2">{s.description}</p>}
                 <p className="cs-meta">
                   <span className="pill plain">Bawaan</span>
                   <span>Tidak bisa diubah</span>
@@ -650,7 +651,7 @@ function EditorDialog({
 
   const bytes = new TextEncoder().encode(content).length
   const tooBig = bytes > MAX_BYTES
-  const title = mode === 'new' ? 'Cara kerja baru' : `${mode === 'edit' ? 'Ubah: ' : ''}${humanName(name)}`
+  const title = mode === 'new' ? 'Cara kerja baru' : `${mode === 'edit' ? 'Ubah: ' : ''}${item?.title || humanName(name)}`
 
   function requestClose() {
     if (savingRef.current) return

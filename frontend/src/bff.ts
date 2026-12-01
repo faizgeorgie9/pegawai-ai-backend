@@ -718,6 +718,7 @@ export interface Attachment {
 export type SkillScan = 'safe' | 'caution' | 'dangerous'
 export interface SkillFile {
   name: string // ^[a-z0-9]+(-[a-z0-9]+)*$, the same as the folder name
+  title: string // plain owner-facing name for a builtin package skill; '' when the BFF does not send it
   description: string
   category: string // default "khusus"
   bytes: number
@@ -1268,6 +1269,7 @@ const SCANS: SkillScan[] = ['safe', 'caution', 'dangerous']
 // An unknown scan reads as "caution": never show "safe" unless the BFF says so.
 const toSkillFile = (r: Raw): SkillFile => ({
   name: asStr(r.name),
+  title: asStr(r.title),
   description: asStr(r.description),
   category: asStr(r.category, 'khusus'),
   bytes: asNum(r.bytes),

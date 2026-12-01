@@ -34,6 +34,7 @@ vi.mock('./adminMode', async (importOriginal) => {
 
 const skill = (name: string, enabled: boolean): SkillFile => ({
   name,
+  title: '',
   description: '',
   category: 'khusus',
   bytes: 128,
@@ -123,7 +124,14 @@ describe('CustomSkills package skills', () => {
     h.skillFiles.mockReset()
     h.skillFiles.mockResolvedValue({
       items: [
-        { ...skill('jawab-pertanyaan', true), name: 'customer-inquiry-answer', description: 'Menjawab pertanyaan pelanggan dari info usaha.', source: 'builtin', can_edit: false },
+        {
+          ...skill('jawab-pertanyaan', true),
+          name: 'customer-inquiry-answer',
+          title: 'Jawab pertanyaan pelanggan',
+          description: 'Menjawab pertanyaan pelanggan dari info usaha.',
+          source: 'builtin',
+          can_edit: false,
+        },
         skill('balasan-cepat', true),
       ],
       can_edit: true,
@@ -132,6 +140,8 @@ describe('CustomSkills package skills', () => {
     render(<CustomSkills slug="cs-01-mock" canEdit />)
 
     expect(await screen.findByRole('heading', { name: 'Keahlian bawaan' })).toBeTruthy()
+    // The plain title leads the row; the short plain description follows. Never the raw folder name or SKILL.md prose.
+    expect(screen.getByText('Jawab pertanyaan pelanggan')).toBeTruthy()
     expect(screen.getByText('Menjawab pertanyaan pelanggan dari info usaha.')).toBeTruthy()
     expect(screen.getByText('Tidak bisa diubah')).toBeTruthy()
     // The builtin skill has no switch; the owner's own skill still does.

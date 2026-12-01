@@ -73,12 +73,15 @@ const tpl: Template = {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks()
   h.templates.mockResolvedValue([tpl])
   h.businessProfile.mockResolvedValue({ values: {}, fields: [], complete: false })
   h.createBot.mockRejectedValue(new ApiError('Lengkapi Profil Bisnis dulu.', 409))
   h.refreshBots.mockResolvedValue([])
   h.refreshMe.mockResolvedValue(undefined)
 })
+
+const sent = () => h.createBot.mock.calls[0][0] as { values?: Record<string, string> }
 
 describe('BotDialog package employee', () => {
   it('shows the Profil Bisnis link after the BFF answers 409', async () => {
@@ -92,9 +95,26 @@ describe('BotDialog package employee', () => {
     fireEvent.submit(submit.closest('form')!)
     await flush()
 
-    expect(h.createBot).toHaveBeenCalledWith(expect.objectContaining({ name: 'Rina', template: 'CS-01', values: { kanal_pelanggan: 'WhatsApp' } }))
+    expect(h.createBot).toHaveBeenCalledWith(expect.objectContaining({ name: 'Rina', template: 'CS-01' }))
+    // The untouched role field stays out of the request; the BFF applies its own raw default.
+    expect(sent().values).toBeUndefined()
     const links = await screen.findAllByRole('link', { name: 'Isi Profil Bisnis dulu' })
     expect(links.length).toBeGreaterThan(0)
     expect(links[0].getAttribute('href')).toBe('#/pengaturan/profil-bisnis')
+  })
+
+  it('shows a role-field default as placeholder text and sends only the value the owner edited', async () => {
+    render(<Dialogs />)
+    fireEvent.click(await screen.findByRole('button', { name: /Layanan pelanggan/ }))
+
+    const field = (await screen.findByPlaceholderText('WhatsApp')) as HTMLInputElement
+    expect(field.value).toBe('')
+
+    fireEvent.change(await screen.findByPlaceholderText('Nama pegawai baru'), { target: { value: 'Rina' } })
+    fireEvent.change(field, { target: { value: 'Instagram' } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Buat pegawai' }).closest('form')!)
+    await flush()
+
+    expect(sent().values).toEqual({ kanal_pelanggan: 'Instagram' })
   })
 })
