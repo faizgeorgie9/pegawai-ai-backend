@@ -74,12 +74,29 @@ export function AgentSkills({ slug }: { slug: string }) {
   const fn = useCallback(() => api.agentSkills(slug), [slug])
   const r = useLoad(fn)
   const [local, setLocal] = useState<Skill[] | null>(null)
-  if (r.state === 'loading') return <Loading text="Memuat keahlian..." shape="lines" />
-  if (r.state === 'error' || !r.data) return <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
+  // The toolset list comes from Hermes and the owner's own instructions come from the BFF: one being unreachable
+  // must not hide the other. "Cara kerja khusus" keeps working while the switches above it retry.
+  const custom = skillFiles === 'on' ? <CustomSkills slug={slug} canEdit={canEdit} /> : null
+  if (r.state === 'loading') {
+    return (
+      <>
+        <Loading text="Memuat keahlian..." shape="lines" />
+        {custom}
+      </>
+    )
+  }
+  if (r.state === 'error' || !r.data) {
+    return (
+      <>
+        <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
+        {custom}
+      </>
+    )
+  }
   return (
     <>
       <SkillSwitches slug={slug} skills={local ?? r.data} onChange={setLocal} />
-      {skillFiles === 'on' && <CustomSkills slug={slug} canEdit={canEdit} />}
+      {custom}
     </>
   )
 }

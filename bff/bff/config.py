@@ -31,6 +31,9 @@ INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "").strip()
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "").strip()
 CANVA_CLIENT_ID = os.environ.get("CANVA_CLIENT_ID", "").strip()
 CANVA_CLIENT_SECRET = os.environ.get("CANVA_CLIENT_SECRET", "").strip()
+# K7: YouTube reuses the Google OAuth client above (scope youtube.upload); TikTok has its own app.
+TIKTOK_CLIENT_KEY = os.environ.get("TIKTOK_CLIENT_KEY", "").strip()
+TIKTOK_CLIENT_SECRET = os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
 CANVA_MCP_URL = os.environ.get("CANVA_MCP_URL", "https://mcp.canva.com/mcp").strip()
 # Origin the browser uses to open the app (the Vite proxy / reverse proxy serves the BFF under /bff). Redirect URIs are built from it.
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:5173").strip().rstrip("/")

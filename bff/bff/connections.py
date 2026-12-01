@@ -1,9 +1,10 @@
-"""Per-user connections (Google Drive, Gmail, Instagram, Canva): OAuth 2.0 flows run by the BFF.
+"""Per-user connections (Google Drive, Gmail, Instagram, Canva, YouTube, TikTok): OAuth 2.0 flows run by the BFF.
 Tokens are encrypted (Fernet, key CONNECTIONS_KEY) before they reach the database and are never logged.
 What the connections are used for lives in integrations.py and social.py."""
 import base64
 import hashlib
 import json
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
@@ -29,14 +30,27 @@ CANVA_AUTH = "https://www.canva.com/api/oauth/authorize"
 CANVA_TOKEN = "https://api.canva.com/rest/v1/oauth/token"
 CANVA_PROFILE = "https://api.canva.com/rest/v1/users/me/profile"
 
+YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+YOUTUBE_CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
+
+TIKTOK_AUTH = "https://www.tiktok.com/v2/auth/authorize/"
+TIKTOK_TOKEN = "https://open.tiktokapis.com/v2/oauth/token/"
+TIKTOK_REVOKE = "https://open.tiktokapis.com/v2/oauth/revoke/"
+TIKTOK_USERINFO = "https://open.tiktokapis.com/v2/user/info/"
+
 # provider -> (OAuth family, scopes asked, scope that must be granted)
 PROVIDERS = {
     "gdrive": ("google", ["openid", "email", "https://www.googleapis.com/auth/drive"], "https://www.googleapis.com/auth/drive"),  # connections made with the old drive.readonly still read (import, drive_read); only writes ask to reconnect
     "gmail": ("google", ["openid", "email", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"], "https://www.googleapis.com/auth/gmail.compose"),
     "instagram": ("instagram", ["instagram_business_basic", "instagram_business_content_publish", "instagram_business_manage_insights"], "instagram_business_content_publish"),
     "canva": ("canva", ["design:content:read", "design:content:write", "design:meta:read", "asset:read", "asset:write", "profile:read"], "design:content:read"),
+    # K7: upload only, never the full `youtube` read scope. An unaudited Google project may only create private videos.
+    "youtube": ("google", ["openid", "email", YOUTUBE_SCOPE], YOUTUBE_SCOPE),
+    # K7: draft/inbox upload (`video.upload`); `video.publish` needs an audited TikTok app.
+    "tiktok": ("tiktok", ["user.info.basic", "video.upload"], "video.upload"),
 }
-NAMES = {"gdrive": "Google Drive", "gmail": "Gmail", "instagram": "Instagram", "canva": "Canva"}
+NAMES = {"gdrive": "Google Drive", "gmail": "Gmail", "instagram": "Instagram", "canva": "Canva",
+         "youtube": "YouTube", "tiktok": "TikTok"}
 RECONNECT_MSG = "Sambungan {name} perlu disambungkan ulang. Buka Aplikasi, lalu pilih Hubungkan ulang."
 
 
@@ -46,6 +60,8 @@ def _client_creds(provider: str) -> tuple[str, str]:
         return config.INSTAGRAM_APP_ID, config.INSTAGRAM_APP_SECRET
     if fam == "canva":
         return config.CANVA_CLIENT_ID, config.CANVA_CLIENT_SECRET
+    if fam == "tiktok":
+        return config.TIKTOK_CLIENT_KEY, config.TIKTOK_CLIENT_SECRET
     return config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET
 
 
@@ -60,6 +76,7 @@ SETUP = {
     "google": [("GOOGLE_CLIENT_ID", "ID klien Google"), ("GOOGLE_CLIENT_SECRET", "Rahasia klien Google")],
     "instagram": [("INSTAGRAM_APP_ID", "ID aplikasi Instagram"), ("INSTAGRAM_APP_SECRET", "Rahasia aplikasi Instagram")],
     "canva": [("CANVA_CLIENT_ID", "ID klien Canva"), ("CANVA_CLIENT_SECRET", "Rahasia klien Canva")],
+    "tiktok": [("TIKTOK_CLIENT_KEY", "Client key TikTok"), ("TIKTOK_CLIENT_SECRET", "Client secret TikTok")],
 }
 KEY_SETUP = ("CONNECTIONS_KEY", "Kunci enkripsi penyimpanan akun")
 
@@ -170,6 +187,11 @@ async def start(user_id: str, provider: str) -> dict:
         q = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code",
              "scope": " ".join(scopes), "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256"}
         return {"url": f"{CANVA_AUTH}?{urlencode(q)}"}
+    if fam == "tiktok":
+        # TikTok's token endpoint does not take a PKCE verifier: the state row still protects the callback.
+        q = {"client_key": cid, "redirect_uri": redirect_uri(provider), "response_type": "code",
+             "scope": ",".join(scopes), "state": state}
+        return {"url": f"{TIKTOK_AUTH}?{urlencode(q)}"}
     q = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code", "scope": " ".join(scopes),
          "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
          "access_type": "offline", "prompt": "consent"}
@@ -207,6 +229,8 @@ async def callback(user_id: str | None, family: str, params: dict) -> str:
             tokens = await _exchange_instagram(provider, params["code"])
         elif family == "canva":
             tokens = await _exchange_canva(provider, params["code"], row["verifier"])
+        elif family == "tiktok":
+            tokens = await _exchange_tiktok(provider, params["code"])
         else:
             tokens = await _exchange_google(provider, params["code"], row["verifier"])
     except ApiError as e:
@@ -242,10 +266,21 @@ async def _exchange_google(provider: str, code: str, verifier: str) -> dict:
         if r.status_code != 200 or not r.json().get("access_token"):
             raise ApiError(502, "exchange", reason="exchange")
         d = r.json()
-        u = await c.get(GOOGLE_USERINFO, headers={"Authorization": f"Bearer {d['access_token']}"})
+        headers = {"Authorization": f"Bearer {d['access_token']}"}
+        u = await c.get(GOOGLE_USERINFO, headers=headers)
         account = u.json().get("email") if u.status_code == 200 else None
+        meta: dict = {}
+        if provider == "youtube":
+            # The card names the channel, not the Google account that owns it.
+            ch = await c.get(YOUTUBE_CHANNELS, params={"part": "snippet", "mine": "true"}, headers=headers)
+            items = (ch.json().get("items") or []) if ch.status_code == 200 else []
+            first = items[0] if items else {}
+            title = str((first.get("snippet") or {}).get("title") or "").strip()
+            if title:
+                account = title
+            meta = {"channel_id": first.get("id") or "", "channel_title": title}
     return {"access": d["access_token"], "refresh": d.get("refresh_token"), "expires_at": _expiry(d),
-            "scopes": (d.get("scope") or "").split(), "account": account, "meta": {}}
+            "scopes": (d.get("scope") or "").split(), "account": account, "meta": meta}
 
 
 async def _exchange_instagram(provider: str, code: str) -> dict:
@@ -308,6 +343,34 @@ async def _exchange_canva(provider: str, code: str, verifier: str) -> dict:
         "meta": {"display_name": str(display)},
     }
 
+
+async def _exchange_tiktok(provider: str, code: str) -> dict:
+    cid, secret = _client_creds(provider)
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+        r = await c.post(TIKTOK_TOKEN, data={
+            "client_key": cid, "client_secret": secret, "code": code,
+            "grant_type": "authorization_code", "redirect_uri": redirect_uri(provider),
+        }, headers={"Content-Type": "application/x-www-form-urlencoded"})
+        if r.status_code != 200 or not r.json().get("access_token"):
+            raise ApiError(502, "exchange", reason="exchange")
+        d = r.json()
+        tok = d["access_token"]
+        info = await c.get(TIKTOK_USERINFO, params={"fields": "display_name,username"},
+                           headers={"Authorization": f"Bearer {tok}"})
+        user = ((info.json().get("data") or {}).get("user") or {}) if info.status_code == 200 else {}
+        username = str(user.get("username") or "").lstrip("@")
+        display = str(user.get("display_name") or "").strip()
+        account = f"@{username}" if username else (display or str(d.get("open_id") or "TikTok"))
+    return {
+        "access": tok,
+        "refresh": d.get("refresh_token"),
+        "expires_at": _expiry(d),
+        # TikTok returns scopes comma-separated; the shared callback checks the required scope against this list.
+        "scopes": [s for s in re.split(r"[,\s]+", str(d.get("scope") or "")) if s] or list(PROVIDERS[provider][1]),
+        "account": account,
+        "meta": {"username": username, "display_name": display, "open_id": str(d.get("open_id") or "")},
+    }
+
 # ---------- use ----------
 
 
@@ -330,6 +393,8 @@ async def access_token(user_id: str, provider: str) -> str:
         return decrypt(row["access_enc"])
     if fam == "canva":
         return await _refresh_canva(user_id, provider, row)
+    if fam == "tiktok":
+        return await _refresh_tiktok(user_id, provider, row)
     return await _refresh_google(user_id, provider, row)
 
 
@@ -404,6 +469,32 @@ async def _refresh_canva(user_id: str, provider: str, row: dict) -> str:
     return d["access_token"]
 
 
+async def _refresh_tiktok(user_id: str, provider: str, row: dict) -> str:
+    if not row["refresh_enc"]:
+        raise await _needs_reconnect(user_id, provider)
+    cid, secret = _client_creds(provider)
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+            r = await c.post(TIKTOK_TOKEN, data={
+                "client_key": cid, "client_secret": secret, "grant_type": "refresh_token",
+                "refresh_token": decrypt(row["refresh_enc"]),
+            }, headers={"Content-Type": "application/x-www-form-urlencoded"})
+    except httpx.HTTPError:
+        raise ApiError(502, f"{NAMES[provider]} belum bisa dihubungi. Coba lagi sebentar.")
+    if r.status_code in (400, 401):
+        raise await _needs_reconnect(user_id, provider)
+    d = r.json() if r.status_code == 200 else {}
+    if not d.get("access_token"):
+        raise ApiError(502, f"{NAMES[provider]} belum bisa dihubungi. Coba lagi sebentar.")
+    # TikTok rotates the refresh token: the old one stops working, so the new one must be stored.
+    await db.ex(
+        "update connections set access_enc = %s, expires_at = %s, refresh_enc = coalesce(%s, refresh_enc), updated_at = now() "
+        "where user_id = %s and provider = %s",
+        encrypt(d["access_token"]), _expiry(d), encrypt(d["refresh_token"]) if d.get("refresh_token") else None, user_id, provider,
+    )
+    return d["access_token"]
+
+
 async def meta_of(user_id: str, provider: str) -> dict:
     row = await db.q1("select meta from connections where user_id = %s and provider = %s", user_id, provider)
     return _parse_meta((row or {}).get("meta"))
@@ -448,9 +539,16 @@ async def disconnect(user_id: str, provider: str) -> None:
     try:
         if PROVIDERS[provider][0] == "google":
             async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
-                # Google keeps one grant per client and user, so revoking would also cut the other Google connection.
-                other = await db.q1("select 1 as x from connections where user_id = %s and provider in ('gdrive', 'gmail')", user_id)
+                # Google keeps one grant per client and user, so revoking would also cut the other Google connections.
+                other = await db.q1(
+                    "select 1 as x from connections where user_id = %s and provider in ('gdrive', 'gmail', 'youtube')", user_id
+                )
                 if not other:
                     await c.post(GOOGLE_REVOKE, data={"token": decrypt(row["refresh_enc"] or row["access_enc"])})
+        elif PROVIDERS[provider][0] == "tiktok":
+            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+                cid, secret = _client_creds(provider)
+                await c.post(TIKTOK_REVOKE, data={"client_key": cid, "client_secret": secret,
+                                                  "token": decrypt(row["access_enc"])})
     except (httpx.HTTPError, ApiError):
         pass

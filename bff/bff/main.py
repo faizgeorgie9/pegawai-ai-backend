@@ -233,8 +233,11 @@ async def health():
 
 
 @api.get("/features")
-async def get_features():
+async def get_features(response: Response):
     """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
+    # Build capability, not a per-user permission: the same answer for every signed-in account. A short private
+    # cache is what K6 allows; the frontend still re-checks on a new tab or login.
+    response.headers["Cache-Control"] = "private, max-age=300"
     return {
         "output": True,
         "pelanggan": True,
@@ -996,7 +999,7 @@ async def connections_start(provider: str):
 @public.get("/connections/{family}/callback")
 async def connections_callback(family: str, request: Request):
     """OAuth providers send the browser here without our session header; the single-use state row names the user."""
-    if family not in {"google", "instagram", "canva"}:
+    if family not in {"google", "instagram", "canva", "tiktok"}:
         raise ApiError(404, "Tidak ditemukan")
     return RedirectResponse(await connections.callback(None, family, dict(request.query_params)), status_code=303)
 

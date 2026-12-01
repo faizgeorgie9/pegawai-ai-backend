@@ -637,8 +637,10 @@ async def create_skill_file(user_id: str, slug: str, body: dict[str, Any], role:
     existing_list = (await list_skill_files(user_id, slug))["items"]
     if any(i["name"] == skill.name for i in existing_list):
         raise ApiError(409, f"Skill '{skill.name}' sudah ada untuk pegawai ini. Gunakan fitur ubah untuk memperbaruinya.")
-    if len(existing_list) >= MAX_SKILLS_PER_BOT:
-        raise ApiError(422, f"Batas maksimal {MAX_SKILLS_PER_BOT} skill per pegawai sudah tercapai.")
+    # The 30-item budget is for instructions the owner writes; the employee package ships many read-only templates.
+    user_items = [i for i in existing_list if i.get("source") == "user"]
+    if len(user_items) >= MAX_SKILLS_PER_BOT:
+        raise ApiError(422, f"Batas maksimal {MAX_SKILLS_PER_BOT} cara kerja buatan Anda per pegawai sudah tercapai.")
 
     outcome = await asyncio.to_thread(_scan_staged_skill, skill)
     if outcome.verdict == "dangerous":

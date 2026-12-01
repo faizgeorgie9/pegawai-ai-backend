@@ -26,6 +26,8 @@ def creds(monkeypatch):
     monkeypatch.setattr(config, "GOOGLE_CLIENT_SECRET", "gsecret")
     monkeypatch.setattr(config, "CONNECTIONS_KEY", Fernet.generate_key().decode())
     monkeypatch.setattr(config, "PUBLIC_BASE_URL", "http://localhost:5173")
+    monkeypatch.setattr(config, "TIKTOK_CLIENT_KEY", "")
+    monkeypatch.setattr(config, "TIKTOK_CLIENT_SECRET", "")
 
 
 def uid():
@@ -54,6 +56,8 @@ async def connect_google(user, provider="gdrive", scope=DRIVE_SCOPE):
     with respx.mock:
         respx.post(connections.GOOGLE_TOKEN).respond(json=google_ok(scope))
         respx.get(connections.GOOGLE_USERINFO).respond(json={"email": "owner@example.com"})
+        if provider == "youtube":
+            respx.get(connections.YOUTUBE_CHANNELS).respond(json={"items": [{"id": "UC1", "snippet": {"title": "Colorbox"}}]})
         return await connections.callback(user, "google", {"code": "c1", "state": state})
 
 
@@ -87,7 +91,8 @@ async def test_list_states_and_start_refuses_when_not_configured(db):
     u = uid()
     config.GOOGLE_CLIENT_SECRET = ""  # the autouse fixture restores it
     got = {c["provider"]: c["status"] for c in await connections.list_all(u)}
-    assert got == {"gdrive": "not_configured", "gmail": "not_configured"}
+    assert got == {"gdrive": "not_configured", "gmail": "not_configured", "youtube": "not_configured",
+                   "instagram": "not_configured", "canva": "not_configured", "tiktok": "not_configured"}
     with pytest.raises(ApiError) as e:
         await connections.start(u, "gdrive")
     assert e.value.status == 409 and "administrator" in e.value.message
@@ -124,6 +129,104 @@ async def test_google_consent_url_has_state_pkce_and_exact_scopes(db):
     gm = qs((await connections.start(u, "gmail"))["url"])
     assert gm["scope"].split() == ["openid", "email", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly",
                               "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"]
+
+
+# ---------- K7: YouTube and TikTok ----------
+
+def test_youtube_and_tiktok_are_offered_with_the_right_scopes(monkeypatch):
+    async def q(*_a, **_k):
+        return []
+    async def q1(*_a, **_k):
+        return None
+    async def ex(*_a, **_k):
+        return None
+    monkeypatch.setattr(connections.db, "q", q)
+    monkeypatch.setattr(connections.db, "q1", q1)
+    monkeypatch.setattr(connections.db, "ex", ex)
+
+    got = {c["provider"]: c for c in asyncio.run(connections.list_all("u1"))}
+    assert got["youtube"]["status"] == "disconnected"  # google client + storage key are configured
+    assert got["tiktok"]["status"] == "not_configured"
+    assert got["youtube"]["redirect_uri"] == "http://localhost:5173/bff/api/connections/google/callback"
+    assert got["tiktok"]["redirect_uri"] == "http://localhost:5173/bff/api/connections/tiktok/callback"
+    assert {i["env"] for i in got["tiktok"]["setup"]} == {"TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "CONNECTIONS_KEY"}
+
+    yt = qs(asyncio.run(connections.start("u1", "youtube"))["url"])
+    assert yt["client_id"] == "gid" and yt["redirect_uri"] == "http://localhost:5173/bff/api/connections/google/callback"
+    assert yt["scope"].split() == ["openid", "email", connections.YOUTUBE_SCOPE]  # upload only, never the full youtube scope
+    assert yt["access_type"] == "offline" and yt["code_challenge_method"] == "S256"
+
+    with pytest.raises(ApiError) as e:
+        asyncio.run(connections.start("u1", "tiktok"))
+    assert e.value.status == 409 and "administrator" in e.value.message
+
+    monkeypatch.setattr(config, "TIKTOK_CLIENT_KEY", "tk-key")
+    monkeypatch.setattr(config, "TIKTOK_CLIENT_SECRET", "tk-secret")
+    tt = qs(asyncio.run(connections.start("u1", "tiktok"))["url"])
+    assert tt["client_key"] == "tk-key" and tt["scope"] == "user.info.basic,video.upload"
+    assert tt["redirect_uri"] == "http://localhost:5173/bff/api/connections/tiktok/callback" and len(tt["state"]) >= 40
+
+
+def test_youtube_and_tiktok_callbacks_store_the_visible_name(monkeypatch):
+    now = datetime.now(timezone.utc) + timedelta(minutes=5)
+    pending = {"provider": "youtube"}
+    inserted: list[tuple] = []
+
+    async def q1(sql, *_p):
+        if "delete from oauth_states" in " ".join(sql.lower().split()):
+            return {"provider": pending["provider"], "user_id": "u1", "verifier": "ver", "expires_at": now}
+        return None
+
+    async def ex(sql, *params):
+        if "insert into connections" in " ".join(sql.lower().split()):
+            inserted.append(params)
+
+    monkeypatch.setattr(connections.db, "q1", q1)
+    monkeypatch.setattr(connections.db, "ex", ex)
+
+    with respx.mock(assert_all_called=True) as mock:
+        mock.post(connections.GOOGLE_TOKEN).respond(200, json=google_ok(f"openid {connections.YOUTUBE_SCOPE}"))
+        mock.get(connections.GOOGLE_USERINFO).respond(200, json={"email": "owner@example.com"})
+        mock.get(connections.YOUTUBE_CHANNELS).respond(200, json={"items": [{"id": "UC9", "snippet": {"title": "Colorbox Official"}}]})
+        url = asyncio.run(connections.callback("u1", "google", {"code": "c", "state": "s"}))
+    assert "connect=ok" in url and "app=youtube" in url
+    assert inserted[0][1] == "youtube" and inserted[0][6] == "Colorbox Official"  # account = channel title
+    assert inserted[0][7] == json.dumps({"channel_id": "UC9", "channel_title": "Colorbox Official"})
+
+    pending["provider"] = "tiktok"
+    monkeypatch.setattr(config, "TIKTOK_CLIENT_KEY", "tk-key")
+    monkeypatch.setattr(config, "TIKTOK_CLIENT_SECRET", "tk-secret")
+    with respx.mock(assert_all_called=True) as mock:
+        mock.post(connections.TIKTOK_TOKEN).respond(200, json={
+            "access_token": "tt-at", "refresh_token": "tt-rt", "expires_in": 3600,
+            "open_id": "open-1", "scope": "user.info.basic,video.upload",
+        })
+        mock.get(connections.TIKTOK_USERINFO).respond(200, json={"data": {"user": {"username": "colorbox.id", "display_name": "Colorbox"}}})
+        url = asyncio.run(connections.callback("u1", "tiktok", {"code": "c", "state": "s"}))
+    assert "connect=ok" in url and "app=tiktok" in url
+    assert inserted[1][1] == "tiktok" and inserted[1][6] == "@colorbox.id"
+    assert set(inserted[1][5]) == {"user.info.basic", "video.upload"}  # the granted scope is what is stored
+
+
+def test_tiktok_refresh_rotates_the_stored_refresh_token(monkeypatch):
+    row = {"access_enc": connections.encrypt("old-at"), "refresh_enc": connections.encrypt("old-rt"),
+           "expires_at": datetime.now(timezone.utc) - timedelta(minutes=1), "status": "connected"}
+    saved: dict = {}
+
+    async def q1(_sql, *_p):
+        return dict(row)
+
+    async def ex(_sql, access_enc, _exp, refresh_enc, _uid, _provider):
+        saved.update(access=connections.decrypt(access_enc), refresh=connections.decrypt(refresh_enc))
+
+    monkeypatch.setattr(connections.db, "q1", q1)
+    monkeypatch.setattr(connections.db, "ex", ex)
+    with respx.mock(assert_all_called=True) as mock:
+        mock.post(connections.TIKTOK_TOKEN).respond(200, json={
+            "access_token": "new-at", "refresh_token": "new-rt", "expires_in": 3600,
+        })
+        tok = asyncio.run(connections.access_token("u1", "tiktok"))
+    assert tok == "new-at" and saved == {"access": "new-at", "refresh": "new-rt"}
 
 
 # ---------- callback: state ----------
@@ -257,11 +360,14 @@ async def test_disconnect_revokes_and_deletes_unless_the_other_google_connection
     u = uid()
     await connect_google(u, "gdrive")
     await connect_google(u, "gmail", GMAIL_SCOPE)
+    await connect_google(u, "youtube", f"openid {connections.YOUTUBE_SCOPE}")
     with respx.mock:
         revoke = respx.post(connections.GOOGLE_REVOKE).respond(200)
         await connections.disconnect(u, "gdrive")
-        assert not revoke.called  # Gmail still uses the same Google grant
+        assert not revoke.called  # Gmail and YouTube still use the same Google grant
         await connections.disconnect(u, "gmail")
+        assert not revoke.called
+        await connections.disconnect(u, "youtube")
         assert revoke.called and parse_qs(revoke.calls[0].request.content.decode())["token"] == ["rt-1"]
     assert not await db.q1("select 1 from connections where user_id = %s", u)
     with respx.mock:  # unreachable provider: tokens are still deleted

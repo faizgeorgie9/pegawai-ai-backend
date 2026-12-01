@@ -91,3 +91,26 @@ describe('CustomSkills list reads', () => {
     expect((screen.getByRole('switch', { name: 'Aktifkan Jadwal otomatis' }) as HTMLInputElement).checked).toBe(true)
   })
 })
+
+describe('CustomSkills 30-item limit', () => {
+  const many = (source: SkillFile['source']): SkillFileList => ({
+    items: Array.from({ length: 30 }, (_, i) => ({ ...skill(`cara-kerja-${i}`, true), source })),
+    can_edit: true,
+  })
+
+  it('ignores read-only package templates when deciding the list is full', async () => {
+    h.skillFiles.mockReset()
+    h.skillFiles.mockResolvedValueOnce(many('template'))
+    render(<CustomSkills slug="siti" canEdit />)
+    expect(((await screen.findByRole('button', { name: 'Tambah cara kerja' })) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByText(/Batas 30 cara kerja/)).toBeNull()
+  })
+
+  it('disables adding at 30 instructions the owner wrote', async () => {
+    h.skillFiles.mockReset()
+    h.skillFiles.mockResolvedValueOnce(many('user'))
+    render(<CustomSkills slug="siti" canEdit />)
+    expect(((await screen.findByRole('button', { name: 'Tambah cara kerja' })) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Batas 30 cara kerja buatan Anda/)).toBeTruthy()
+  })
+})

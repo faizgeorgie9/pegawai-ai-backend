@@ -109,7 +109,8 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
 
   const items = [...(list?.items ?? [])].sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.updated_at - a.updated_at)
   const allowed = canEdit && (list?.can_edit ?? true)
-  const full = items.length >= MAX_ITEMS
+  // The 30-item budget is the owner's own instructions; the employee package ships read-only templates on top.
+  const full = items.filter((s) => s.source === 'user').length >= MAX_ITEMS
 
   const clearRowErr = (name: string) => setRowErr((m) => ({ ...m, [name]: '' }))
 
@@ -186,7 +187,7 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
       </header>
       <p className="quiet cs-intro">Tulis atau unggah petunjuk langkah demi langkah. Pegawai langsung memakainya di percakapan berikutnya.</p>
       {!allowed && <p className="note-box cs-note">Hanya pemilik yang bisa mengubah cara kerja khusus. Anda bisa melihat isinya.</p>}
-      {allowed && full && <p className="quiet cs-limit">Batas 30 cara kerja tercapai. Hapus yang tidak dipakai.</p>}
+      {allowed && full && <p className="quiet cs-limit">Batas 30 cara kerja buatan Anda tercapai. Hapus yang tidak dipakai.</p>}
 
       {loading && !list && <Loading text="Memuat cara kerja khusus..." shape="lines" rows={3} />}
       {error && !list && (

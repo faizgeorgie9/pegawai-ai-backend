@@ -359,6 +359,27 @@ async def test_max_30_skills_limit_enforced(skill_env):
         assert "30" in over.json()["error"]
 
 
+@pytest.mark.anyio
+async def test_template_package_does_not_consume_the_owner_limit(skill_env):
+    """Karyawan-AI packages ship many read-only templates; only the owner's own instructions count toward 30."""
+    now = datetime.now(timezone.utc)
+    for i in range(skill_files.MAX_SKILLS_PER_BOT):
+        name = f"tpl-{i}"
+        skill_env["state"]["skill_files"][("siti", name)] = {
+            "id": f"siti:{name}", "user_id": "default", "bot_id": "siti", "name": name,
+            "description": "Template paket", "category": "umum", "bytes": 120, "updated_at": now,
+            "scan": "safe", "enabled": True, "source": "template", "scan_findings": [],
+        }
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        res = await c.post(
+            "/api/agents/siti/skill-files",
+            json={"content": _skill_md("buatan-sendiri", "Panduan milik pemilik toko.")},
+            headers=skill_env["hdr"]("default"),
+        )
+        assert res.status_code == 201
+        assert res.json()["source"] == "user"
+
+
 # ==============================================================================
 # 3. ISOLATION (CROSS-AGENT, CROSS-TENANT, NON-ADMIN READ-ONLY)
 # ==============================================================================
