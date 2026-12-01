@@ -11,7 +11,8 @@
     "logos": "node scripts/gen-app-logos-extra.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
-    "check:size": "size-limit"
+    "check:size": "size-limit",
+    "e2e:real": "playwright test --config=playwright.real.config.ts"
   },
   "dependencies": {
     "@iconify-json/devicon": "1.2.82",
