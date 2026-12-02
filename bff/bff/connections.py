@@ -25,6 +25,8 @@ GOOGLE_USERINFO = "https://openidconnect.googleapis.com/v1/userinfo"
 INSTAGRAM_AUTH = "https://www.instagram.com/oauth/authorize"
 INSTAGRAM_TOKEN = "https://api.instagram.com/oauth/access_token"
 INSTAGRAM_GRAPH = "https://graph.instagram.com"
+FB_AUTH = "https://www.facebook.com/v21.0/dialog/oauth"
+FB_GRAPH = "https://graph.facebook.com/v21.0"
 
 CANVA_AUTH = "https://www.canva.com/api/oauth/authorize"
 CANVA_TOKEN = "https://api.canva.com/rest/v1/oauth/token"
@@ -179,6 +181,16 @@ async def start(user_id: str, provider: str) -> dict:
                 _hash(state), user_id, provider, verifier, _now() + STATE_TTL)
     cid, _ = _client_creds(provider)
     if fam == "instagram":
+        if config.INSTAGRAM_LOGIN_CONFIG_ID:
+            q = {
+                "client_id": cid,
+                "redirect_uri": redirect_uri(provider),
+                "response_type": "code",
+                "config_id": config.INSTAGRAM_LOGIN_CONFIG_ID,
+                "override_default_response_type": "true",
+                "state": state,
+            }
+            return {"url": f"{FB_AUTH}?{urlencode(q)}"}
         q = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code",
              "scope": ",".join(scopes), "state": state}
         return {"url": f"{INSTAGRAM_AUTH}?{urlencode(q)}"}
@@ -275,9 +287,65 @@ async def _exchange_google(provider: str, code: str, verifier: str) -> dict:
             "scopes": (d.get("scope") or "").split(), "account": account, "meta": meta}
 
 
+async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, secret: str) -> dict:
+    """Exchange OAuth code from Meta Unified Login / Facebook Login for Business and resolve linked IG Business account."""
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
+        r = await c.get(f"{FB_GRAPH}/oauth/access_token", params={
+            "client_id": cid, "client_secret": secret,
+            "redirect_uri": redirect_uri(provider), "code": clean_code,
+        })
+        if r.status_code != 200 or not r.json().get("access_token"):
+            raise ApiError(502, "exchange", reason="exchange")
+        short = r.json()
+        ll = await c.get(f"{FB_GRAPH}/oauth/access_token", params={
+            "grant_type": "fb_exchange_token", "client_id": cid,
+            "client_secret": secret, "fb_exchange_token": short["access_token"],
+        })
+        long_data = ll.json() if ll.status_code == 200 and ll.json().get("access_token") else short
+        tok = long_data["access_token"]
+        pages_resp = await c.get(f"{FB_GRAPH}/me/accounts", params={
+            "fields": "id,name,instagram_business_account{id,username,name}",
+            "access_token": tok,
+        })
+        if pages_resp.status_code != 200:
+            raise ApiError(502, "exchange", reason="exchange")
+        pages = pages_resp.json().get("data") or []
+        ig_acct: dict | None = None
+        page_id = ""
+        for page in pages:
+            if isinstance(page, dict) and isinstance(page.get("instagram_business_account"), dict):
+                ig_acct = page["instagram_business_account"]
+                page_id = str(page.get("id") or "")
+                break
+        if not ig_acct or not ig_acct.get("id"):
+            raise ApiError(
+                422,
+                "Belum ada akun Instagram Bisnis/Kreator yang terhubung ke Halaman Facebook Anda.",
+                reason="personal",
+            )
+        ig_id = str(ig_acct["id"])
+        username = str(ig_acct.get("username") or "").lstrip("@")
+    return {
+        "access": tok,
+        "refresh": None,
+        "expires_at": _expiry(long_data) or (_now() + timedelta(days=60)),
+        "scopes": list(PROVIDERS[provider][1]),
+        "account": f"@{username}" if username else ig_id,
+        "meta": {
+            "ig_user_id": ig_id,
+            "username": username,
+            "account_type": "BUSINESS",
+            "api_mode": "facebook_graph",
+            "page_id": page_id,
+        },
+    }
+
+
 async def _exchange_instagram(provider: str, code: str) -> dict:
     cid, secret = _client_creds(provider)
     clean_code = code.removesuffix("#_")
+    if config.INSTAGRAM_LOGIN_CONFIG_ID:
+        return await _exchange_instagram_unified(provider, clean_code, cid, secret)
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
         r = await c.post(INSTAGRAM_TOKEN, data={
             "client_id": cid, "client_secret": secret, "grant_type": "authorization_code",
@@ -418,6 +486,10 @@ async def _refresh_google(user_id: str, provider: str, row: dict) -> str:
 
 async def _refresh_instagram(user_id: str, provider: str, row: dict) -> str:
     tok = decrypt(row["access_enc"])
+    raw_meta = row.get("meta")
+    meta = json.loads(raw_meta) if isinstance(raw_meta, str) and raw_meta else (raw_meta if isinstance(raw_meta, dict) else {})
+    if meta.get("api_mode") == "facebook_graph":
+        return tok
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
             r = await c.get(f"{INSTAGRAM_GRAPH}/refresh_access_token", params={"grant_type": "ig_refresh_token", "access_token": tok})
