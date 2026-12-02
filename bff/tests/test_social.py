@@ -314,3 +314,30 @@ async def test_instagram_unified_login_oauth_and_publish(r2_env, monkeypatch):
             mock.get(f"{social.FB_GRAPH}/media_u99").respond(200, json={"permalink": "https://instagram.com/p/unified"})
             msg = await social.publish_post_now("user_a", {"draft_id": draft["id"]})
         assert "https://instagram.com/p/unified" in msg
+
+
+@pytest.mark.anyio
+async def test_instagram_facebook_scope_mode(r2_env, monkeypatch):
+    monkeypatch.setattr(config, "INSTAGRAM_LOGIN_MODE", "facebook")
+    monkeypatch.setattr(config, "INSTAGRAM_LOGIN_CONFIG_ID", "")
+    hdr_a = r2_env["hdr"]("user_a")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        r_start = await client.post("/api/connections/instagram/start", headers=hdr_a)
+        assert r_start.status_code == 200
+        start_url = r_start.json()["url"]
+        qs = parse_qs(urlsplit(start_url).query)
+        assert "pages_show_list" in qs["scope"][0]
+        assert "config_id" not in qs
+        st = qs["state"][0]
+
+        with respx.mock(assert_all_called=True) as mock:
+            mock.get(f"{connections.FB_GRAPH}/oauth/access_token").respond(200, json={"access_token": "fb_scope_tok"})
+            mock.get(f"{connections.FB_GRAPH}/debug_token").respond(200, json={"data": {"granular_scopes": []}})
+            mock.get(f"{connections.FB_GRAPH}/me/businesses").respond(200, json={"data": []})
+            mock.get(f"{connections.FB_GRAPH}/me/accounts").respond(
+                200,
+                json={"data": [{"id": "page_9", "name": "Biz Page", "instagram_business_account": {"id": "ig_999", "username": "izz_fbr"}}]},
+            )
+            r_cb = await client.get(f"/api/connections/instagram/callback?code=fb_c2&state={st}", follow_redirects=False)
+        assert r_cb.status_code == 303 and "connect=ok&app=instagram" in r_cb.headers["location"]
+        assert r2_env["state"]["connections"][("user_a", "instagram")]["account"] == "@izz_fbr"
