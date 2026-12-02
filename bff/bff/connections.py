@@ -303,28 +303,51 @@ async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, 
         })
         long_data = ll.json() if ll.status_code == 200 and ll.json().get("access_token") else short
         tok = long_data["access_token"]
-        pages_resp = await c.get(f"{FB_GRAPH}/me/accounts", params={
-            "fields": "id,name,instagram_business_account{id,username,name}",
-            "access_token": tok,
-        })
-        if pages_resp.status_code != 200:
-            raise ApiError(502, "exchange", reason="exchange")
-        pages = pages_resp.json().get("data") or []
-        ig_acct: dict | None = None
+        ig_id = ""
+        username = ""
         page_id = ""
-        for page in pages:
-            if isinstance(page, dict) and isinstance(page.get("instagram_business_account"), dict):
-                ig_acct = page["instagram_business_account"]
-                page_id = str(page.get("id") or "")
-                break
-        if not ig_acct or not ig_acct.get("id"):
+
+        # Unified Login (SUAT) grants IG account IDs directly in debug_token.granular_scopes without requiring pages_show_list.
+        dbg_resp = await c.get(f"{FB_GRAPH}/debug_token", params={
+            "input_token": tok,
+            "access_token": f"{cid}|{secret}",
+        })
+        if dbg_resp.status_code == 200:
+            g_scopes = (dbg_resp.json().get("data") or {}).get("granular_scopes") or []
+            for gs in g_scopes:
+                if isinstance(gs, dict) and str(gs.get("scope") or "").startswith("instagram_") and gs.get("target_ids"):
+                    ig_id = str(gs["target_ids"][0])
+                    break
+            if ig_id:
+                ig_resp = await c.get(f"{FB_GRAPH}/{ig_id}", params={"fields": "id,username,name", "access_token": tok})
+                if ig_resp.status_code == 200:
+                    ig_j = ig_resp.json()
+                    ig_id = str(ig_j.get("id") or ig_id)
+                    username = str(ig_j.get("username") or "").lstrip("@")
+
+        if not ig_id:
+            pages_resp = await c.get(f"{FB_GRAPH}/me/accounts", params={
+                "fields": "id,name,instagram_business_account{id,username,name}",
+                "access_token": tok,
+            })
+            if pages_resp.status_code != 200:
+                raise ApiError(502, "exchange", reason="exchange")
+            pages = pages_resp.json().get("data") or []
+            for page in pages:
+                if isinstance(page, dict) and isinstance(page.get("instagram_business_account"), dict):
+                    ig_acct = page["instagram_business_account"]
+                    if ig_acct.get("id"):
+                        ig_id = str(ig_acct["id"])
+                        username = str(ig_acct.get("username") or "").lstrip("@")
+                        page_id = str(page.get("id") or "")
+                        break
+
+        if not ig_id:
             raise ApiError(
                 422,
-                "Belum ada akun Instagram Bisnis/Kreator yang terhubung ke Halaman Facebook Anda.",
+                "Belum ada akun Instagram Bisnis/Kreator yang dibagikan pada izin aplikasi.",
                 reason="personal",
             )
-        ig_id = str(ig_acct["id"])
-        username = str(ig_acct.get("username") or "").lstrip("@")
     return {
         "access": tok,
         "refresh": None,
