@@ -34,10 +34,19 @@ def _infer_reason(intent: str, status: str) -> str:
     return "other" if status == "needs_human" else ""
 
 
-def _publish_handover(cid: str, state: str) -> None:
+def _publish_handover(user_id: str, conv: dict[str, Any]) -> None:
+    """SSE `handover` frame for the owner only: the payload names the customer, so it never goes on
+    the shared `*` stream that every tenant's browser subscribes to."""
     try:
         from .engine import hub
-        hub.publish("*", "handover", {"id": cid, "state": state})
+        hub.publish(f"user:{user_id}", "handover", {
+            "conversation_id": str(conv.get("id") or ""),
+            "state": str(conv.get("state") or "bot"),
+            "reason": str(conv.get("reason") or ""),
+            "customer": str(conv.get("customer") or "Pelanggan"),
+            "bot_id": str(conv.get("bot_id") or ""),
+            "at": datetime.now(timezone.utc).isoformat(),
+        })
     except Exception:
         pass
 
@@ -84,7 +93,8 @@ async def sync_from_message(
                 "UPDATE whatsapp_handovers SET customer = COALESCE(NULLIF(%s, ''), customer), updated_at = now() WHERE id = %s",
                 cust, cid,
             )
-            _publish_handover(cid, "human")
+            row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
+            _publish_handover(user_id, _conv_view(row or {**existing, "customer": cust, "state": "human"}))
             return
         new_state = "needs_human"
         reason = _infer_reason(intent, status)
@@ -117,7 +127,8 @@ async def sync_from_message(
         cid, user_id, sender, cust, bot_id if bot_id != "human" else "siti",
         new_state, reason, taken_by, resume_at,
     )
-    _publish_handover(cid, new_state)
+    row = await db.q1("SELECT * FROM whatsapp_handovers WHERE id = %s AND user_id = %s", cid, user_id)
+    _publish_handover(user_id, _conv_view(row or {"id": cid, "state": new_state, "reason": reason, "customer": cust, "bot_id": bot_id}))
 
 
 async def _ensure_backfilled(user_id: str) -> None:
@@ -150,7 +161,20 @@ async def _ensure_backfilled(user_id: str) -> None:
         )
 
 
+async def _expire_due(user_id: str) -> None:
+    """A staff takeover ends by itself at `resume_at`: put those conversations back to the bot and announce it.
+    The queue is read at least once a minute by an open app, so the state change and its event arrive without a click."""
+    rows = await db.q(
+        "UPDATE whatsapp_handovers SET state = 'bot', reason = '', taken_by = '', resume_at = NULL, since = now(), updated_at = now() "
+        "WHERE user_id = %s AND state = 'human' AND resume_at IS NOT NULL AND resume_at <= now() RETURNING *",
+        user_id,
+    )
+    for r in rows or []:
+        _publish_handover(user_id, _conv_view(r))
+
+
 async def _load_enriched(user_id: str) -> list[dict[str, Any]]:
+    await _expire_due(user_id)
     await _ensure_backfilled(user_id)
     rows = await db.q(
         """
@@ -273,8 +297,9 @@ async def takeover(user_id: str, cid: str, *, staff_name: str = "Staf") -> dict[
         """,
         (staff_name or "Staf").strip(), resume_at, cid, user_id,
     )
-    _publish_handover(cid, "human")
-    return await get_conversation(user_id, cid)
+    conv = await get_conversation(user_id, cid)
+    _publish_handover(user_id, conv)
+    return conv
 
 
 async def hand_back(user_id: str, cid: str) -> dict[str, Any]:
@@ -291,5 +316,6 @@ async def hand_back(user_id: str, cid: str) -> dict[str, Any]:
         """,
         cid, user_id,
     )
-    _publish_handover(cid, "bot")
-    return await get_conversation(user_id, cid)
+    conv = await get_conversation(user_id, cid)
+    _publish_handover(user_id, conv)
+    return conv

@@ -1,0 +1,167 @@
+# config.yaml | TEC-02 Web & App Developer | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: TEC-02
+role_name: Web & App Developer
+division: "08. Technology"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default TEC-02-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/sistem)
+
+model_tier: Advanced Reasoning       # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  solution_planning:        { tier: Advanced Reasoning, reasoning_effort: medium }
+  coding_and_automation:    { tier: Advanced Reasoning, reasoning_effort: high }
+  debugging:                { tier: Advanced Reasoning, reasoning_effort: high }
+  screenshot_error_reading: { tier: Multimodal, reasoning_effort: low }
+  release_and_docs:         { tier: Balanced, reasoning_effort: medium }
+  quick_qna:                { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # screenshot, PDF, CSV/Excel, teks chat. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: code_sandbox               # menulis & menjalankan kode/uji terpisah dari sistem klien. [PERLU VERIFIKASI BE]
+    permission: execute
+    network_access: "hanya ke layanan uji yang disetujui"
+  - name: code_repository            # GitHub/GitLab atau setara. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: "write ke cabang kerja saja"
+    merge_to_main: approval_required
+    credentials: "{{ENV:CODE_REPO_TOKEN}}"
+  - name: google_sheets              # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: "write ke salinan uji"
+    live_write: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: automation_platform        # Make/Zapier/n8n/Apps Script atau setara. [PERLU VERIFIKASI BE]
+    permission: write
+    default_state: "off_or_test_mode"
+    activate: approval_required
+    credentials: "{{ENV:AUTOMATION_PLATFORM_TOKEN}}"
+  - name: database                   # [PERLU VERIFIKASI BE]
+    test_permission: read_write
+    live_permission: read
+    live_write: approval_required
+    live_delete: human_only
+    credentials: "{{ENV:DATABASE_URL_TEST}}"
+  - name: hosting_deploy             # [PERLU VERIFIKASI BE]
+    permission: approval_required    # per rilis; jika tidak diberikan, checklist diserahkan ke PIC teknis
+    credentials: "{{ENV:HOSTING_DEPLOY_TOKEN}}"
+  - name: error_logs                 # catatan kejadian otomasi/aplikasi. [PERLU VERIFIKASI BE]
+    permission: read
+    redact_personal_data: true
+  - name: business_connectors        # CRM, POS, booking, marketplace seller API, ekspedisi, WhatsApp Business API. [PERLU VERIFIKASI BE] per konektor
+    permission: read
+    write_permission: "hanya lewat otomasi yang sudah disetujui"
+    credentials: "{{ENV:BUSINESS_CONNECTOR_TOKENS}}"
+  - name: secret_store               # agent memakai, tidak bisa membaca isi. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: document_generator         # panduan & checklist sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # memori proyek. [PERLU VERIFIKASI BE]
+    permission: read_write
+    never_store: [password, token, api_key, otp, pin, nomor_kartu, data_pribadi_dari_log]
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; payload minimal; tanpa rahasia"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: cek_rutin_otomasi
+        schedule: "{{ritme_cek_otomasi}}"   # default: Senin 09.00 WIB
+        skill: error-troubleshoot-report
+
+blocked_tools:                       # tidak pernah diberikan ke TEC-02
+  - bank_transfer
+  - payment_gateway_payout
+  - ewallet_send
+  - user_admin_management            # memberi/mengubah hak akses admin/pemilik
+  - purchase_or_subscription
+  - production_data_delete
+  - whatsapp_customer_chat           # percakapan pelanggan milik CS-01
+
+allowed_kb:
+  - profil_brand
+  - daftar_aplikasi_yang_dipakai
+  - contoh_data_dan_file_export      # disamarkan bila berisi data pribadi
+  - alur_kerja_saat_ini
+  - dokumentasi_dan_kode_sistem
+  - aset_brand
+  - rencana_solusi_dan_panduan_teknis
+  - daftar_akses_tanpa_password
+  - definisi_angka_dashboard         # dari FIN-01/OPS-03/MKT-01 via handoff
+  - laporan_role_lain                # brief teknis yang dikirim role lain
+
+denied_kb:
+  - laporan_keuangan_detail
+  - buku_kas_dan_mutasi_bank
+  - slip_gaji_per_orang
+  - data_pribadi_karyawan
+  - data_kandidat
+  - kontrak_karyawan
+  - rekam_medis
+  - percakapan_pelanggan_mentah
+  - kredensial_password_pin_otp
+  - nomor_kartu_dan_rekening
+
+can_access_finance: false             # dashboard keuangan memakai data agregat/contoh dari FIN-01 atau sambungan baca saja yang disetujui pemilik
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_TEC02}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01; TEC-02 hanya boleh merancang sambungan sistem ke WhatsApp usaha
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+dev_policy:
+  work_in_test_first: true
+  test_environment: "{{lingkungan_uji}}"            # default: salinan file/akun uji
+  required_test_cases: [normal, kosong, salah, dobel, gagal_sambung]
+  human_checkpoint_required_for: [pesan_ke_pelanggan, ubah_pesanan_stok_harga, menyentuh_uang]
+  failure_notification_to: "{{pic_teknis_manusia}}"
+  redact_personal_data_in_tests_logs_docs: true
+  release_window: "{{jam_rilis_aman}}"
+  post_release_watch: "{{masa_pantau_rilis}}"
+  docs_location: "{{lokasi_dokumentasi}}"
+  require_rollback_plan: true
+
+approval_required_actions:            # Level 2
+  - deploy_to_live_or_merge_to_main
+  - activate_automation_or_integration
+  - write_update_import_live_data
+  - connect_new_app_to_business_system
+  - automation_sending_messages_to_customers
+  - change_table_structure_used_by_other_roles
+  - send_technical_docs_to_external_vendor
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft/checklist
+  - delete_live_data_database_or_accounts
+  - grant_change_revoke_admin_access
+  - automation_moving_money_refund_payout
+  - purchase_subscription_domain_hosting_plugin_or_vendor_contract
+  - legal_privacy_policy_decision
+  - physical_device_work
+
+escalation:
+  technical_pic: "{{pic_teknis_manusia}}"
+  contact: "{{kontak_eskalasi}}"
+  max_failed_fix_attempts: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [TEC-01, CRE-02, CRE-03, CS-01, OPS-01, OPS-02, FIN-01, OPS-03, MKT-01, MKT-02, MKT-03, MKT-04, MGT-01, OPS-04]
+
+skills:
+  - system-solution-plan
+  - build-test-package
+  - error-troubleshoot-report
+  - release-handover-doc

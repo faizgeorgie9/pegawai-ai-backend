@@ -157,6 +157,7 @@ export interface Bot {
   provider: string
   effort: string // reasoning_effort, '' = follow the default
   channels?: { whatsapp: boolean } // K2; tidak ada = BFF belum mengirim, layar memakai isCsBot()
+  template_code: string // K8: package code ("CS-01") for an employee made from a package, else ''
 }
 export interface BotDetail extends Bot {
   persona: string
@@ -329,13 +330,57 @@ export interface ToolsIntegrationsResult {
     waiting?: boolean
   }[]
 }
+export interface TemplateSkill {
+  name: string
+  title: string
+  description: string
+}
+export interface TemplateField {
+  key: string
+  label: string
+  help: string
+  default: string
+}
+export interface TemplateSchedule {
+  id: string
+  title: string
+  when: string
+}
 export interface Template {
   id: string
+  kind: 'builtin' | 'package'
   name: string
   role: string
   team: string
   color: string
   description: string
+  // Karyawan-AI package fields; empty for a builtin template and for a BFF that predates the package list.
+  code: string
+  division: { id: string; name: string } | null
+  title: string
+  summary: string
+  skills: TemplateSkill[]
+  fields: TemplateField[]
+  channels: string[]
+  schedules: TemplateSchedule[]
+  approvals: string[]
+  human_only: string[]
+  knowledge: { allowed: string[]; denied: string[] }
+  model_tier: string
+  tools_unavailable: string[]
+}
+// Profil Bisnis (K8): filled once per account, read by every package employee.
+export interface BusinessProfileField {
+  key: string
+  label: string
+  help: string
+  required: boolean
+  default: string
+}
+export interface BusinessProfile {
+  values: Record<string, string>
+  fields: BusinessProfileField[]
+  complete: boolean
 }
 // Exact USD amount as the BFF formats it: `usd` is the exact decimal string, `label` the rounded text to show ("$0.50", "< $0.01").
 export interface Money {
@@ -673,13 +718,15 @@ export interface Attachment {
 export type SkillScan = 'safe' | 'caution' | 'dangerous'
 export interface SkillFile {
   name: string // ^[a-z0-9]+(-[a-z0-9]+)*$, the same as the folder name
+  title: string // plain owner-facing name for a builtin package skill; '' when the BFF does not send it
   description: string
   category: string // default "khusus"
   bytes: number
   updated_at: number // epoch seconds
   scan: SkillScan
   enabled: boolean
-  source: 'user' | 'template'
+  source: 'builtin' | 'user' | 'template'
+  can_edit: boolean | null // false for a package's builtin skill; null = the BFF does not say yet
 }
 export interface SkillFileList {
   items: SkillFile[]
@@ -922,6 +969,56 @@ const toEval = (r: Raw): Evaluation => ({
 })
 
 // ---- normalisers ----
+const strList = (x: unknown): string[] => (Array.isArray(x) ? x.map((v) => asStr(v)).filter(Boolean) : [])
+// A field default can still name another variable ({{kontak_eskalasi}}). The owner reads a phrase, never braces.
+const VAR_WORDS: Record<string, string> = {
+  brand_name: 'nama usaha',
+  brand_links: 'tautan usaha',
+  target_audience: 'pelanggan utama',
+  tone_preference: 'gaya bicara',
+  jam_operasional: 'jam operasional',
+  kontak_eskalasi: 'kontak eskalasi',
+  alat_halaman: 'alat halaman',
+  tim_pegawai_ai_aktif: 'tim Anda',
+  kode_instance: 'kode pegawai',
+  cakupan_instance: 'seluruh usaha',
+}
+const plainVar = (s: string): string => (s.includes('{{') ? s.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (_m, key: string) => VAR_WORDS[key] ?? 'mengikuti pengaturan usaha').replace(/\s+/g, ' ').trim() : s)
+// GET /templates predates K8: a reply without `kind` is the five builtin employees, not a package.
+const toTemplate = (r: Raw): Template => {
+  const division = r.division && typeof r.division === 'object' ? { id: asStr(r.division.id), name: asStr(r.division.name, asStr(r.division.id)) } : null
+  return {
+    id: asStr(r.id),
+    kind: r.kind === 'package' ? 'package' : 'builtin',
+    name: asStr(r.name),
+    role: asStr(r.role),
+    team: asStr(r.team),
+    color: asStr(r.color),
+    description: asStr(r.description ?? r.short),
+    code: asStr(r.code, asStr(r.id)),
+    division,
+    title: asStr(r.title, asStr(r.role)),
+    summary: asStr(r.summary, asStr(r.description ?? r.short)),
+    skills: list(r.skills).map((s) => ({ name: asStr(s.name), title: asStr(s.title, asStr(s.name)), description: asStr(s.description) })),
+    fields: list(r.fields).map((f) => ({ key: asStr(f.key), label: asStr(f.label, asStr(f.key)), help: asStr(f.help), default: plainVar(asStr(f.default)) })),
+    channels: strList(r.channels),
+    schedules: list(r.schedules).map((s) => ({ id: asStr(s.id), title: asStr(s.title), when: asStr(s.when) })),
+    approvals: strList(r.approvals),
+    human_only: strList(r.human_only),
+    knowledge: { allowed: strList(r.knowledge?.allowed), denied: strList(r.knowledge?.denied) },
+    model_tier: asStr(r.model_tier),
+    tools_unavailable: strList(r.tools_unavailable),
+  }
+}
+const toBusinessProfile = (r: Raw): BusinessProfile => {
+  const values: Record<string, string> = {}
+  if (r.values && typeof r.values === 'object') for (const [k, v] of Object.entries(r.values as Raw)) values[k] = plainVar(asStr(v))
+  return {
+    values,
+    fields: list(r.fields).map((f) => ({ key: asStr(f.key), label: asStr(f.label, asStr(f.key)), help: asStr(f.help), required: f.required === true, default: asStr(f.default) })),
+    complete: r.complete === true,
+  }
+}
 const toBot = (r: Raw): Bot => ({
   id: asStr(r.id),
   name: asStr(r.name, asStr(r.id)),
@@ -938,6 +1035,7 @@ const toBot = (r: Raw): Bot => ({
   provider: asStr(r.provider),
   effort: asStr(r.reasoning_effort),
   channels: r.channels && typeof r.channels === 'object' ? { whatsapp: (r.channels as Raw).whatsapp === true } : undefined,
+  template_code: asStr(r.template_code),
 })
 const toMoney = (r: Raw): Money => ({ usd: asStr(r.usd, '0'), label: asStr(r.label, '$0') })
 const toLimits = (r: Raw = {}): Limits => ({
@@ -1171,13 +1269,16 @@ const SCANS: SkillScan[] = ['safe', 'caution', 'dangerous']
 // An unknown scan reads as "caution": never show "safe" unless the BFF says so.
 const toSkillFile = (r: Raw): SkillFile => ({
   name: asStr(r.name),
+  title: asStr(r.title),
   description: asStr(r.description),
   category: asStr(r.category, 'khusus'),
   bytes: asNum(r.bytes),
   updated_at: epoch(r.updated_at),
   scan: SCANS.find((s) => s === r.scan) ?? 'caution',
   enabled: r.enabled === true,
-  source: r.source === 'template' ? 'template' : 'user',
+  // K8 source values are builtin|custom; the older R5 shapes were template|user. "custom" is an owner-written file.
+  source: r.source === 'builtin' ? 'builtin' : r.source === 'template' ? 'template' : 'user',
+  can_edit: typeof r.can_edit === 'boolean' ? r.can_edit : null,
 })
 const toSkillFileDetail = (r: Raw): SkillFileDetail => ({
   name: asStr(r.name),
@@ -1382,17 +1483,12 @@ export const api = {
   me: async () => toMe(await call<Raw>('GET', '/me')),
   plans: async () => list(await call('GET', '/plans')).map(toPlan),
   setPlan: (plan_id: string) => call<unknown>('PUT', '/me/plan', { plan_id }),
-  templates: async (): Promise<Template[]> =>
-    list(await call('GET', '/templates')).map((r) => ({
-      id: asStr(r.id),
-      name: asStr(r.name),
-      role: asStr(r.role),
-      team: asStr(r.team),
-      color: asStr(r.color),
-      description: asStr(r.description ?? r.short),
-    })),
+  templates: async (): Promise<Template[]> => list(await call('GET', '/templates')).map(toTemplate),
+  template: async (code: string): Promise<Template> => toTemplate(await call<Raw>('GET', `/templates/${enc(code)}`)),
+  businessProfile: async (): Promise<BusinessProfile> => toBusinessProfile(await call<Raw>('GET', '/business-profile')),
+  saveBusinessProfile: async (values: Record<string, string>): Promise<BusinessProfile> => toBusinessProfile(await call<Raw>('PUT', '/business-profile', { values })),
   bots: async () => list(await call('GET', '/bots')).map(toBot),
-  createBot: async (b: { name: string; role: string; team: string; color?: string; template?: string; persona?: string }) =>
+  createBot: async (b: { name: string; role: string; team: string; color?: string; template?: string; persona?: string; values?: Record<string, string> }) =>
     toBot(await call<Raw>('POST', '/bots', b)),
   bot: async (id: string): Promise<BotDetail> => {
     const r = await call<Raw>('GET', `/bots/${enc(id)}`)

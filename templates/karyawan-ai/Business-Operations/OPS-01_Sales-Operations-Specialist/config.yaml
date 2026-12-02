@@ -1,0 +1,148 @@
+# config.yaml | OPS-01 Sales Operations Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: OPS-01
+role_name: Sales Operations Specialist
+division: "05. Operations"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default OPS-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/outlet/kanal)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  listing_sync_check:        { tier: Balanced, reasoning_effort: medium }
+  listing_draft_new_product: { tier: Balanced, reasoning_effort: low }
+  order_change_request:      { tier: Advanced Reasoning, reasoning_effort: medium }  # menafsirkan kebijakan + dampak
+  order_status_crosscheck:   { tier: Balanced, reasoning_effort: medium }
+  sales_ops_recap:           { tier: Balanced, reasoning_effort: medium }
+  screenshot_or_receipt:     { tier: Multimodal, reasoning_effort: low }             # screenshot listing, foto nota/resi
+  quick_qna:                 { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV export marketplace, PDF katalog, screenshot, teks chat yang di-copy. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: web_fetch                  # baca listing publik di {{brand_links}}, tanpa login. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: marketplace_connector      # Shopee/Tokopedia/TikTok Shop/Lazada atau setara. [PERLU VERIFIKASI BE]
+    permission: read                 # order, status, listing
+    write_permission: approval_required   # update listing/harga disetujui/ketersediaan, ubah status order; per batch; tanpa hapus
+    credentials: "{{ENV:MARKETPLACE_TOKEN}}"
+  - name: website_store_connector    # toko online/website/CMS. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:STORE_TOKEN}}"
+  - name: pos_connector              # aplikasi kasir/POS outlet. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:POS_TOKEN}}"
+  - name: booking_connector          # portal reservasi/kalender layanan. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # ubah/reschedule booking
+    credentials: "{{ENV:BOOKING_TOKEN}}"
+  - name: google_sheets              # catatan order/booking/listing klien. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: courier_tracking           # cek resi publik/agregator. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: document_generator         # rekap & daftar kerja sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # catatan status internal, kartu tindakan, preferensi. [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: cek_order_harian
+        schedule: "{{jadwal_rekap_operasional}}"   # default: hari kerja 08.00 WIB
+        skill: order-status-crosscheck
+      - id: rekap_operasional_mingguan
+        schedule: "{{jadwal_rekap_operasional}}"   # default: Senin 08.30 WIB
+        skill: sales-ops-recap
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan
+  - daftar_harga_disetujui
+  - kebijakan_retur_pembatalan_reschedule
+  - sop_proses_order_booking
+  - daftar_kanal_dan_akun_toko       # nama toko/kanal, bukan kredensial
+  - daftar_cabang_outlet_dan_pic
+  - data_order_dan_booking
+  - data_ketersediaan_dari_ops02
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - laporan_keuangan
+  - data_hpp_dan_margin
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false             # status bayar hanya dibaca dari data order; pencocokan uang = FIN-01
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_OPS01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+operations_policy:
+  active_channels: "{{kanal_penjualan_aktif}}"
+  order_data_source: "{{sumber_data_order}}"
+  processing_deadline: "{{batas_waktu_proses}}"   # default: 2 hari kerja setelah dibayar
+  physical_tasks_owner: "{{pic_operasional}}"
+  price_source: daftar_harga_disetujui            # satu-satunya sumber harga
+  status_labels: [mendesak, perlu_dicek, aman, menunggu_keputusan]
+
+approval_required_actions:            # Level 2
+  - publish_or_update_listing_price_availability
+  - change_order_status
+  - cancel_order
+  - approve_return_or_exchange
+  - change_or_reschedule_booking
+  - send_coordination_message_to_external_party
+  - write_or_import_to_client_system_or_sheets
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - set_selling_price_discount_promo_voucher
+  - refund_or_any_money_decision
+  - policy_exception_return_or_cancellation
+  - marketplace_dispute_appeal_or_sanction
+  - delete_listing_product_or_account
+  - change_store_or_channel_account_settings
+  - reseller_agent_distributor_agreement
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CS-01, OPS-02, FIN-01, OPS-03, MKT-05, CRE-02, CRE-03, OPS-04, TEC-02, MGT-01]
+
+skills:
+  - listing-sync-check
+  - order-change-request
+  - order-status-crosscheck
+  - sales-ops-recap

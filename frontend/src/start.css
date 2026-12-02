@@ -70,3 +70,16 @@
     background: var(--ground);
   }
 }
+
+/* Package employees: the owner's own name, then the package's optional role fields. */
+.start-emp-fields { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; padding-left: var(--s-6); }
+.start-fields { min-width: 0; padding-left: var(--s-3); border-left: 2px solid var(--rule); }
+.start-fields .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.start-fields .field span { font-size: var(--t-small); }
+.start-fields .field input { min-height: 40px; }
+
+@media (max-width: 640px) {
+  .start-emp-fields { padding-left: 0; }
+  .start-fields { padding-left: var(--s-2); }
+  .start-fields .fields { grid-template-columns: minmax(0, 1fr); }
+}

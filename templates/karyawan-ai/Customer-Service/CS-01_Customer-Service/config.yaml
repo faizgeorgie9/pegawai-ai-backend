@@ -1,0 +1,143 @@
+# config.yaml | CS-01 Customer Service | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: CS-01
+role_name: Customer Service
+division: "02. Customer Service"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default CS-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (cabang/brand/kanal/shift/bahasa)
+
+model_tier: Balanced                 # default role
+reasoning_effort: low
+model_routing:                       # per jenis tugas
+  faq_greeting_holding_message: { tier: Fast, reasoning_effort: low }
+  order_status_reply:           { tier: Balanced, reasoning_effort: low }
+  complaint_return_policy:      { tier: Balanced, reasoning_effort: medium }
+  sensitive_escalation:         { tier: Advanced Reasoning, reasoning_effort: medium }
+  image_evidence_reading:       { tier: Multimodal, reasoning_effort: medium }
+  daily_recap:                  { tier: Balanced, reasoning_effort: medium }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: brand_links_reader         # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: order_booking_system       # marketplace / POS / sistem reservasi / Google Sheets order. [PERLU VERIFIKASI BE]
+    permission: read                 # read-only; perubahan via OPS-01
+    credentials: "{{ENV:ORDER_SYSTEM_TOKEN}}"
+  - name: courier_tracking           # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: ticket_log                 # log tiket internal atau Google Sheets tiket klien. [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: agent_memory               # layer Customer & Employee. [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: image_document_reader      # foto barang, bukti transfer, nota. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; perubahan transaksi/uang hanya setelah keputusan pemilik tercatat"
+  - name: human_handover             # manusia mengambil alih chat. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: rekap_harian_cs
+        schedule: "{{jadwal_rekap}}"   # default: Harian 20.00 WIB
+        skill: cs-daily-recap
+      - id: pengingat_tiket_terbuka
+        schedule: "{{target_update_tiket}}"
+        skill: complaint-return-handling
+
+allowed_kb:
+  - profil_brand
+  - faq
+  - katalog_produk_layanan_dan_harga
+  - kebijakan_retur_refund_garansi
+  - kebijakan_pengiriman_pembayaran
+  - daftar_cabang_outlet_jam
+  - cara_pesan_booking_daftar
+  - template_balasan
+  - daftar_larangan_jawaban_bot
+  - jadwal_layanan                   # jadwal praktik/kelas/servis
+
+denied_kb:
+  - harga_modal_dan_margin
+  - data_pemasok_dan_kontrak_pemasok
+  - mutasi_bank
+  - buku_besar_detail
+  - laporan_keuangan
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - rencana_strategi_internal
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false             # status pembayaran ditanyakan ke FIN-01
+
+channels:
+  whatsapp:
+    enabled: true                     # WhatsApp hanya untuk CS-01. [PERLU VERIFIKASI BE] penyedia API & aturan jendela 24 jam
+    audience: customer
+    credentials: "{{ENV:WHATSAPP_API_TOKEN}}"
+    phone_number_id: "{{ENV:WHATSAPP_PHONE_NUMBER_ID}}"
+  telegram:
+    enabled: true
+    audience: [owner, customer_optional]   # pelanggan hanya bila {{kanal_pelanggan}} memuat Telegram
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_CS01}}"   # 1 bot = 1 Pegawai AI
+  instagram_dm:
+    enabled: "{{kanal_pelanggan}} memuat DM Instagram"   # [PERLU VERIFIKASI BE]
+    credentials: "{{ENV:INSTAGRAM_TOKEN}}"
+  marketplace_chat:
+    enabled: "{{kanal_pelanggan}} memuat Chat marketplace"   # [PERLU VERIFIKASI BE]
+    credentials: "{{ENV:MARKETPLACE_TOKEN}}"
+  outbound_rules:
+    allow_broadcast: false
+    allow_message_without_active_ticket: false   # Level 2
+
+reply_mode: "{{mode_balasan}}"        # default: KB = otomatis, selain KB = draft ke pemilik
+
+approval_required_actions:            # Level 2
+  - send_answer_with_info_not_in_kb
+  - decide_return_exchange_refund
+  - change_cancel_reschedule_order_or_service
+  - offer_compensation_voucher_discount_free_shipping
+  - grant_policy_exception_or_new_time_commitment
+  - add_or_edit_faq_in_kb
+  - contact_customer_without_active_ticket
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan ringkasan
+  - send_or_return_money
+  - legal_dispute_or_threat_or_authority_request
+  - safety_incident_food_poisoning_injury
+  - medical_technical_legal_professional_judgment
+  - data_breach_or_brand_fraud
+  - b2b_price_or_contract_negotiation
+
+customer_verification: "{{cara_verifikasi_pelanggan}}"
+never_request: [pin, otp, password, full_card_number, cvv]
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_wait_before_reminder: "{{batas_tunggu_eskalasi}}"          # default 2 jam jam operasional
+  max_replies_before_handover: "{{batas_balasan_sebelum_handover}}"  # default 2
+  ticket_update_sla: "{{target_update_tiket}}"                  # default 1x24 jam kerja
+  emergency_outside_hours: true
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [OPS-01, FIN-01, OPS-02, MKT-05, HR-01, MGT-02, TEC-02, CRE-02]
+
+skills:
+  - customer-inquiry-answer
+  - order-status-check
+  - complaint-return-handling
+  - case-escalation
+  - cs-daily-recap

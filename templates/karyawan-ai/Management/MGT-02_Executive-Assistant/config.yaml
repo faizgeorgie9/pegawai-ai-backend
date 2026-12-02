@@ -1,0 +1,141 @@
+# config.yaml | MGT-02 Executive Assistant | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MGT-02
+role_name: Executive Assistant
+division: "01. Management"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MGT-02-01
+  scope: "{{cakupan_instance}}"      # default: Pemilik akun utama
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  inbox_triage_and_reply:      { tier: Balanced, reasoning_effort: medium }
+  scheduling_and_travel:       { tier: Balanced, reasoning_effort: medium }
+  sensitive_correspondence:    { tier: Advanced Reasoning, reasoning_effort: medium }
+  meeting_brief_minutes:       { tier: Balanced, reasoning_effort: medium }
+  daily_brief:                 { tier: Balanced, reasoning_effort: low }
+  quick_reminder_qna:          { tier: Fast, reasoning_effort: low }
+  image_document_reading:      { tier: Multimodal, reasoning_effort: medium }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: calendar                   # Google Calendar / Outlook sesuai {{akun_terhubung}}. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    delete_permission: denied
+    credentials: "{{ENV:CALENDAR_OAUTH_TOKEN}}"
+  - name: email                      # Gmail / Outlook sesuai {{akun_terhubung}}. [PERLU VERIFIKASI BE]
+    permission: read
+    label_permission: write          # melabeli tanpa menghapus
+    draft_permission: write          # draft di kotak keluar, tidak terkirim
+    send_permission: approval_required
+    delete_permission: denied
+    credentials: "{{ENV:EMAIL_OAUTH_TOKEN}}"
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: brief_harian
+        schedule: "{{waktu_brief_harian}}"   # default: hari kerja 07.30 WIB
+        skill: owner-daily-brief
+      - id: pengingat_acara
+        schedule: "{{pengingat_sebelum_acara}}"
+        skill: schedule-coordination
+  - name: web_search                 # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: document_image_reader      # PDF, foto undangan, screenshot jadwal. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: voice_transcription        # pesan suara / rekaman rapat. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+
+denied_tools:
+  - booking_and_payment_sites
+  - payment_gateway
+  - account_settings_admin
+
+allowed_kb:
+  - profil_brand
+  - daftar_kontak_penting
+  - template_email_pemilik
+  - info_usaha_untuk_balasan          # alamat, profil perusahaan, produk/layanan
+  - preferensi_perjalanan
+  - kalender_kegiatan_rutin
+  - laporan_role_lain                 # ringkasan yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi       # hanya email pengantar untuk diteruskan ke FIN-01
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - percakapan_pelanggan_mentah
+  - rekam_medis
+  - kredensial_dan_api_key
+  - password_dan_otp
+  - nomor_kartu_dan_rekening
+
+can_access_finance: false
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MGT02}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - send_email_on_behalf_of_owner
+  - send_accept_decline_change_cancel_invitation_with_others
+  - create_or_update_calendar_event   # kecuali perintah eksplisit lengkap untuk acara pribadi tanpa peserta lain
+  - send_minutes_to_participants
+  - forward_email_to_third_party
+  - bulk_archive_email
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft/info
+  - book_or_pay_travel_or_anything
+  - transfer_funds
+  - accept_or_reject_business_offer
+  - approve_contract_or_negotiate_price
+  - send_legal_tax_dispute_banking_government_or_hr_correspondence
+  - permanent_delete_email_or_event
+  - change_account_settings_or_share_access
+  - share_password_otp_card_or_account_number
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  urgent_message_window_hours: 24
+  max_reminders_before_escalation: 2
+  triggers:
+    - suspicious_message_transfer_or_credentials
+    - legal_threat_dispute_or_government_letter
+    - unresolved_critical_schedule_conflict
+    - user_requests_human
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [MGT-01, OPS-04, CS-01, FIN-01, MKT-05, MKT-04, HR-01, OPS-02, OPS-01, OPS-03, MKT-01, TEC-02, CRE-01]
+
+skills:
+  - schedule-coordination
+  - travel-itinerary
+  - inbox-triage-reply
+  - meeting-brief-minutes
+  - owner-daily-brief

@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -41,6 +41,7 @@ async def lifespan(app: FastAPI):
     await scheduler.recover()
     await kb.recover()
     await bots.adopt_sessions()
+    await packages.register_existing_privileges()
     cleaner = asyncio.create_task(db.cleanup_loop())
     sched = asyncio.create_task(scheduler.loop())
     async with bridge_app.mcp.session_manager.run():
@@ -200,8 +201,9 @@ def sse_response(gen) -> StreamingResponse:
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-async def _pump(key: str, q: asyncio.Queue, first=(), skip=None):
-    """Yield SSE frames for a hub queue: retry hint, first frames, live events, keepalive every 15 s."""
+async def _pump(key: str | tuple[str, ...], q: asyncio.Queue, first=(), skip=None):
+    """Yield SSE frames for a hub queue: retry hint, first frames, live events, keepalive every 15 s.
+    `key` may be several hub keys when one queue is subscribed to more than one (the account event stream)."""
     n = 0
     try:
         yield "retry: 3000\n\n"
@@ -221,7 +223,8 @@ async def _pump(key: str, q: asyncio.Queue, first=(), skip=None):
             if t == "done":
                 return
     finally:
-        hub.unsubscribe(key, q)
+        for k in (key if isinstance(key, tuple) else (key,)):
+            hub.unsubscribe(k, q)
 
 
 # ---------- health, account ----------
@@ -233,8 +236,11 @@ async def health():
 
 
 @api.get("/features")
-async def get_features():
+async def get_features(response: Response):
     """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
+    # Build capability, not a per-user permission: the same answer for every signed-in account. A short private
+    # cache is what K6 allows; the frontend still re-checks on a new tab or login.
+    response.headers["Cache-Control"] = "private, max-age=300"
     return {
         "output": True,
         "pelanggan": True,
@@ -283,6 +289,17 @@ async def set_plan(request: Request):
 @api.get("/templates")
 async def templates():
     return await bots.templates()
+
+
+@api.get("/business-profile")
+async def get_business_profile():
+    return await packages.business_profile(current_user())
+
+
+@api.put("/business-profile")
+async def put_business_profile(request: Request):
+    b = await body_of(request)
+    return await packages.save_business_profile(current_user(), b.get("values"), current_role())
 
 
 @api.get("/bots")
@@ -996,7 +1013,7 @@ async def connections_start(provider: str):
 @public.get("/connections/{family}/callback")
 async def connections_callback(family: str, request: Request):
     """OAuth providers send the browser here without our session header; the single-use state row names the user."""
-    if family not in {"google", "instagram", "canva"}:
+    if family not in {"google", "instagram", "canva", "tiktok"}:
         raise ApiError(404, "Tidak ditemukan")
     return RedirectResponse(await connections.callback(None, family, dict(request.query_params)), status_code=303)
 
@@ -1625,8 +1642,11 @@ async def thinking(session_id: str | None = None, group_id: str | None = None):
 
 @api.get("/events")
 async def events():
-    q = hub.subscribe("*")
-    return sse_response(_pump("*", q))
+    # The shared stream carries opaque status events only; handover frames with a customer name go to
+    # this account's own key, so another tenant's browser never receives them.
+    keys = ("*", f"user:{current_user()}")
+    q = hub.subscribe_many(*keys)
+    return sse_response(_pump(keys, q))
 
 
 @api.get("/office")
@@ -1674,6 +1694,12 @@ async def get_master_templates():
 async def get_master_template_by_id(role_id: str):
     """Retrieve full master template files and schema for a specific role."""
     return master_template.get_template_detail(role_id)
+
+
+# `/templates/{code}` is declared after the literal `/templates/master` routes so those keep matching first.
+@api.get("/templates/{code}")
+async def template_detail(code: str):
+    return await bots.template_detail(code)
 
 
 @api.post("/templates/render")

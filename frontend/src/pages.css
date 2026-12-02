@@ -632,3 +632,33 @@ input.tier-radio { width: 20px; height: 20px; flex: none; }
   .team-name { min-height: 44px; }
   .kb-open { min-height: 40px; }
 }
+
+/* K8 Profil Bisnis: required first, optional in one folded block. Two columns on desktop, one on a phone. */
+.bp-form { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.bp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bp-field textarea { min-height: 104px; resize: vertical; }
+.bp-optional { padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.bp-optional > summary { display: flex; align-items: center; min-height: 40px; font-weight: 600; cursor: pointer; }
+.bp-optional .bp-fields { margin-top: var(--s-3); }
+
+@media (max-width: 640px) {
+  .bp-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Group heading inside the new-employee dialog (packages by division). */
+.dlg-group { margin: var(--s-3) 0 var(--s-1); font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+
+/* K8 package facts on an employee's Ringkasan: three columns of plain lists, one on a phone. */
+.pkg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-2); }
+.pkg-block { min-width: 0; }
+.pkg-block h3 { margin-bottom: var(--s-2); font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+.pkg-list { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-small); }
+.pkg-list li { overflow-wrap: anywhere; }
+.pkg-list .pill { margin-left: 4px; }
+
+@media (max-width: 900px) {
+  .pkg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .pkg-grid { grid-template-columns: minmax(0, 1fr); }
+}

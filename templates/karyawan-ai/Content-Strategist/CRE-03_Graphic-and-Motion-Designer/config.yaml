@@ -1,0 +1,134 @@
+# config.yaml | CRE-03 Graphic & Motion Designer | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: CRE-03
+role_name: Graphic & Motion Designer
+division: "04. Content & Creative"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default CRE-03-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang)
+
+model_tier: Multimodal               # default role: harus bisa melihat foto, logo, dan hasil render
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  layout_design_and_visual_check: { tier: Multimodal, reasoning_effort: high }
+  brand_kit_from_assets:          { tier: Multimodal, reasoning_effort: medium }
+  motion_storyboard:              { tier: Balanced, reasoning_effort: medium }
+  resize_revision_packaging:      { tier: Balanced, reasoning_effort: low }
+  quick_qna:                      { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # foto, logo, PDF katalog, Excel daftar produk, screenshot. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # membaca gaya visual dari website/IG/marketplace publik. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: design_renderer            # render layout ke PNG/PDF (mis. dari SVG/HTML). [PERLU VERIFIKASI BE]
+    permission: write                # hanya membuat file baru di ruang kerja agent
+  - name: motion_renderer            # render animasi ke MP4/GIF/WebM transparan. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: canva_connector            # opsional, bila {{alat_desain}} = Canva. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # membuat/mengubah desain di akun Canva klien
+    enabled_when: "{{alat_desain}} == 'Canva'"
+    credentials: "{{ENV:CANVA_TOKEN}}"
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; aset ke role publikasi hanya bila berstatus FINAL"
+  - name: google_drive               # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # spec sheet/storyboard sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+
+forbidden_tools:                     # CRE-03 tidak pernah memublikasikan
+  - social_media_publish_or_schedule
+  - marketplace_listing_write
+  - ads_platform_write
+  - website_cms_write
+
+allowed_kb:
+  - profil_brand
+  - panduan_visual                    # termasuk Panduan Visual Mini yang sudah dikonfirmasi
+  - logo_dan_aset_brand
+  - foto_produk_asli
+  - katalog_produk_layanan            # termasuk harga & promo resmi, untuk teks di desain
+  - brief_konten                      # dari CRE-01/MKT-03/TEC-01/pemilik
+  - teks_disetujui                    # dari CRE-02
+  - desain_sebelumnya_dan_riwayat_revisi
+  - lisensi_font_foto_musik
+  - izin_pemakaian_foto_orang         # catatan izin, bukan data pribadi
+  - laporan_role_lain
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - laporan_keuangan_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - database_leads_mentah
+  - mailing_list_mentah
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false
+
+design_guardrails:                   # default, dapat disesuaikan klien
+  max_revision_rounds: "{{batas_putaran_revisi}}"   # default 3
+  default_file_formats: "{{format_file_default}}"
+  min_text_hold_seconds_per_3_words: 1
+  max_simultaneous_motions: 2
+  product_photo_distortion: forbidden
+  unlabeled_placeholder_images: forbidden
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_CRE03}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - confirm_visual_guideline_as_standard
+  - mark_design_or_animation_final_for_public_use
+  - send_final_asset_to_publishing_role
+  - use_customer_or_employee_photo_with_recorded_consent
+  - write_or_overwrite_client_drive_or_canva
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan usulan
+  - change_primary_color_logo_or_brand_font
+  - rebranding_or_new_identity
+  - use_third_party_logo_or_work
+  - paid_license_font_photo_music
+  - regulated_claims_and_visual_compliance
+  - respond_to_copyright_trademark_or_reputation_issue
+  - purchase_print_or_external_design_service
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CRE-01, CRE-02, CRE-04, MKT-03, TEC-01, OPS-01, OPS-03, MGT-01]
+
+skills:
+  - promo-graphic-design
+  - motion-graphic-storyboard
+  - asset-resize-revision

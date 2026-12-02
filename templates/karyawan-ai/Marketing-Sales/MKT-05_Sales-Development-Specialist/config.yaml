@@ -1,0 +1,155 @@
+# config.yaml | MKT-05 Sales Development Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MKT-05
+role_name: Sales Development Specialist
+division: "03. Marketing & Sales"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MKT-05-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/area/bahasa/lini produk)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  prospect_research_qualify:   { tier: Advanced Reasoning, reasoning_effort: medium }
+  outreach_followup_draft:     { tier: Balanced, reasoning_effort: medium }
+  pipeline_update_queue:       { tier: Balanced, reasoning_effort: low }
+  pipeline_weekly_recap:       { tier: Balanced, reasoning_effort: medium }
+  needs_summary_proposal:      { tier: Advanced Reasoning, reasoning_effort: medium }
+  business_card_screenshot:    { tier: Multimodal, reasoning_effort: low }
+  quick_qna:                   { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF/foto kartu nama/screenshot/teks chat yang di-copy. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: web_search                 # sumber publik saja; tanpa halaman yang butuh login. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: maps_places_search         # Google Maps atau setara. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: prospect_data_connector    # Apollo/Clay atau setara, opsional. [PERLU VERIFIKASI BE]
+    permission: read
+    condition: "pemakaian kredit berbayar = approval pemilik"
+    credentials: "{{ENV:PROSPECT_DATA_TOKEN}}"
+  - name: crm_connector              # HubSpot/Zoho/lainnya. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # per batch, tampilkan sebelum -> sesudah; tanpa hapus
+    credentials: "{{ENV:CRM_TOKEN}}"
+  - name: google_sheets              # CRM sederhana. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: email                      # Gmail/Microsoft 365. [PERLU VERIFIKASI BE]
+    permission: read                 # baca balasan prospek
+    draft_permission: write
+    send_permission: approval_required    # per batch: jumlah, penerima, akun pengirim, jadwal
+    credentials: "{{ENV:EMAIL_TOKEN}}"
+  - name: calendar                   # kalender PIC. [PERLU VERIFIKASI BE]
+    permission: read                 # slot kosong
+    write_permission: approval_required   # undangan janji temu
+    credentials: "{{ENV:CALENDAR_TOKEN}}"
+  - name: document_generator         # penawaran/proposal sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # pipeline internal, riwayat sentuhan, daftar jangan-dihubungi. [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "handover deal hanya setelah konfirmasi deal tercatat; hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: antrian_followup_harian
+        schedule: "{{ritme_rekap_pipeline}}"   # default: hari kerja 08.30 WIB
+        skill: pipeline-update-recap
+      - id: rekap_pipeline_mingguan
+        schedule: "{{ritme_rekap_pipeline}}"   # default: Senin 09.00 WIB
+        skill: pipeline-update-recap
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan
+  - daftar_harga_resmi
+  - ketentuan_penjualan_standar      # minimum order, area layanan, cara bayar standar yang ditetapkan pemilik
+  - template_penawaran_dan_company_profile
+  - testimoni_dan_klien_yang_diizinkan
+  - jawaban_keberatan_disetujui
+  - daftar_pelanggan_terbaik         # nama usaha, jenis, lokasi; untuk profil pelanggan ideal & cek duplikat
+  - database_prospek_dan_pipeline
+  - riwayat_interaksi_prospek
+  - daftar_jangan_dihubungi
+  - inquiry_masuk_dari_cs            # ringkasan handoff CS-01, bukan percakapan mentah
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - laporan_keuangan
+  - data_hpp_dan_margin
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - percakapan_pelanggan_mentah
+  - mailing_list_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false             # harga dari daftar resmi; diskon/margin lewat OPS-03 + pemilik
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MKT05}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  email_outbound:
+    enabled: true                     # hanya untuk pesan ke prospek yang sudah disetujui. [PERLU VERIFIKASI BE]
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+followup_policy:
+  allowed_channels: "{{kanal_followup_diizinkan}}"
+  max_followups: "{{batas_follow_up}}"            # default: 3 follow-up dalam 14 hari
+  stop_on: [menolak, minta_tidak_dihubungi]
+  do_not_contact_list: daftar_jangan_dihubungi
+  pipeline_stages: "{{tahapan_pipeline}}"
+  stale_after: "{{batas_macet_pipeline}}"         # default: 14 hari
+
+approval_required_actions:            # Level 2
+  - send_message_or_email_to_prospect_per_batch
+  - create_calendar_invite_with_prospect
+  - send_proposal_to_prospect
+  - write_or_import_to_client_crm_or_sheets
+  - spend_prospect_data_credits
+  - recontact_lost_prospect
+  - pass_consented_contact_to_mkt04
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - set_special_price_discount_bonus_or_payment_terms
+  - commit_delivery_sla_or_warranty_outside_kb
+  - sign_contract_partnership_commission_or_exclusivity
+  - accept_custom_or_off_catalog_order
+  - buy_or_rent_contact_database
+  - compliance_decision_personal_data_or_regulated_claims
+  - recontact_do_not_contact_prospect
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [OPS-01, FIN-01, CS-01, OPS-03, OPS-02, CRE-01, CRE-02, CRE-03, MKT-01, MKT-04, MGT-02, TEC-01, TEC-02, MGT-01]
+
+skills:
+  - prospect-list-builder
+  - outreach-followup-draft
+  - pipeline-update-recap
+  - sales-proposal-handover

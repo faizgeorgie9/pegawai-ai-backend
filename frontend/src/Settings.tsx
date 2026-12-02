@@ -14,10 +14,12 @@ import { cachedRead, onLinkIntent } from './session-cache'
 import { Switch } from './ws-common'
 import { AiAccounts } from './ai-accounts'
 import { useFeatures } from './features'
+import { BusinessProfileSection } from './business-profile'
 
 // #/pengaturan/<bagian>. Left: the sections (a scrolling row on small screens). Right: the section, one sentence per option.
 const SECTIONS = [
   { id: 'umum', label: 'Umum' },
+  { id: 'profil-bisnis', label: 'Profil Bisnis' },
   { id: 'notifikasi', label: 'Notifikasi' },
   { id: 'akun-ai', label: 'Akun AI' },
   { id: 'keamanan', label: 'Keamanan' },
@@ -29,8 +31,10 @@ const ZONES: [string, string][] = [['Asia/Jakarta', 'WIB (Asia/Jakarta)'], ['Asi
 
 export default function Settings({ section }: { section?: string }) {
   const features = useFeatures()
+  const isAdmin = useIsAdmin()
   // Akun AI is hidden until the backend serves /ai-accounts; the rest of Pengaturan is unchanged.
-  const sections = SECTIONS.filter((s) => s.id !== 'akun-ai' || features.aiAccounts)
+  // Profil Bisnis is owner/admin-only: the BFF refuses a staff save, so staff never gets a form that cannot save.
+  const sections = SECTIONS.filter((s) => (s.id !== 'akun-ai' || features.aiAccounts) && (s.id !== 'profil-bisnis' || isAdmin))
   const cur = sections.find((s) => s.id === section)?.id ?? 'umum'
   const nav = useRef<HTMLElement>(null)
   // On a phone the tab row scrolls sideways; keep the open section's tab out from under the edge fade.
@@ -60,6 +64,7 @@ export default function Settings({ section }: { section?: string }) {
         </nav>
         <div className="set-body">
           {cur === 'umum' && <General />}
+          {cur === 'profil-bisnis' && isAdmin && <BusinessProfileSection />}
           {cur === 'notifikasi' && <Notifications />}
           {cur === 'akun-ai' && <AiAccounts />}
           {cur === 'keamanan' && <Security />}

@@ -1,0 +1,180 @@
+# config.yaml | HR-01 HR & Recruitment Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: HR-01
+role_name: HR & Recruitment Specialist
+division: "07. HR & Recruitment"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default HR-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per cabang/outlet/brand)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  cv_and_photo_reading:        { tier: Multimodal, reasoning_effort: low }
+  job_post_and_invitations:    { tier: Balanced, reasoning_effort: low }
+  candidate_screening:         { tier: Balanced, reasoning_effort: medium }
+  interview_recap:             { tier: Balanced, reasoning_effort: medium }
+  attendance_recap:            { tier: Balanced, reasoning_effort: medium }
+  contract_policy_draft:       { tier: Advanced Reasoning, reasoning_effort: medium }
+  quick_qna:                   { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # CV PDF/Word, foto berkas & buku absen, export Excel/CSV mesin absen. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: calculator                 # semua total rekap dihitung ulang. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: google_sheets              # daftar karyawan, rekap absensi, tracker lowongan. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # tanpa hapus; koreksi dicatat dengan alasan
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: google_forms               # form lamaran. [PERLU VERIFIKASI BE]
+    permission: read
+    create_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: google_drive               # berkas kandidat/karyawan di {{lokasi_data_karyawan}}. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: email                      # Gmail/Microsoft 365. [PERLU VERIFIKASI BE]
+    permission: read                 # lamaran masuk
+    draft_permission: write
+    send_permission: approval_required    # undangan, pengingat, kabar hasil, dokumen ke karyawan
+    credentials: "{{ENV:EMAIL_TOKEN}}"
+  - name: calendar                   # Google Calendar. [PERLU VERIFIKASI BE]
+    permission: read
+    create_event_permission: approval_required
+    credentials: "{{ENV:CALENDAR_TOKEN}}"
+  - name: job_board_posting          # JobStreet/Glints/KitaLulus/LinkedIn/Instagram atau setara; default teks siap salin. [PERLU VERIFIKASI BE]
+    permission: approval_required
+    credentials: "{{ENV:JOB_BOARD_TOKEN}}"
+  - name: attendance_hris_connector  # mesin sidik jari/aplikasi absen/HRIS lokal; default export file dari pemilik. [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:ATTENDANCE_HRIS_READONLY_TOKEN}}"
+  - name: document_generator         # kontrak, surat, checklist, rekap sebagai PDF/Docx/Sheets (file baru). [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # status lowongan, tahap kandidat, berkas kurang, status pelatihan. [PERLU VERIFIKASI BE]
+    permission: read_write
+    never_store: [nik, foto_ktp_kk, nomor_rekening, data_kesehatan_rekam_medis, isi_laporan_pelecehan, password_otp]
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; payload minimal, tanpa data pribadi kecuali disetujui pemilik"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: rekap_absensi_bulanan
+        schedule: "{{ritme_rekap_absensi}}"   # default: tanggal 1, 09.00 WIB
+        skill: attendance-shift-leave-recap
+      - id: pengingat_berkas_habis_berlaku
+        schedule: "setiap Senin 08.30 WIB"     # default, dapat disesuaikan klien
+        skill: onboarding-training-plan
+      - id: usulan_hapus_data_kandidat
+        schedule: "{{retensi_data_kandidat}}"  # default: 90 hari setelah lowongan ditutup
+        skill: candidate-screening
+
+blocked_tools:                       # tidak pernah diberikan ke HR-01
+  - whatsapp
+  - bank_transfer
+  - payroll_payout
+  - ewallet_send
+  - social_media_personal_lookup
+
+allowed_kb:
+  - profil_brand
+  - aturan_kerja                     # jam kerja, telat, cuti, lembur
+  - template_dokumen_sdm             # kontrak, surat penawaran, surat keterangan kerja
+  - daftar_berkas_pelamar_dan_karyawan
+  - data_kandidat                    # CV, form, catatan wawancara
+  - daftar_karyawan                  # nama, posisi, cabang, tanggal masuk, shift
+  - dokumen_karyawan                 # di lokasi_data_karyawan, sesuai izin
+  - data_absensi_shift_cuti
+  - lowongan_aktif_dan_lama
+  - sop_dan_materi_pelatihan
+  - rekap_gaji_total_final           # hanya total yang difinalkan pemilik, untuk diteruskan ke FIN-01
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - buku_kas_dan_jurnal
+  - mutasi_bank_ewallet_qris
+  - laporan_keuangan_internal
+  - invoice_dan_piutang_utang
+  - data_hpp_dan_margin
+  - data_pelanggan_dan_percakapan_pelanggan
+  - database_prospek_dan_pipeline
+  - mailing_list_mentah
+  - rekam_medis
+  - kredensial_dan_api_key
+  - pin_password_otp_perbankan
+
+can_access_finance: false             # tidak mengakses dokumen keuangan; hanya meneruskan total gaji final dari pemilik
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_HR01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  email_outbound:
+    enabled: true                     # hanya pesan ke kandidat/karyawan yang sudah disetujui. [PERLU VERIFIKASI BE]
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+hr_policy:
+  work_rules: "{{aturan_kerja}}"
+  attendance_source: "{{sumber_data_absensi}}"
+  job_channels: "{{kanal_lowongan}}"
+  selection_stages: "{{tahap_seleksi}}"
+  interview_duration: "{{durasi_wawancara}}"
+  attendance_period: "{{periode_rekap_absensi}}"
+  candidate_data_retention: "{{retensi_data_kandidat}}"
+  employee_files_location: "{{lokasi_data_karyawan}}"
+  required_docs_applicant: "{{daftar_berkas_pelamar}}"
+  required_docs_employee: "{{daftar_berkas_karyawan}}"
+  document_templates: "{{template_dokumen_sdm}}"
+  prohibited_criteria: [agama, suku, ras, golongan, pandangan_politik, status_pernikahan, kehamilan, kesehatan_tidak_terkait_pekerjaan, foto_penampilan, asal_daerah]
+  owner_confirmed_only_criteria: [usia, jenis_kelamin]   # hanya bila pemilik menetapkan dengan alasan pekerjaan; ditandai ⚠️
+  same_questions_per_position: true
+  no_rule_no_calculation: true       # sisa cuti/lembur tidak dihitung tanpa aturan tertulis
+  legal_draft_label: "Draft, wajib ditinjau pemilik. Untuk hal berisiko hukum, sebaiknya ditinjau ahli ketenagakerjaan."
+
+approval_required_actions:            # Level 2
+  - publish_job_post_any_channel
+  - create_application_form
+  - send_invitation_reminder_or_result_to_candidate
+  - create_calendar_event_with_invitees
+  - send_document_to_employee
+  - write_or_update_employee_or_attendance_data
+  - save_files_to_client_storage
+  - send_final_payroll_total_to_fin01
+  - delete_candidate_data_after_retention
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan bahan
+  - final_hire_or_reject_decision
+  - set_or_negotiate_salary
+  - finalize_or_sign_contract_change_employment_status
+  - sanction_warning_transfer_demotion_termination
+  - calculate_or_pay_salary_overtime_thr_severance_bpjs_tax
+  - decide_dispute_harassment_or_serious_violation
+  - performance_review_affecting_pay_or_position
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  hr_pic: "{{pic_hr_manusia}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [FIN-01, CRE-03, CRE-02, MGT-02, OPS-04, MGT-01, TEC-02, TEC-01]
+
+skills:
+  - job-post-draft
+  - candidate-screening
+  - interview-kit-recap
+  - attendance-shift-leave-recap
+  - onboarding-training-plan

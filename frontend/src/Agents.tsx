@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, canWhatsApp, errText } from './bff'
-import type { Bot, BotDetail, MemoryItem } from './bff'
+import type { Bot, BotDetail, MemoryItem, Template } from './bff'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { probeFeature, useFeatureState } from './features'
@@ -164,6 +164,10 @@ export function AgentDetail({ id }: { id: string }) {
   const backLabel = admin ? 'Semua agen' : 'Beranda'
   const botFn = useCallback(() => api.bot(id), [id])
   const bot = useLoad(botFn)
+  // A package employee carries its role code; the detail panel reads that package once (skills, approvals, limits).
+  const packageCode = bot.state === 'ok' ? (bot.data as BotDetail).template_code : ''
+  const pkgFn = useCallback(() => (packageCode ? api.template(packageCode) : Promise.resolve(null)), [packageCode])
+  const pkg = useLoad(pkgFn)
   // Telegram has its own endpoint per agent; the first agent page asks it once, later pages reuse the answer.
   const telegram = useFeatureState('telegram')
   useEffect(() => {
@@ -395,6 +399,8 @@ export function AgentDetail({ id }: { id: string }) {
 
       {b.createdAt > 0 && <p className="quiet small">Dibuat {stamp(b.createdAt)}</p>}
 
+      {pkg.data && <PackageFacts t={pkg.data} admin={admin} />}
+
       {admin && (
         <div className="cbox">
           <h2>Identitas</h2>
@@ -467,7 +473,7 @@ export function AgentDetail({ id }: { id: string }) {
         {tab === 'keahlian' && (
           <div className="cbox">
             <h2>Keahlian pegawai</h2>
-            <AgentSkills slug={id} />
+            <AgentSkills slug={id} packageCode={b.template_code} />
           </div>
         )}
 
@@ -478,6 +484,99 @@ export function AgentDetail({ id }: { id: string }) {
         {tab === 'ingatan' && <AgentMemory bot={b} />}
       </div>
     </section>
+  )
+}
+
+// What a package employee does by default, what it must ask first, and what it may never touch.
+// Plain language for the owner; model tier and channel ids stay in admin mode.
+function PackageFacts({ t, admin }: { t: Template; admin: boolean }) {
+  const facts: [string, string[]][] = [
+    ['Jadwal dan tugas rutin', t.schedules.map((s) => `${s.title} · ${s.when}`)],
+    ['Perlu persetujuan Anda', t.approvals],
+    ['Hanya dikerjakan manusia', t.human_only],
+  ]
+  const channelNames: Record<string, string> = {
+    whatsapp: 'WhatsApp',
+    telegram: 'Telegram',
+    instagram_dm: 'Instagram',
+    marketplace_chat: 'Marketplace',
+    email_outbound: 'Email',
+    customer_outbound: 'Email ke pelanggan',
+    web_dashboard: 'Layar kerja',
+    triggers: 'Pemicu otomatis',
+  }
+  const tierNames: Record<string, string> = { fast: 'Cepat', balanced: 'Seimbang', advanced: 'Teliti', multimodal: 'Bisa membaca gambar' }
+  return (
+    <div className="cbox pkg-facts" aria-labelledby="pkg-facts-h">
+      <h2 id="pkg-facts-h">Ketentuan dari paket {t.title || t.code}</h2>
+      {t.summary && <p className="quiet">{t.summary}</p>}
+      <div className="pkg-grid">
+        {facts.map(([title, rows]) => (
+          <section key={title} className="pkg-block">
+            <h3>{title}</h3>
+            {rows.length === 0 ? (
+              <p className="quiet small">Tidak ada.</p>
+            ) : (
+              <ul className="pkg-list">
+                {rows.map((row) => (
+                  <li key={row}>{row}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+        <section className="pkg-block">
+          <h3>Info yang boleh dibaca</h3>
+          {t.knowledge.allowed.length === 0 ? (
+            <p className="quiet small">Belum ditentukan.</p>
+          ) : (
+            <ul className="pkg-list">
+              {t.knowledge.allowed.map((row) => (
+                <li key={row}>{row}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="pkg-block">
+          <h3>Info yang tidak boleh dibaca</h3>
+          {t.knowledge.denied.length === 0 ? (
+            <p className="quiet small">Tidak ada batasan tambahan.</p>
+          ) : (
+            <ul className="pkg-list">
+              {t.knowledge.denied.map((row) => (
+                <li key={row}>{row}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="pkg-block">
+          <h3>Fitur yang belum tersedia</h3>
+          {t.tools_unavailable.length === 0 ? (
+            <p className="quiet small">Semua kebutuhan pegawai ini sudah tersedia.</p>
+          ) : (
+            <ul className="pkg-list">
+              {t.tools_unavailable.map((row) => (
+                <li key={row}>
+                  {row} <span className="pill plain">Belum tersedia</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+      {admin && (
+        <dl className="kv kv-wide">
+          <dt>Tingkat model</dt>
+          <dd>{tierNames[t.model_tier] ?? (t.model_tier || 'Seimbang')}</dd>
+          <dt>Kanal</dt>
+          <dd>{t.channels.length ? t.channels.map((c) => channelNames[c] ?? c).join(', ') : 'Belum ada'}</dd>
+          <dt>Kode paket</dt>
+          <dd>{t.code}</dd>
+          <dt>Keahlian bawaan</dt>
+          <dd>{t.skills.length} keahlian</dd>
+        </dl>
+      )}
+    </div>
   )
 }
 

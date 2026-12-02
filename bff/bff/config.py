@@ -22,6 +22,9 @@ HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (Path(os.environ.get("LOCALA
 HERMES_BIN = os.environ.get("HERMES_BIN") or shutil.which("hermes") or "hermes"
 # Persona files for the five template bots (repo: bots/souls).
 SOULS_DIR = Path(os.environ.get("SOULS_DIR") or ROOT.parent.parent / "bots" / "souls")
+# Karyawan-AI employee packages (SOUL/AGENTS/USER/config.yaml/skills). Shipped with the release;
+# a deployment may point elsewhere with BFF_PACKAGES_DIR.
+PACKAGES_DIR = Path(os.environ.get("BFF_PACKAGES_DIR") or ROOT.parent / "templates" / "karyawan-ai")
 
 # Connections (Google Drive, Gmail): OAuth client credentials live only here, never in code. See docs/sprint4/setup-koneksi.md.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
@@ -31,6 +34,9 @@ INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "").strip()
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "").strip()
 CANVA_CLIENT_ID = os.environ.get("CANVA_CLIENT_ID", "").strip()
 CANVA_CLIENT_SECRET = os.environ.get("CANVA_CLIENT_SECRET", "").strip()
+# K7: YouTube reuses the Google OAuth client above (scope youtube.upload); TikTok has its own app.
+TIKTOK_CLIENT_KEY = os.environ.get("TIKTOK_CLIENT_KEY", "").strip()
+TIKTOK_CLIENT_SECRET = os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
 CANVA_MCP_URL = os.environ.get("CANVA_MCP_URL", "https://mcp.canva.com/mcp").strip()
 # Origin the browser uses to open the app (the Vite proxy / reverse proxy serves the BFF under /bff). Redirect URIs are built from it.
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:5173").strip().rstrip("/")

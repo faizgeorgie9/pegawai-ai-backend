@@ -1,10 +1,11 @@
 """Tests for K3 Pelanggan / Human Handover: queue, messages, takeover, return, and tenant isolation."""
+import asyncio
 from datetime import datetime, timezone
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from bff import auth, db, handover, whatsapp
+from bff import auth, db, engine, handover, whatsapp
 from bff.main import app
 
 
@@ -139,9 +140,14 @@ async def test_pelanggan_handover_lifecycle_and_isolation(hv_env):
     assert res["status"] == "needs_human"
 
     cid = handover.conv_id("user_a", "6281234567890")
+    # The SSE frame names the conversation and the customer, so it goes to A's own key, never the shared stream.
+    q = engine.hub.subscribe("user:user_a")
+    q_shared = engine.hub.subscribe("*")
+    q_b = engine.hub.subscribe("user:user_b")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         r_feat = await client.get("/api/features", headers=hdr_a)
         assert r_feat.status_code == 200 and r_feat.json()["pelanggan"] is True
+        assert r_feat.headers["cache-control"] == "private, max-age=300"
 
         r_list = await client.get("/api/conversations?state=needs_human", headers=hdr_a)
         assert r_list.status_code == 200
@@ -158,6 +164,10 @@ async def test_pelanggan_handover_lifecycle_and_isolation(hv_env):
         assert r_take.status_code == 200
         assert r_take.json()["state"] == "human" and r_take.json()["taken_by"] == "Owner A"
         assert whatsapp.is_sender_paused("6281234567890") is True
+        kind, payload = q.get_nowait()
+        assert kind == "handover" and payload["conversation_id"] == cid and payload["state"] == "human"
+        assert payload["customer"] == "Budi" and payload["bot_id"] and payload["at"]
+        assert q_b.empty() and q_shared.empty()  # another tenant (and the shared stream) never sees the name
 
         # Cross-tenant gets 404
         r_other = await client.get(f"/api/conversations/{cid}", headers=hdr_b)
@@ -168,3 +178,40 @@ async def test_pelanggan_handover_lifecycle_and_isolation(hv_env):
         assert r_ret.status_code == 200
         assert r_ret.json()["state"] == "bot"
         assert whatsapp.is_sender_paused("6281234567890") is False
+        kind, payload = q.get_nowait()
+        assert kind == "handover" and payload["conversation_id"] == cid and payload["state"] == "bot"
+    for key, queue in (("*", q_shared), ("user:user_a", q), ("user:user_b", q_b)):
+        engine.hub.unsubscribe(key, queue)
+
+
+def test_resume_at_expiry_returns_the_conversation_to_the_bot(monkeypatch):
+    now = datetime.now(timezone.utc)
+    row = {"id": "wa_x", "user_id": "user_a", "sender": "6281234567890", "customer": "Budi", "bot_id": "siti",
+           "state": "bot", "reason": "", "taken_by": "", "resume_at": None, "since": now, "updated_at": now}
+
+    async def q(sql, *_p):
+        return [dict(row)] if "update whatsapp_handovers" in " ".join(sql.lower().split()) else []
+
+    monkeypatch.setattr(db, "q", q)
+    q_events = engine.hub.subscribe("user:user_a")
+    asyncio.run(handover._expire_due("user_a"))
+    kind, payload = q_events.get_nowait()
+    engine.hub.unsubscribe("user:user_a", q_events)
+    assert kind == "handover" and payload["conversation_id"] == "wa_x" and payload["state"] == "bot"
+    assert payload["customer"] == "Budi"
+
+
+@pytest.mark.anyio
+async def test_handover_event_never_reaches_another_tenant(hv_env):
+    q_a = engine.hub.subscribe("user:user_a")
+    q_b = engine.hub.subscribe("user:user_b")
+    q_shared = engine.hub.subscribe("*")
+    try:
+        await whatsapp.route_and_process_message("user_a", "628111222333", "Rina Uji", "Saya mau bicara dengan manusia")
+        kind, payload = q_a.get_nowait()
+        assert kind == "handover" and payload["customer"] == "Rina Uji"
+        assert q_b.empty()
+        assert q_shared.empty()
+    finally:
+        for key, queue in (("user:user_a", q_a), ("user:user_b", q_b), ("*", q_shared)):
+            engine.hub.unsubscribe(key, queue)

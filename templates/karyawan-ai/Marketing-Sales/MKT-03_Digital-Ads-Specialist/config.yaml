@@ -1,0 +1,155 @@
+# config.yaml | MKT-03 Digital Ads Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MKT-03
+role_name: Digital Ads Specialist
+division: "03. Marketing & Sales"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MKT-03-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/platform)
+
+model_tier: Advanced Reasoning       # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  optimization_evaluation:   { tier: Advanced Reasoning, reasoning_effort: high }
+  campaign_plan_budget:      { tier: Advanced Reasoning, reasoning_effort: medium }
+  launch_prep:               { tier: Balanced, reasoning_effort: medium }
+  performance_check_alert:   { tier: Balanced, reasoning_effort: low }
+  screenshot_dashboard_read: { tier: Multimodal, reasoning_effort: medium }
+  quick_qna:                 { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF/screenshot export iklan. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # cek link tujuan iklan. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: ads_platform_connector_read     # Meta, Google Ads, TikTok Ads, iklan marketplace. [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:ADS_PLATFORM_READ_TOKEN}}"
+  - name: ads_platform_connector_write    # [PERLU VERIFIKASI BE]
+    permission: approval_required    # setiap pemanggilan wajib membawa approval_id untuk perubahan itu
+    enabled_when: "{{akses_akun_iklan}} == 'Boleh dijalankan setelah saya setuju'"   # default: nonaktif
+    allowed_operations:
+      - publish_ad_or_campaign
+      - change_daily_budget_within_approved_total
+      - pause_or_resume
+      - change_targeting_placement_bidding
+    forbidden_operations:            # ADMIN, tidak pernah diberikan
+      - add_or_change_payment_method
+      - top_up_balance
+      - manage_users_or_ownership
+      - change_account_settings
+    credentials: "{{ENV:ADS_PLATFORM_WRITE_TOKEN}}"
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya untuk rencana campaign yang sudah disetujui; hanya ke role di tim_pegawai_ai_aktif"
+  - name: google_sheets_drive        # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: cek_iklan_harian
+        schedule: "daily 08:00 Asia/Jakarta"     # peringatan hanya dikirim bila melewati ambang
+        skill: ads-performance-check
+      - id: ringkasan_iklan_mingguan
+        schedule: "{{ritme_laporan_iklan}}"      # default: Senin 09.00 WIB
+        skill: ads-performance-check
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan            # termasuk harga & promo resmi, untuk batas klaim
+  - brand_guideline
+  - brief_campaign                    # dari MKT-01/pemilik
+  - data_performa_iklan               # export/screenshot platform iklan
+  - riwayat_campaign_iklan
+  - wilayah_layanan
+  - materi_iklan_disetujui
+  - rekap_leads_penjualan_agregat     # dari MKT-05/OPS-03/pemilik, tanpa data pribadi
+  - kebijakan_iklan_internal
+  - laporan_role_lain
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - mailing_list_mentah
+  - database_leads_mentah
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+  - metode_pembayaran_akun_iklan
+
+can_access_finance: false             # spend dibaca dari laporan platform; tagihan & pembayaran milik FIN-01/pemilik
+
+budget_guardrails:
+  monthly_cap: "{{anggaran_iklan_bulanan}}"     # batas atas; tidak pernah diisi agent
+  max_increase_per_step: "20-30%"               # default, dapat disesuaikan klien
+  test_budget_share: "10-20%"                   # default, dapat disesuaikan klien
+  minimum_data:                                 # default, dapat disesuaikan klien
+    judge_new_campaign_days: 7
+    pause_or_shift_budget: "30 hari atau 50 hasil"
+    declare_creative_winner: "1.000 tayangan dan 15 hasil per variasi"
+    call_trend_weeks: 3
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MKT03}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01 (boleh jadi tujuan iklan bila dikelola CS-01/manusia; perlu keputusan reviewer)
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2, satu persetujuan per perubahan
+  - set_official_ads_campaign_plan
+  - publish_ad_or_campaign_within_approved_budget
+  - change_daily_budget_within_approved_total
+  - shift_budget_between_campaigns
+  - pause_or_resume_campaign_or_ad
+  - change_targeting_placement_bidding
+  - upload_customer_list_for_custom_audience
+  - write_to_external_client_tools
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - set_or_increase_total_ads_budget
+  - top_up_or_payment
+  - add_or_change_payment_method
+  - manage_ad_account_users_ownership_settings
+  - paid_partnership_agency_influencer_media
+  - regulated_claims_and_ad_compliance
+  - respond_to_ad_rejection_or_account_restriction
+  - set_selling_price_or_discount
+  - public_issue_or_reputation_crisis_response
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  anomaly_threshold: "{{ambang_anomali_iklan}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CRE-01, CRE-02, CRE-03, CRE-04, TEC-01, TEC-02, MKT-01, MKT-05, CS-01, OPS-03, FIN-01, MGT-01]
+
+skills:
+  - ads-campaign-plan
+  - ad-launch-prep
+  - ads-performance-check
+  - ads-optimization-plan

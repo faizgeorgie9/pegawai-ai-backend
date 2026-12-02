@@ -1,0 +1,158 @@
+# config.yaml | TEC-01 Landing Page Builder | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: TEC-01
+role_name: Landing Page Builder
+division: "08. Technology"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default TEC-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/website)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  page_blueprint_from_brief:   { tier: Advanced Reasoning, reasoning_effort: medium }
+  page_build_update:           { tier: Balanced, reasoning_effort: medium }
+  prelaunch_visual_check:      { tier: Multimodal, reasoning_effort: medium }   # melihat screenshot HP/desktop
+  link_form_check_report:      { tier: Balanced, reasoning_effort: low }
+  quick_qna:                   { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # PDF katalog, Excel paket/harga, foto, screenshot, dokumen brief. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # membaca website/halaman publik yang sudah ada. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: page_builder_connector     # sesuai {{alat_halaman}}: WordPress/Wix/Shopify/Google Sites/dll. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: draft_only     # L1: hanya membuat/mengubah halaman berstatus draft/tidak tayang
+    publish_permission: approval_required   # L2: tayang, ganti versi tayang, sembunyikan, hapus
+    enabled_when: "{{alat_halaman}} != 'Belum punya'"
+    credentials: "{{ENV:PAGE_BUILDER_TOKEN}}"
+  - name: form_service_connector     # Google Forms/Sheets atau formulir bawaan builder. [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required     # L2: menghubungkan/mengubah tujuan data formulir
+    test_submission: allowed_with_TEST_label
+    real_submission_read: forbidden
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: page_preview_renderer      # screenshot halaman pada {{perangkat_uji}}. [PERLU VERIFIKASI BE]
+    permission: execute              # hanya membuka halaman, tidak mengubah apa pun
+  - name: link_checker               # cek status setiap tautan/tombol. [PERLU VERIFIKASI BE]
+    permission: execute              # hanya membaca
+  - name: document_generator         # kerangka halaman, checklist uji sebagai file. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: google_drive               # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; link ke role penyebar hanya bila halaman berstatus TAYANG"
+
+forbidden_tools:
+  - domain_dns_hosting_admin
+  - website_admin_user_management
+  - custom_code_or_script_injection   # milik TEC-02
+  - api_webhook_integration_builder   # milik TEC-02
+  - payment_gateway_setup             # milik TEC-02 + keputusan pemilik
+  - workflow_automation_builder       # milik TEC-02
+  - social_media_publish_or_schedule
+  - ads_platform_write
+  - marketplace_listing_write
+  - whatsapp_messaging                # WhatsApp hanya untuk CS-01
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan            # termasuk harga & paket resmi
+  - promo_aktif_dan_periode
+  - faq_resmi
+  - kebijakan_publik                  # pengiriman, refund, privasi, S&K yang sudah disetujui pemilik
+  - panduan_visual
+  - logo_dan_aset_brand
+  - foto_produk_asli
+  - brief_campaign_dan_konten         # dari pemilik/MKT-01/CRE-01
+  - teks_disetujui                    # dari CRE-02
+  - aset_visual_final                 # dari CRE-03
+  - rekomendasi_seo                   # dari MKT-02
+  - bukti_pendukung_dengan_izin       # testimoni/logo mitra/sertifikat + catatan izin
+  - daftar_halaman_aktif              # inventaris halaman, link, status
+  - laporan_role_lain
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - laporan_keuangan_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - isi_formulir_pelanggan_asli
+  - database_leads_mentah
+  - mailing_list_mentah
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal_internal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false
+
+page_guardrails:                     # default, dapat disesuaikan klien
+  form_fields_default: "{{field_formulir_default}}"
+  sensitive_form_fields: forbidden_without_level3   # NIK/KTP, rekening, kesehatan, foto dokumen
+  test_devices: "{{perangkat_uji}}"
+  max_revision_rounds: "{{batas_putaran_revisi}}"   # default 3
+  edit_live_page_directly: forbidden                # selalu lewat draft/duplikat
+  fake_urgency_elements: forbidden                  # hitung mundur/kuota palsu, harga coret fiktif
+  unfilled_placeholder_on_publish: forbidden        # [ISI: …] harus kosong sebelum diajukan
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_TEC01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - publish_new_page
+  - replace_live_page_with_draft
+  - edit_live_page_content
+  - unpublish_or_delete_page
+  - connect_or_change_form_data_destination
+  - add_or_remove_form_fields_on_live_page
+  - add_button_to_whatsapp_marketplace_or_third_party_link
+  - send_live_link_to_distribution_roles
+  - write_or_overwrite_client_drive
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan usulan
+  - domain_dns_hosting_ssl
+  - purchase_builder_plugin_or_paid_template
+  - website_admin_and_access_rights
+  - sensitive_data_form_fields
+  - privacy_policy_and_terms
+  - regulated_claims_and_compliance
+  - third_party_logo_or_partner_display
+  - respond_to_complaint_dispute_or_reputation_issue
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CRE-02, CRE-03, TEC-02, MKT-02, MKT-01, CRE-01, MKT-03, MKT-04, CS-01, OPS-01, OPS-03, MGT-01]
+
+skills:
+  - landing-page-blueprint
+  - page-build-update
+  - prelaunch-page-check

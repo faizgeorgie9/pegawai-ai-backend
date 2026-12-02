@@ -1,0 +1,154 @@
+// K8 · Profil Bisnis: the fields every package employee reads (brand, industry, hours, escalation contact).
+// One short form, required fields first, used in #/mulai before the first employee and later in Pengaturan.
+// Plain Indonesian only; the labels and help text come from the BFF so one list stays authoritative.
+import { useCallback, useEffect, useState } from 'react'
+import { api, errText } from './bff'
+import type { BusinessProfile, BusinessProfileField } from './bff'
+import { ErrorLine } from './ui'
+import { Loading, Opt, useLoad } from './ui-basic'
+
+const MAX = 500
+
+// Exported for the tests and for the onboarding screen, which checks before it sends anything.
+export function validateProfile(values: Record<string, string>, fields: BusinessProfileField[]): Record<string, string> {
+  const errs: Record<string, string> = {}
+  for (const f of fields) {
+    const v = (values[f.key] ?? '').trim()
+    if (f.required && !v) errs[f.key] = `${f.label || 'Isian ini'} wajib diisi.`
+    else if (v.length > MAX) errs[f.key] = `${f.label || 'Isian ini'} maksimal ${MAX} karakter.`
+  }
+  return errs
+}
+
+const requiredFirst = (fields: BusinessProfileField[]) => [...fields].sort((a, b) => Number(b.required) - Number(a.required))
+
+interface Props {
+  submitLabel?: string
+  intro?: string
+  onSaved?: (p: BusinessProfile) => void
+}
+
+export function BusinessProfileForm({ submitLabel = 'Simpan Profil Bisnis', intro, onSaved }: Props) {
+  const fn = useCallback(() => api.businessProfile(), [])
+  const read = useLoad(fn)
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [tried, setTried] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (read.state === 'ok' && read.data) {
+      setValues(read.data.values)
+      setTried(false)
+      setSaved(false)
+    }
+  }, [read.state, read.data])
+
+  if (read.state === 'loading') return <Loading text="Memuat Profil Bisnis..." shape="lines" rows={4} />
+  if (read.state === 'error' || !read.data) {
+    return <ErrorLine text={read.error || 'Profil Bisnis belum bisa dimuat.'} onRetry={read.retry} />
+  }
+
+  const fields = requiredFirst(read.data.fields)
+  const errs = tried ? validateProfile(values, read.data.fields) : {}
+  const set = (key: string, value: string) => {
+    setValues((v) => ({ ...v, [key]: value }))
+    setSaved(false)
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setTried(true)
+    if (Object.keys(validateProfile(values, read.data!.fields)).length) return
+    setBusy(true)
+    setProblem('')
+    try {
+      const p = await api.saveBusinessProfile(values)
+      setValues(p.values)
+      setSaved(true)
+      onSaved?.(p)
+    } catch (err) {
+      setProblem(errText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const field = (f: BusinessProfileField) => (
+    <label className="field bp-field" key={f.key}>
+      <span>
+        {f.label}
+        {!f.required && <Opt />}
+      </span>
+      {f.key === 'business_description' ? (
+        <textarea
+          value={values[f.key] ?? ''}
+          rows={4}
+          maxLength={MAX}
+          placeholder={f.default || undefined}
+          aria-invalid={!!errs[f.key]}
+          onChange={(e) => set(f.key, e.target.value)}
+        />
+      ) : (
+        <input
+          value={values[f.key] ?? ''}
+          maxLength={MAX}
+          autoComplete="off"
+          placeholder={f.default || undefined}
+          aria-invalid={!!errs[f.key]}
+          onChange={(e) => set(f.key, e.target.value)}
+        />
+      )}
+      {f.help && <small className="quiet">{f.help}</small>}
+      {errs[f.key] && (
+        <small className="err" role="alert">
+          {errs[f.key]}
+        </small>
+      )}
+    </label>
+  )
+
+  const required = fields.filter((f) => f.required)
+  const optional = fields.filter((f) => !f.required)
+
+  return (
+    <form className="bp-form" onSubmit={(e) => void submit(e)} noValidate>
+      {intro && <p className="quiet">{intro}</p>}
+      <div className="fields bp-fields">{required.map(field)}</div>
+      {optional.length > 0 && (
+        <details className="bp-optional">
+          <summary>Isian tambahan (opsional)</summary>
+          <p className="quiet small">Boleh dikosongkan. Pegawai memakai nilai bawaan yang wajar.</p>
+          <div className="fields bp-fields">{optional.map(field)}</div>
+        </details>
+      )}
+      {problem && (
+        <p className="problem-bar" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="form-actions">
+        <button type="submit" className="btn primary" disabled={busy}>
+          {busy ? 'Menyimpan...' : submitLabel}
+        </button>
+        {saved && (
+          <span className="pill ok" role="status">
+            Tersimpan
+          </span>
+        )}
+      </div>
+    </form>
+  )
+}
+
+// Pengaturan > Profil Bisnis. Same form, with one sentence on who reads it.
+export function BusinessProfileSection() {
+  return (
+    <div className="set-sec">
+      <h2 className="set-h">Profil Bisnis</h2>
+      <p className="quiet">Dibaca semua pegawai siap pakai. Isi sekali; ubah di sini kapan saja.</p>
+      <BusinessProfileForm intro="Bagian bertanda wajib dipakai pegawai untuk menjawab pelanggan dengan benar." />
+    </div>
+  )
+}

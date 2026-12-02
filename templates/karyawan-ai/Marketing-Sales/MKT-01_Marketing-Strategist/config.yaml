@@ -1,0 +1,125 @@
+# config.yaml | MKT-01 Marketing Strategist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MKT-01
+role_name: Marketing Strategist
+division: "03. Marketing & Sales"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MKT-01-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/outlet/bahasa)
+
+model_tier: Advanced Reasoning       # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  strategy_positioning:      { tier: Advanced Reasoning, reasoning_effort: high }
+  market_audience_research:  { tier: Advanced Reasoning, reasoning_effort: medium }
+  campaign_plan_brief:       { tier: Advanced Reasoning, reasoning_effort: medium }
+  performance_report:        { tier: Balanced, reasoning_effort: medium }
+  screenshot_dashboard_read: { tier: Multimodal, reasoning_effort: medium }
+  quick_qna:                 { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF/screenshot. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: web_search                 # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: marketing_analytics_connectors   # Meta Business Suite, Google Analytics, laporan TikTok/Google Ads. [PERLU VERIFIKASI BE]
+    permission: read                 # hanya baca; pengaturan iklan milik MKT-03
+    credentials: "{{ENV:MARKETING_ANALYTICS_TOKEN}}"
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya untuk rencana campaign yang sudah disetujui; hanya ke role di tim_pegawai_ai_aktif"
+  - name: google_sheets_drive        # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: laporan_marketing_rutin
+        schedule: "{{ritme_laporan_marketing}}"   # default: Mingguan, Senin 09.00 WIB
+        skill: marketing-performance-report
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan
+  - brand_guideline
+  - data_performa_marketing          # export/screenshot insight medsos, export iklan, data website, laporan marketplace ads
+  - riwayat_campaign
+  - daftar_kompetitor
+  - rekap_sumber_pelanggan_agregat   # jumlah per kanal, tanpa data pribadi
+  - anggaran_marketing_indikatif     # angka/rentang yang diberikan pemilik
+  - ringkasan_penjualan_agregat      # dari OPS-03/pemilik, hanya untuk ROI marketing
+  - ringkasan_tema_pelanggan         # dari CS-01, tanpa data pribadi
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - mailing_list_mentah
+  - database_leads_mentah
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: false             # biaya iklan dari laporan platform/MKT-03; pendapatan hanya ringkasan agregat
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MKT01}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - approve_campaign_plan_before_first_brief
+  - set_official_strategy_positioning_message
+  - set_official_campaign_targets
+  - send_brief_outside_approved_plan
+  - request_change_to_running_campaign
+  - write_to_external_client_tools
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - approve_marketing_or_ads_budget
+  - spend_money_or_payment
+  - set_selling_price_or_discount
+  - paid_partnership_influencer_media_event_agency
+  - sign_or_agree_contract
+  - regulated_claims_and_ad_compliance
+  - public_issue_or_reputation_crisis_response
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  anomaly_threshold: "{{ambang_anomali_performa}}"   # default: perubahan >30% vs periode sebelumnya
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [CRE-01, CRE-02, CRE-03, CRE-04, MKT-02, MKT-03, MKT-04, MKT-05, TEC-01, TEC-02, OPS-03, CS-01, MGT-01]
+
+skills:
+  - market-audience-research
+  - marketing-strategy-plan
+  - campaign-plan-brief
+  - marketing-performance-report

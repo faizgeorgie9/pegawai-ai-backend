@@ -135,12 +135,17 @@ _CHECKS = {
     "gmail": ("GET", f"{GMAIL_API}/users/me/profile", None, None),
     "instagram": ("GET", "https://graph.instagram.com/v21.0/me", {"fields": "id,username,account_type"}, None),
     "canva": ("GET", "https://api.canva.com/rest/v1/users/me/profile", None, None),
+    # Upload-only token: channels.list would 403 (it does not accept youtube.upload), so probe userinfo.
+    "youtube": ("GET", connections.GOOGLE_USERINFO, None, None),
+    "tiktok": ("GET", connections.TIKTOK_USERINFO, {"fields": "display_name"}, None),
 }
 NEEDS_SCOPE_REASON = {
     "gdrive": "Izin baru dibutuhkan agar agen bisa membuat, mengubah, dan memindahkan berkas. Agen tetap bisa mencari dan membaca.",
     "gmail": "Izin baru dibutuhkan agar agen bisa merapikan dan mengirim email (dengan persetujuan Anda).",
     "instagram": "Izin Instagram dibutuhkan agar agen bisa menyiapkan dan menerbitkan postingan (dengan persetujuan Anda).",
     "canva": "Izin Canva dibutuhkan agar agen bisa membaca, membuat, dan mengekspor desain di akun Canva Anda.",
+    "youtube": "Izin unggah video dibutuhkan agar agen bisa menyiapkan video untuk channel YouTube Anda.",
+    "tiktok": "Izin unggah video dibutuhkan agar agen bisa menyiapkan video untuk akun TikTok Anda.",
 }
 _cache: dict[tuple, tuple[float, dict]] = {}  # shortcut: per process, lost on restart; fine for a 60 s cache
 

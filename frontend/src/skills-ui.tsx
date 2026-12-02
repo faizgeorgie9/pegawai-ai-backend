@@ -64,22 +64,43 @@ export function SkillSwitches({ slug, skills, onChange }: { slug: string; skills
 }
 
 // Agent detail: this agent's skills as switches, then the owner's own written instructions.
-export function AgentSkills({ slug }: { slug: string }) {
+export function AgentSkills({ slug, packageCode = '' }: { slug: string; packageCode?: string }) {
   const canEdit = useIsAdmin()
   // "Cara kerja khusus" has its own endpoint; without it the section is hidden instead of showing an error.
   const skillFiles = useFeatureState('skillFiles')
   useEffect(() => {
     if (skillFiles === 'unknown') probeFeature('skillFiles', slug)
   }, [skillFiles, slug])
-  const fn = useCallback(() => api.agentSkills(slug), [slug])
+  // A package employee's Keahlian tab reads the package's own skills, not the platform tool switches.
+  const fn = useCallback(() => (packageCode ? Promise.resolve<Skill[]>([]) : api.agentSkills(slug)), [slug, packageCode])
   const r = useLoad(fn)
   const [local, setLocal] = useState<Skill[] | null>(null)
-  if (r.state === 'loading') return <Loading text="Memuat keahlian..." shape="lines" />
-  if (r.state === 'error' || !r.data) return <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
+  // The toolset list comes from Hermes and the owner's own instructions come from the BFF: one being unreachable
+  // must not hide the other. "Cara kerja khusus" keeps working while the switches above it retry.
+  const custom = skillFiles === 'on' ? <CustomSkills slug={slug} canEdit={canEdit} /> : null
+  // A package employee reads its skills from the package (built-in, read-only) plus its own instructions.
+  // The technical tool switches of the platform stay out of this tab; admins can still see them on Aplikasi.
+  if (packageCode) return custom
+  if (r.state === 'loading') {
+    return (
+      <>
+        <Loading text="Memuat keahlian..." shape="lines" />
+        {custom}
+      </>
+    )
+  }
+  if (r.state === 'error' || !r.data) {
+    return (
+      <>
+        <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
+        {custom}
+      </>
+    )
+  }
   return (
     <>
       <SkillSwitches slug={slug} skills={local ?? r.data} onChange={setLocal} />
-      {skillFiles === 'on' && <CustomSkills slug={slug} canEdit={canEdit} />}
+      {custom}
     </>
   )
 }

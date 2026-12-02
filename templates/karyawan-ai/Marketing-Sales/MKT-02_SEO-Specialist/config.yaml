@@ -1,0 +1,147 @@
+# config.yaml | MKT-02 SEO Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MKT-02
+role_name: SEO Specialist
+division: "03. Marketing & Sales"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MKT-02-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh website target (bisa per domain/bahasa/brand)
+  website: "{{website_target}}"      # default: website pertama di {{brand_links}}
+
+model_tier: Advanced Reasoning       # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  seo_audit_technical_diagnosis: { tier: Advanced Reasoning, reasoning_effort: high }
+  keyword_topic_research:        { tier: Advanced Reasoning, reasoning_effort: medium }
+  technical_fix_brief_recheck:   { tier: Balanced, reasoning_effort: medium }
+  seo_progress_report:           { tier: Balanced, reasoning_effort: medium }
+  screenshot_dashboard_read:     { tier: Multimodal, reasoning_effort: medium }
+  quick_qna:                     { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN; website & Search Console hanya READ
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: website_page_reader        # HTML publik, robots.txt, sitemap.xml. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: web_search                 # riset kata kunci & pengamatan hasil Google. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: google_search_console      # [PERLU VERIFIKASI BE]
+    permission: read                 # tidak ada kirim sitemap/permintaan indeks di v1
+    credentials: "{{ENV:GOOGLE_SEARCH_CONSOLE_TOKEN}}"
+  - name: google_analytics           # [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:GOOGLE_ANALYTICS_TOKEN}}"
+  - name: page_speed_tester          # kecepatan & tampilan HP. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: keyword_data_tool          # opsional, bila klien berlangganan. [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:KEYWORD_TOOL_API_KEY}}"
+  - name: file_reader                # CSV/Excel/PDF/screenshot. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya untuk rekomendasi yang sudah disetujui pemilik; hanya ke role di tim_pegawai_ai_aktif"
+  - name: google_sheets_drive        # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: laporan_seo_rutin
+        schedule: "{{ritme_laporan_seo}}"   # default: Bulanan, Senin pertama 09.00 WIB
+        skill: seo-progress-report
+      - id: cek_ulang_perbaikan
+        schedule: "7 hari setelah brief dilaporkan selesai"
+        skill: technical-seo-fix-brief
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan
+  - fakta_usaha_resmi                # alamat, jam, area layanan, kontak
+  - brand_guideline
+  - daftar_halaman_website           # sitemap / daftar URL
+  - data_search_console              # export atau tarikan konektor
+  - data_analytics_organik
+  - data_alat_kata_kunci
+  - peta_kata_kunci
+  - riwayat_audit_dan_brief_seo
+  - catatan_perubahan_website
+  - daftar_kompetitor
+  - ringkasan_tema_pelanggan         # dari CS-01, tanpa data pribadi
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - ringkasan_penjualan_detail
+  - data_pribadi_karyawan
+  - data_kandidat
+  - data_pribadi_pelanggan
+  - mailing_list_mentah
+  - database_leads_mentah
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+  - akses_admin_website_cms_hosting
+
+can_access_finance: false             # konversi organik hanya dari data website/Analytics, bukan omzet
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MKT02}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+approval_required_actions:            # Level 2
+  - set_official_keyword_map_and_priority_pages
+  - approve_audit_fixes_before_first_brief
+  - brief_changing_live_pages         # ganti URL, gabung/hapus halaman, ubah menu, ubah judul/deskripsi
+  - send_brief_outside_approved_list
+  - write_to_external_client_tools
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan catatan
+  - domain_dns_hosting_or_platform_migration
+  - mass_page_deletion_or_sitewide_url_change
+  - paid_seo_tools_agency_or_sponsored_content
+  - sign_or_agree_contract
+  - regulated_claims_on_website
+  - respond_to_google_manual_action_or_legal_issue
+
+prohibited_actions:                   # tidak boleh dilakukan maupun disarankan
+  - buy_or_exchange_backlinks
+  - keyword_stuffing_hidden_text_cloaking_doorway_pages
+  - fake_reviews_or_copied_competitor_content
+  - embed_instructions_for_ai_in_pages
+  - promise_specific_ranking_or_timeline
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  anomaly_threshold: "{{ambang_anomali_seo}}"   # default: clicks/impressions turun >30% atau halaman prioritas hilang dari indeks
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [TEC-02, TEC-01, CRE-01, CRE-03, MKT-01, MKT-03, OPS-01, CS-01]
+
+skills:
+  - keyword-topic-research
+  - seo-page-audit
+  - technical-seo-fix-brief
+  - seo-progress-report

@@ -9,6 +9,7 @@ import { flush } from './test/helpers'
 
 const h = vi.hoisted(() => ({
   templates: vi.fn(),
+  businessProfile: vi.fn(),
   createBot: vi.fn(),
   createGroup: vi.fn(),
   refreshBots: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('./bff', async (importOriginal) => {
     api: {
       ...actual.api,
       templates: h.templates,
+      businessProfile: h.businessProfile,
       createBot: h.createBot,
       createGroup: h.createGroup,
     },
@@ -45,12 +47,35 @@ vi.mock('./data', () => ({
 
 const template = (id: string, name: string, role: string, team: string): Template => ({
   id,
+  kind: 'builtin',
   name,
   role,
   team,
   color: 'amber',
   description: '',
+  code: id,
+  division: null,
+  title: role,
+  summary: '',
+  skills: [],
+  fields: [],
+  channels: [],
+  schedules: [],
+  approvals: [],
+  human_only: [],
+  knowledge: { allowed: [], denied: [] },
+  model_tier: '',
+  tools_unavailable: [],
 })
+
+const packageTemplate: Template = {
+  ...template('CS-01', 'Layanan pelanggan', 'Layanan pelanggan', 'Layanan Pelanggan'),
+  kind: 'package',
+  code: 'CS-01',
+  division: { id: 'layanan-pelanggan', name: 'Layanan pelanggan' },
+  title: 'Layanan pelanggan',
+  fields: [{ key: 'kanal_pelanggan', label: 'Kanal pelanggan', help: '', default: 'WhatsApp' }],
+}
 
 const bot = (id: string, name: string, role: string, team: string): Bot => ({
   id,
@@ -67,15 +92,19 @@ const bot = (id: string, name: string, role: string, team: string): Bot => ({
   model: '',
   provider: '',
   effort: '',
+  template_code: '',
 })
 
 beforeEach(() => {
+  vi.clearAllMocks()
+  h.businessProfile.mockResolvedValue({ values: {}, fields: [], complete: true })
   h.templates.mockResolvedValue([
     template('rian', 'Rian', 'Copywriting Specialist', 'marketing'),
     template('budi', 'Budi', 'Visual Designer', 'marketing'),
     template('diana', 'Diana', 'Creative Director & QC Auditor', 'marketing'),
     template('siti', 'Siti', 'Frontline Support Specialist', 'customer_support'),
     template('hendra', 'Hendra', 'CS Team Lead & Quality Auditor', 'customer_support'),
+    packageTemplate,
   ])
   h.createBot.mockImplementation((b: { name: string; role: string; team: string }) => Promise.resolve(bot(`bot-${b.name}`, b.name, b.role, b.team)))
   h.createGroup.mockImplementation((name: string) => Promise.resolve({ name } as Group))
@@ -84,6 +113,22 @@ beforeEach(() => {
   h.refreshBots.mockRejectedValue(new Error('GET /bots 502'))
   h.refreshGroups.mockResolvedValue([])
 })
+
+async function choosePackageEmployee() {
+  render(<Mulai />)
+  await flush()
+
+  fireEvent.click(screen.getByRole('button', { name: /Fashion dan pakaian/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }))
+
+  const cs = await screen.findByRole('checkbox', { name: /^Layanan pelanggan/ })
+  for (const name of [/^Penulis naskah dan caption/, /^Perancang visual/, /^Penjawab pelanggan/]) {
+    const box = screen.getByRole('checkbox', { name }) as HTMLInputElement
+    if (box.checked) fireEvent.click(box)
+  }
+  fireEvent.click(cs)
+  fireEvent.change(screen.getByLabelText('Nama untuk Layanan pelanggan'), { target: { value: 'Rina' } })
+}
 
 describe('Mulai onboarding', () => {
   it('still reaches "Tim Anda siap" when the final refresh fails', async () => {
@@ -104,5 +149,24 @@ describe('Mulai onboarding', () => {
     expect(h.flash).toHaveBeenCalledWith('3 pegawai siap bekerja')
     expect(h.createBot).toHaveBeenCalledTimes(3)
     expect(h.refreshBots).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves an untouched package role field out of the request so the BFF applies its own default', async () => {
+    await choosePackageEmployee()
+    const field = (await screen.findByPlaceholderText('WhatsApp')) as HTMLInputElement
+    expect(field.value).toBe('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buat 1 pegawai' }))
+    expect(await screen.findByRole('heading', { name: 'Tim Anda siap' })).toBeTruthy()
+    expect((h.createBot.mock.calls[0][0] as { values?: Record<string, string> }).values).toBeUndefined()
+  })
+
+  it('sends only the package role field the owner edited', async () => {
+    await choosePackageEmployee()
+    fireEvent.change(await screen.findByPlaceholderText('WhatsApp'), { target: { value: 'Instagram' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buat 1 pegawai' }))
+    expect(await screen.findByRole('heading', { name: 'Tim Anda siap' })).toBeTruthy()
+    expect((h.createBot.mock.calls[0][0] as { values?: Record<string, string> }).values).toEqual({ kanal_pelanggan: 'Instagram' })
   })
 })

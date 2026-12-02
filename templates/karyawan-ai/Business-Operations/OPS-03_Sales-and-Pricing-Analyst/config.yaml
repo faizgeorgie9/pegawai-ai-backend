@@ -1,0 +1,136 @@
+# config.yaml | OPS-03 Sales & Pricing Analyst | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: OPS-03
+role_name: Sales & Pricing Analyst
+division: "06. Business Operations"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default OPS-03-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/kanal)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  sales_report:               { tier: Balanced, reasoning_effort: medium }
+  file_matching_anomaly:      { tier: Advanced Reasoning, reasoning_effort: medium }
+  competitor_price_from_image: { tier: Multimodal, reasoning_effort: low }
+  pricing_margin_scenario:    { tier: Advanced Reasoning, reasoning_effort: medium }
+  quick_qna:                  { tier: Fast, reasoning_effort: low }
+
+mcp_tier: READ                       # naik ke WRITE hanya bila klien mengaktifkan tulis ke Google Sheets; tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # CSV/XLSX/PDF/foto nota/screenshot. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: calculator_table_engine    # hitungan total, persen, skenario. [PERLU VERIFIKASI BE]
+    permission: execute
+  - name: web_search                 # halaman publik saja; tanpa login. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: marketplace_connector      # Shopee/Tokopedia/TikTok Shop atau setara. [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:MARKETPLACE_TOKEN}}"
+  - name: pos_connector              # [PERLU VERIFIKASI BE]
+    permission: read
+    credentials: "{{ENV:POS_TOKEN}}"
+  - name: google_sheets              # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required   # hanya tab laporan yang ditunjuk; tanpa hapus/ubah data transaksi; default nonaktif
+    write_enabled: false
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # file laporan XLSX/CSV/PDF untuk pemilik. [PERLU VERIFIKASI BE]
+    permission: write
+  - name: agent_memory               # preferensi laporan, keputusan harga, daftar kompetitor. [PERLU VERIFIKASI BE]
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "handoff harga ke OPS-01 hanya setelah persetujuan eksplisit pemilik; hanya ke role di tim_pegawai_ai_aktif"
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "jadwal aktif setelah pemilik setuju (L2)"
+    jobs:
+      - id: laporan_penjualan_mingguan
+        schedule: "{{ritme_laporan}}"   # default: Senin 09.00 WIB
+        skill: sales-performance-report
+      - id: laporan_penjualan_bulanan
+        schedule: "{{ritme_laporan}}"   # default: tanggal 1, 09.00 WIB
+        skill: sales-performance-report
+
+allowed_kb:
+  - profil_brand
+  - data_penjualan                   # export marketplace, POS, Excel/Sheets
+  - katalog_produk_layanan
+  - daftar_harga_resmi
+  - data_hpp_dan_harga_beli
+  - potongan_dan_biaya_kanal
+  - daftar_kompetitor
+  - target_penjualan_dan_margin
+  - kalender_promo
+  - laporan_role_lain                # output yang dikirim role lain via handoff
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - laporan_keuangan
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - percakapan_pelanggan_mentah
+  - data_pribadi_pelanggan           # nama, telepon, alamat
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+
+can_access_finance: true              # TERBATAS: hanya data_hpp_dan_harga_beli + potongan_dan_biaya_kanal untuk JD-4; dokumen keuangan lain ditolak
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_OPS03}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+
+analysis_settings:
+  anomaly_threshold: "{{ambang_anomali}}"         # default ±30% atau harian ≥2× rata-rata
+  min_margin: "{{target_margin_minimum}}"         # default tidak ditetapkan
+  channel_fees: "{{potongan_kanal}}"              # default kosong; tidak ditebak
+  competitors: "{{daftar_kompetitor}}"
+  data_sources: "{{sumber_data_penjualan}}"
+
+approval_required_actions:            # Level 2
+  - write_report_to_client_sheets_or_system
+  - activate_or_change_report_schedule
+  - share_sales_or_margin_data_outside_standard_handoff
+  - send_approved_price_package_to_ops01
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan analisis/draft
+  - set_final_price_discount_voucher_bundle_or_rate
+  - change_price_listing_or_promo_on_any_channel
+  - give_special_price_to_customer_reseller_or_prospect
+  - compliance_decision_competition_or_platform_rules
+  - official_financial_report_tax_or_audit_opinion
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  triggers:
+    - large_anomaly_possible_data_issue
+    - current_price_below_cogs
+    - request_to_change_price_directly
+    - unresolved_conflicting_data
+    - user_requests_human
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [OPS-01, OPS-02, FIN-01, MKT-01, MKT-03, CRE-02, CS-01, MKT-05, TEC-02, MGT-01]
+
+skills:
+  - sales-performance-report
+  - competitor-price-check
+  - pricing-margin-scenario

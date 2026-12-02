@@ -8,6 +8,8 @@ const BASE = `http://localhost:${PORT}`
 
 export default defineConfig({
   testDir: './e2e',
+  // Uji gerbang nyata punya konfigurasinya sendiri (playwright.real.config.ts, `npm run e2e:real`).
+  testIgnore: /real-.*\.spec\.ts/,
   // Satu worker: tes ini berbagi BFF dan mock di origin yang sama; hasilnya stabil dan totalnya
   // tetap di bawah tiga menit.
   workers: 1,

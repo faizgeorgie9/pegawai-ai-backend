@@ -22,7 +22,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from . import bots, config, db, hermes
+from . import bots, config, db, hermes, package_data, packages
 from .errors import ApiError
 
 MAX_FILE_BYTES = 64 * 1024  # 64 KB
@@ -508,17 +508,28 @@ def _scan_disk_skills(slug: str) -> dict[str, dict[str, Any]]:
                 if len(raw) > MAX_FILE_BYTES or b"\x00" in raw:
                     continue
                 content = raw.decode("utf-8")
-                parsed = parse_and_validate_skill(content, cat_dir.name)
+                try:
+                    parsed = parse_and_validate_skill(content, cat_dir.name)
+                    name, description = parsed.name, parsed.description
+                except ApiError:
+                    # A package SKILL.md may carry an unquoted ": " in its description (invalid strict
+                    # YAML). The package loader's lenient parser still finds name/description, so the
+                    # skill stays readable instead of silently disappearing from the list.
+                    lenient_name, lenient_desc = packages._skill_frontmatter(content)
+                    if not lenient_name or not _NAME_RE.fullmatch(lenient_name):
+                        continue
+                    name, description = lenient_name, lenient_desc
                 stat = skill_md.stat()
-                found[parsed.name] = {
-                    "name": parsed.name,
-                    "description": parsed.description,
+                found[name] = {
+                    "name": name,
+                    "description": (package_data.SKILL_DESCRIPTIONS.get(name) or description)
+                    if cat_dir.name == BUILTIN_CATEGORY else description,
                     "category": cat_dir.name,
                     "bytes": stat.st_size,
                     "updated_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                     "scan": "safe",
-                    "enabled": parsed.name not in disabled,
-                    "source": "template",
+                    "enabled": name not in disabled,
+                    "source": "builtin" if cat_dir.name == BUILTIN_CATEGORY else "template",
                     "content": content,
                     "path": skill_md,
                 }
@@ -527,19 +538,40 @@ def _scan_disk_skills(slug: str) -> dict[str, dict[str, Any]]:
     return found
 
 
-def _item_view(row: dict[str, Any]) -> dict[str, Any]:
+BUILTIN_CATEGORY = "bawaan"  # package skills live here; any other category keeps its old meaning
+
+
+def _api_source(raw: str | None) -> str:
+    """Package builtin -> "builtin", owner-written -> "custom", the earlier bundled example -> "template"."""
+    if raw == "builtin":
+        return "builtin"
+    if raw in ("user", "custom"):
+        return "custom"
+    return "template"
+
+
+def _item_view(row: dict[str, Any], can_edit: bool | None = None) -> dict[str, Any]:
     upd = row.get("updated_at")
     if hasattr(upd, "isoformat"):
         upd = upd.isoformat()
+    source = _api_source(row.get("source"))
+    description = row["description"]
+    title = ""
+    if source == "builtin":  # rows recorded before the plain registry keep the raw SKILL.md text
+        description = package_data.SKILL_DESCRIPTIONS.get(row["name"]) or description
+        title = package_data.SKILL_TITLES.get(row["name"], "")
     return {
         "name": row["name"],
-        "description": row["description"],
+        "title": title,
+        "description": description,
         "category": row["category"],
         "bytes": int(row["bytes"]),
         "updated_at": upd,
         "scan": row["scan"],
         "enabled": bool(row["enabled"]),
-        "source": row["source"],
+        "source": source,
+        # The package's builtin skills are always read-only; other files follow the caller's role.
+        "can_edit": False if source == "builtin" else bool(can_edit),
     }
 
 
@@ -574,7 +606,7 @@ async def list_skill_files(user_id: str, slug: str, role: str | None = None) -> 
     by_name: dict[str, dict[str, Any]] = {}
 
     for d in disk_map.values():
-        by_name[d["name"]] = _item_view(d)
+        by_name[d["name"]] = _item_view(d, can_edit)
 
     for r in db_rows:
         disk = disk_map.get(r["name"])
@@ -582,7 +614,7 @@ async def list_skill_files(user_id: str, slug: str, role: str | None = None) -> 
         # Reconcile enabled state against Hermes config.yaml when disk entry is present
         if disk is not None:
             merged["enabled"] = r["name"] not in disabled
-        by_name[r["name"]] = _item_view(merged)
+        by_name[r["name"]] = _item_view(merged, can_edit)
 
     items = sorted(by_name.values(), key=lambda x: (x["category"], x["name"]))
     return {"items": items, "can_edit": can_edit}
@@ -637,8 +669,10 @@ async def create_skill_file(user_id: str, slug: str, body: dict[str, Any], role:
     existing_list = (await list_skill_files(user_id, slug))["items"]
     if any(i["name"] == skill.name for i in existing_list):
         raise ApiError(409, f"Skill '{skill.name}' sudah ada untuk pegawai ini. Gunakan fitur ubah untuk memperbaruinya.")
-    if len(existing_list) >= MAX_SKILLS_PER_BOT:
-        raise ApiError(422, f"Batas maksimal {MAX_SKILLS_PER_BOT} skill per pegawai sudah tercapai.")
+    # The 30-item budget is for instructions the owner writes; the employee package ships many read-only templates.
+    user_items = [i for i in existing_list if i.get("source") == "custom"]
+    if len(user_items) >= MAX_SKILLS_PER_BOT:
+        raise ApiError(422, f"Batas maksimal {MAX_SKILLS_PER_BOT} cara kerja buatan Anda per pegawai sudah tercapai.")
 
     outcome = await asyncio.to_thread(_scan_staged_skill, skill)
     if outcome.verdict == "dangerous":
@@ -662,7 +696,12 @@ async def create_skill_file(user_id: str, slug: str, body: dict[str, Any], role:
         "name": skill.name, "description": skill.description, "category": skill.category,
         "bytes": skill.size_bytes, "updated_at": _now_iso(), "scan": outcome.verdict,
         "enabled": enabled, "source": "user",
-    })
+    }, True)
+
+
+def _is_builtin(db_row: dict[str, Any] | None, disk: dict[str, Any] | None) -> bool:
+    """A Karyawan-AI package skill is readable but never editable or deletable."""
+    return (db_row or {}).get("source") == "builtin" or (disk or {}).get("category") == BUILTIN_CATEGORY
 
 
 async def update_skill_file(user_id: str, slug: str, name: str, body: dict[str, Any], role: str | None = None) -> dict[str, Any]:
@@ -670,6 +709,8 @@ async def update_skill_file(user_id: str, slug: str, name: str, body: dict[str, 
     db_row, disk = await _find_existing_skill(user_id, slug, name)
     if not db_row and not disk:
         raise ApiError(404, "Skill tidak ditemukan.")
+    if _is_builtin(db_row, disk):
+        raise ApiError(403, "Keahlian bawaan tidak bisa diubah.")
 
     existing_cat = (db_row or disk)["category"]
     target_cat = body.get("category") if body.get("category") is not None else existing_cat
@@ -706,7 +747,7 @@ async def update_skill_file(user_id: str, slug: str, name: str, body: dict[str, 
         "name": name, "description": skill.description, "category": skill.category,
         "bytes": skill.size_bytes, "updated_at": _now_iso(), "scan": outcome.verdict,
         "enabled": enabled, "source": source,
-    })
+    }, True)
 
 
 async def set_skill_enabled(user_id: str, slug: str, name: str, enabled: bool, role: str | None = None) -> dict[str, Any]:
@@ -716,6 +757,8 @@ async def set_skill_enabled(user_id: str, slug: str, name: str, enabled: bool, r
     db_row, disk = await _find_existing_skill(user_id, slug, name)
     if not db_row and not disk:
         raise ApiError(404, "Skill tidak ditemukan.")
+    if _is_builtin(db_row, disk):
+        raise ApiError(403, "Keahlian bawaan tidak bisa diubah.")
 
     if (db_row or disk).get("scan") == "dangerous" and enabled:
         raise ApiError(422, "Skill berbahaya tidak boleh diaktifkan.")
@@ -728,10 +771,10 @@ async def set_skill_enabled(user_id: str, slug: str, name: str, enabled: bool, r
         enabled, user_id, slug, name,
     )
     if row:
-        return _item_view(row)
+        return _item_view(row, True)
     base = dict(disk or db_row)
     base["enabled"] = enabled
-    return _item_view(base)
+    return _item_view(base, True)
 
 
 async def delete_skill_file(user_id: str, slug: str, name: str, role: str | None = None) -> None:
@@ -739,6 +782,8 @@ async def delete_skill_file(user_id: str, slug: str, name: str, role: str | None
     db_row, disk = await _find_existing_skill(user_id, slug, name)
     if not db_row and not disk:
         raise ApiError(404, "Skill tidak ditemukan.")
+    if _is_builtin(db_row, disk):
+        raise ApiError(403, "Keahlian bawaan tidak bisa diubah.")
 
     category = (db_row or disk)["category"]
     await asyncio.to_thread(_remove_skill_from_disk, slug, category, name)

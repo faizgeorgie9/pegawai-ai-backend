@@ -1,0 +1,146 @@
+# config.yaml | MKT-04 Email Marketing Specialist | DRAFT v1.0
+# Tidak berisi secret. Kredensial memakai {{ENV:NAMA_VARIABEL}}.
+# Item bertanda [PERLU VERIFIKASI BE] belum dikonfirmasi didukung Hermes.
+
+role_code: MKT-04
+role_name: Email Marketing Specialist
+division: "03. Marketing & Sales"
+template_version: 1.0.0
+instance:
+  code: "{{kode_instance}}"          # default MKT-04-01
+  scope: "{{cakupan_instance}}"      # default: Seluruh usaha (bisa per brand/cabang/bahasa/daftar)
+
+model_tier: Balanced                 # default role
+reasoning_effort: medium
+model_routing:                       # per jenis tugas
+  email_sequence:          { tier: Advanced Reasoning, reasoning_effort: medium }
+  email_campaign_draft:    { tier: Balanced, reasoning_effort: medium }
+  list_segmentation:       { tier: Balanced, reasoning_effort: medium }
+  send_prep_checklist:     { tier: Balanced, reasoning_effort: low }
+  performance_report:      { tier: Balanced, reasoning_effort: medium }
+  screenshot_read:         { tier: Multimodal, reasoning_effort: medium }
+  quick_qna:               { tier: Fast, reasoning_effort: low }
+
+mcp_tier: WRITE                      # tidak pernah ADMIN
+
+allowed_tools:
+  - name: knowledge_base
+    permission: read
+  - name: file_reader                # Excel/CSV/PDF/screenshot. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: brand_links_reader         # [PERLU VERIFIKASI BE]
+    permission: read
+  - name: email_platform             # {{platform_email}}: Mailchimp/Brevo/MailerLite/Klaviyo/lainnya. [PERLU VERIFIKASI BE]
+    credentials: "{{ENV:EMAIL_PLATFORM_API_KEY}}"
+    actions:
+      read_reports_and_lists:  { permission: read }
+      create_draft:            { permission: write }
+      send_test_email:         { permission: write, condition: "hanya ke {{email_uji}}" }
+      schedule_or_send_bulk:   { permission: execute, approval: required }
+      activate_automation:     { permission: execute, approval: required }
+      modify_list_data:        { permission: write, approval: required }
+      account_domain_settings: { permission: none }   # milik pemilik/TEC-02
+  - name: link_and_render_checker    # cek link & pratinjau tampilan. [PERLU VERIFIKASI BE]
+    permission: read
+  - name: agent_memory               # [PERLU VERIFIKASI BE] 5 layer = target arsitektur; data kontak tidak disimpan di memori
+    permission: read_write
+  - name: agent_handoff              # [PERLU VERIFIKASI BE]
+    permission: execute
+    condition: "hanya ke role di tim_pegawai_ai_aktif; tanpa daftar kontak mentah"
+  - name: google_sheets_drive        # [PERLU VERIFIKASI BE]
+    permission: read
+    write_permission: approval_required
+    credentials: "{{ENV:GOOGLE_WORKSPACE_TOKEN}}"
+  - name: document_generator         # [PERLU VERIFIKASI BE]
+    permission: write
+  - name: scheduler                  # [PERLU VERIFIKASI BE]
+    permission: execute
+    jobs:
+      - id: laporan_per_pengiriman
+        schedule: "H+2 setelah setiap pengiriman, 09.00 WIB"
+        skill: email-performance-report
+      - id: rekap_email_bulanan
+        schedule: "{{ritme_laporan_email}}"      # default: tanggal 1, 09.00 WIB
+        skill: email-performance-report
+
+allowed_kb:
+  - profil_brand
+  - katalog_produk_layanan
+  - brand_guideline
+  - aset_brand                       # logo, foto produk, banner
+  - promo_yang_disetujui             # diskon, periode, syarat, kode voucher yang ditetapkan pemilik
+  - mailing_list_berizin             # email, nama, status izin, preferensi, tag segmen, tanggal aktivitas terakhir
+  - laporan_platform_email
+  - riwayat_email
+  - kebijakan_yang_boleh_dikutip     # retur, pengiriman, jam layanan
+  - ringkasan_penjualan_agregat      # dari OPS-03, hanya untuk konversi email
+  - laporan_role_lain
+
+denied_kb:
+  - mutasi_bank
+  - invoice_dan_bukti_transaksi
+  - buku_besar_detail
+  - dokumen_pajak
+  - slip_gaji_dan_payroll
+  - data_pribadi_karyawan
+  - data_kandidat
+  - database_leads_mentah            # prospek milik MKT-05
+  - percakapan_pelanggan_mentah
+  - kontrak_dan_dokumen_legal
+  - rekam_medis
+  - kredensial_dan_api_key
+  - data_pembayaran_pelanggan
+
+can_access_finance: false             # omzet dari email hanya lewat ringkasan agregat OPS-03
+
+channels:
+  telegram:
+    enabled: true
+    bot_token: "{{ENV:TELEGRAM_BOT_TOKEN_MKT04}}"   # 1 bot = 1 Pegawai AI
+  whatsapp:
+    enabled: false                    # WhatsApp hanya untuk CS-01
+  web_dashboard:
+    enabled: true                     # [PERLU VERIFIKASI BE]
+  customer_outbound:
+    email:
+      enabled: true                   # hanya lewat email_platform, hanya ke kontak berizin, kirim massal = approval
+      sender_name: "{{nama_pengirim_email}}"
+
+defaults:
+  send_frequency_cap: "{{batas_frekuensi_kirim}}"   # default: maks 1 email marketing/penerima/3 hari
+  default_send_time: "{{jam_kirim_default}}"        # default: 09.00 WIB hari kerja
+  inactive_days: "{{batas_hari_tidak_aktif}}"       # default: 90
+  test_recipient: "{{email_uji}}"                   # default: email akun pemilik
+  draft_only_mode_when_no_platform: true
+
+approval_required_actions:            # Level 2, per tindakan
+  - schedule_or_send_bulk_email
+  - activate_modify_or_stop_automation
+  - modify_list_data_in_platform_or_file
+  - send_permission_reconfirmation_email
+  - resend_to_non_openers
+  - write_to_external_client_tools
+
+restricted_human_only_actions:        # Level 3: agent hanya menyiapkan draft
+  - set_price_discount_voucher
+  - buy_or_use_external_contact_list
+  - change_sender_domain_dns_account_or_subscription
+  - data_protection_compliance_and_breach_response
+  - respond_mass_spam_complaint_or_reputation_issue
+  - regulated_claims
+
+escalation:
+  contact: "{{kontak_eskalasi}}"
+  threshold: "{{ambang_peringatan_email}}"   # default: bounce >5% atau unsubscribe >1% per pengiriman
+  max_reminders_before_escalation: 2
+
+collaboration:
+  active_team_source: "{{tim_pegawai_ai_aktif}}"   # diisi sistem
+  handoff_targets: [MKT-01, CRE-01, CRE-02, CRE-03, CS-01, MKT-05, TEC-01, TEC-02, OPS-03, OPS-01]
+
+skills:
+  - email-campaign-draft
+  - email-sequence-builder
+  - mailing-list-segmentation
+  - email-send-prep
+  - email-performance-report

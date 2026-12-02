@@ -1,13 +1,16 @@
 """Bots (stage 4): list, create (Hermes profile + SOUL + key + hardening), edit and delete."""
 import asyncio
+import json
 import logging
+import os
 import re
 import secrets
+import shutil
 import subprocess
 import time
 import unicodedata
 
-from . import ai_accounts, config, db, engine, groups, harden, hermes, settings
+from . import ai_accounts, config, db, engine, groups, harden, hermes, package_data, packages, settings
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -49,9 +52,14 @@ def _about(b: dict) -> str:
 
 
 def view(b: dict) -> dict:
+    meta = b.get("package_meta") if isinstance(b.get("package_meta"), dict) else {}
     return {"id": b["id"], "name": b["name"], "role": b["role"], "team": b["team"], "color": b["color"],
             "builtin": b["builtin"], "about": _about(b),
             "model": b.get("model"), "provider": b.get("provider"), "reasoning_effort": b.get("reasoning_effort"), "created_at": b.get("created_at"), "delete_error": b.get("delete_error"),
+            "template_code": b.get("template_code"),
+            # mapped from the package's config.yaml; WhatsApp only ever true for CS-01.
+            # Non-package bots keep the old shape (None) so the frontend's team fallback applies.
+            "channels": {"whatsapp": "whatsapp" in (meta.get("channels") or [])} if b.get("template_code") else None,
             **engine.bot_state(b["id"])}
 
 
@@ -77,8 +85,18 @@ async def get_bot_view(user_id: str, bot_id: str) -> dict:
 
 async def templates() -> list[dict]:
     rows = await db.q("select * from bots where builtin order by created_at, id")
-    return [{"id": r["id"], "name": r["name"], "role": r["role"], "team": r["team"], "color": r["color"],
-             "description": TEMPLATES.get(r["id"], "")} for r in rows]
+    builtin = [packages.builtin_template_view(r, TEMPLATES.get(r["id"], "")) for r in rows]
+    return builtin + packages.list_templates()
+
+
+async def template_detail(code: str) -> dict:
+    """One template: a Karyawan-AI package code or one of the five builtin employees."""
+    if packages.exists(code):
+        return packages.template_view(packages.get(code))
+    row = await db.q1("select * from bots where builtin and id = %s", code)
+    if not row:
+        raise ApiError(404, "Template tidak ditemukan")
+    return packages.builtin_template_view(row, TEMPLATES.get(row["id"], ""))
 
 
 # ---------- create ----------
@@ -134,6 +152,15 @@ def _rewrite_key(slug: str) -> None:
     env.write_bytes(b"".join(lines))
 
 
+def _register_bridge(slug: str) -> None:
+    """Point the bridge MCP server header at this profile: a clone keeps the source bot's X-Pegawai-Bot until now."""
+    try:
+        from . import bridge
+        bridge.register_profile(hermes.profile_dir(slug), os.environ.get(bridge.ENV_KEY, ""))
+    except Exception as e:  # never fail hiring because the registration cosmetic could not be written
+        log.warning("server MCP profil %s tidak terdaftar: %r", slug, e)
+
+
 def _soul(name: str, role: str, team: str, template: str | None, persona: str | None) -> str:
     if template:
         src = (config.SOULS_DIR / f"{template}.md").read_text(encoding="utf-8")
@@ -144,10 +171,95 @@ def _soul(name: str, role: str, team: str, template: str | None, persona: str | 
     return HOUSE_SOUL.format(name=name, role=role, team=team, persona=persona.strip())
 
 
+# ---------- Karyawan-AI package employees ----------
+
+CLONE_FROM = {"Customer-Service": "siti"}  # a close builtin profile; harden rewrites the toolset lists anyway
+
+
+async def _capacity(user_id: str) -> None:
+    """Same plan limit as every other hire: counted before any profile is created."""
+    plan = await engine.get_plan(user_id)
+    n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null", user_id))["n"]
+    if n >= plan["max_bots"]:
+        raise ApiError(402, "Batas jumlah agen di paket Anda tercapai. Hapus agen yang tidak dipakai, atau hubungi tim AITopTrends untuk menaikkan paket.", upgrade=True)
+
+
+async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
+    """Hire one package employee: rendered files, installed skills, mapped settings and real JSON evidence."""
+    name = _line(body.get("name"), "Nama")
+    role = _line(body.get("role") or pkg.title, "Peran")
+    team = _line(body.get("team") or pkg.division_name, "Tim")
+    color = body.get("color") or pkg.color
+    if color not in COLORS:
+        raise ApiError(400, "Warna tidak dikenal")
+    if body.get("persona"):
+        raise ApiError(400, "Pilih salah satu: template atau persona")
+    values = packages.clean_role_values(pkg, body.get("values"))
+    profile = await packages.business_profile(user_id)
+    if not profile["complete"]:
+        raise ApiError(409, "Lengkapi Profil Bisnis dulu.")
+    base = make_slug(name)
+    if not base:
+        raise ApiError(400, "Nama harus memuat huruf atau angka")
+    await _capacity(user_id)
+    slug = await _free_slug(base)
+    instance = await packages.next_instance_code(user_id, pkg.code)
+    system = await packages.system_values(user_id, pkg.code, instance)
+    rendered = packages.render_package(pkg, profile["values"], values, system=system)
+    effort = package_data.MODEL_TIER_EFFORT.get(str(pkg.config.get("model_tier")), "low")
+    meta = packages.package_meta(pkg, values)
+    meta["kode_instance"] = instance
+    try:
+        source = CLONE_FROM.get(pkg.division_folder, "rian")
+        await asyncio.to_thread(_hermes_cli, "profile", "create", slug, "--clone-from", source, "--no-alias")
+        await asyncio.to_thread(_rewrite_key, slug)
+        await asyncio.to_thread(_register_bridge, slug)
+        await ai_accounts.sync_profile_credentials(user_id, slug)
+        pdir = hermes.profile_dir(slug)
+        await asyncio.to_thread((pdir / "SOUL.md").write_text, rendered["SOUL.md"], "utf-8")
+        await asyncio.to_thread((pdir / "AGENTS.md").write_text, rendered["AGENTS.md"], "utf-8")
+        await asyncio.to_thread((pdir / "USER.md").write_text, rendered["USER.md"], "utf-8")
+        await asyncio.to_thread(packages.apply_toolset_config, slug, pkg)
+        await asyncio.to_thread(harden.harden, slug)
+        await asyncio.to_thread(packages.install_skills, slug, pkg)
+        await _wait_served(slug)
+        left = await asyncio.to_thread(harden.verify, slug, 20)
+        if left:
+            raise ApiError(502, "Pembatasan alat bot belum aktif")
+        row = await db.q1(
+            "insert into bots (id, user_id, name, role, team, color, template, persona, builtin, "
+            "template_code, package_values, package_meta, reasoning_effort) "
+            "values (%s, %s, %s, %s, %s, %s, null, %s, false, %s, %s::jsonb, %s::jsonb, %s) returning *",
+            slug, user_id, name, role, team, color, pkg.summary or pkg.title, pkg.code,
+            json.dumps(values), json.dumps(meta), effort,
+        )
+    except Exception as e:
+        await asyncio.to_thread(_cleanup, slug)
+        if isinstance(e, ApiError):
+            raise
+        raise ApiError(500, "Gagal membuat bot")
+    try:
+        await packages.record_skills(user_id, slug, pkg)
+    except Exception as e:  # the files are on disk; the list can still read them as builtin
+        log.warning("catatan keahlian %s gagal disimpan: %r", slug, e)
+    try:
+        created = await packages.create_default_schedules(user_id, slug, pkg)
+        if created:
+            meta["schedules_created"] = created
+            await db.ex("update bots set package_meta = %s::jsonb where id = %s", json.dumps(meta), slug)
+    except Exception as e:
+        log.warning("jadwal bawaan %s tidak dibuat: %r", slug, e)
+    packages.register_privileges(slug, pkg, name, role, team)
+    engine.hub.publish("*", "bot_status", {"bot_id": slug, "status": "idle", "activity": None})
+    return view(row)
+
+
 async def create_bot(user_id: str, body: dict) -> dict:
+    template, persona = body.get("template"), body.get("persona")
+    if packages.exists(template):
+        return await _create_package_bot(user_id, body, packages.get(template))
     name, role, team = _line(body.get("name"), "Nama"), _line(body.get("role"), "Peran"), _line(body.get("team"), "Tim")
     color = body.get("color") or "plain"
-    template, persona = body.get("template"), body.get("persona")
     if color not in COLORS:
         raise ApiError(400, "Warna tidak dikenal")
     if bool(template) == bool(persona):
@@ -167,6 +279,7 @@ async def create_bot(user_id: str, body: dict) -> dict:
     try:
         await asyncio.to_thread(_hermes_cli, "profile", "create", slug, "--clone-from", template or "rian", "--no-alias")
         await asyncio.to_thread(_rewrite_key, slug)
+        await asyncio.to_thread(_register_bridge, slug)
         await ai_accounts.sync_profile_credentials(user_id, slug)
         (hermes.profile_dir(slug) / "SOUL.md").write_text(_soul(name, role, team, template, persona), encoding="utf-8")
         await asyncio.to_thread(harden.harden, slug)
@@ -187,10 +300,15 @@ async def create_bot(user_id: str, body: dict) -> dict:
 
 
 def _cleanup(slug: str) -> None:
+    """Best effort removal of a profile whose hire failed. If Hermes refuses (locked state.db), the
+    directory is removed directly so a failed hire does not reserve the slug or leave a half profile."""
     try:
         _hermes_cli("profile", "delete", slug, "-y", timeout=60)
-    except ApiError:
-        pass
+        return
+    except Exception as e:
+        msg = e.message if isinstance(e, ApiError) else repr(e)
+        log.warning("profil %s gagal dihapus di Hermes (%s); menghapus foldernya langsung", slug, msg)
+    shutil.rmtree(hermes.profile_dir(slug), ignore_errors=True)
 
 
 async def _wait_served(slug: str) -> float:
@@ -251,7 +369,7 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
     new = {**b, **ch}
     if "persona" in ch:
         new["template"] = None  # a custom persona replaces the template text
-    if not b["builtin"] and set(ch) & {"name", "role", "team", "persona"}:
+    if not b["builtin"] and not b.get("template_code") and set(ch) & {"name", "role", "team", "persona"}:
         try:
             soul = _soul(new["name"], new["role"], new["team"], new["template"], new["persona"])
             await asyncio.to_thread((hermes.profile_dir(bot_id) / "SOUL.md").write_text, soul, "utf-8")
@@ -315,6 +433,14 @@ async def delete_bot(user_id: str, bot_id: str) -> None:
         raise ApiError(409, "Bot sedang bekerja. Hentikan tugasnya dulu.")
     await groups.remove_bot_from_groups(bot_id)
     await db.ex("delete from chat_sessions where bot_id = %s", bot_id)
+    from . import scheduler  # local: scheduler imports bots at module load
+    rows = await db.q("select id from schedules where user_id = %s and bot_id = %s "
+                      "and kind = 'recurring' and status <> 'cancelled'", user_id, bot_id)
+    for row in rows:
+        try:
+            await scheduler.delete(user_id, str(row["id"]))  # also archives its scheduled tasks
+        except ApiError as e:
+            log.warning("jadwal %s milik bot %s tidak bisa dibatalkan: %s", row["id"], bot_id, e.message)
     await db.ex("update bots set deleted_at = now(), delete_error = null where id = %s", bot_id)
     settings.invalidate_model_cache(user_id, bot_id)
     # shortcut: if the BFF stops before this task ends, the profile stays on disk (the slug stays reserved); clean it by hand
@@ -327,6 +453,10 @@ async def _remove_profile(bot_id: str) -> None:
     try:
         await asyncio.to_thread(_hermes_cli, "profile", "delete", bot_id, "-y", timeout=60)
     except Exception as e:  # ApiError from the CLI, or anything unexpected: never let the task die silently
+        # The CLI also exits nonzero when the profile is already gone (e.g. a retried delete after the
+        # directory was removed): the deletion's goal is reached, so keep the row soft-deleted.
+        if not await asyncio.to_thread(hermes.profile_dir(bot_id).exists):
+            return
         msg = e.message if isinstance(e, ApiError) else repr(e)
         log.error("profil %s gagal dihapus di Hermes: %s", bot_id, msg)
         await db.ex("update bots set deleted_at = null, delete_error = %s where id = %s",

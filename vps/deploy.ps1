@@ -380,7 +380,9 @@ cd "$REL" || { echo "TIDAK_BISA_MASUK"; exit 2; }
 if [ "$(cat SHA 2>/dev/null)" != "@@SHA@@" ]; then echo "SHA_TIDAK_COCOK"; exit 3; fi
 if ! sha256sum -c --quiet MANIFEST.sha256; then echo "MANIFEST_GAGAL"; exit 4; fi
 N_MAN=$(wc -l < MANIFEST.sha256)
-N_FILES=$(find bff www -type f | wc -l)
+ROOTS="bff www"
+if [ -d templates ]; then ROOTS="$ROOTS templates"; fi
+N_FILES=$(find $ROOTS -type f | wc -l)
 if [ "$N_MAN" -ne "$N_FILES" ]; then
     echo "JUMLAH_TIDAK_COCOK manifest=$N_MAN berkas=$N_FILES"
     exit 5
@@ -436,7 +438,9 @@ if [ ! -f "$WORK/SHA" ]; then echo "GAGAL: arsip tidak memuat SHA"; exit 6; fi
 if [ "$(cat "$WORK/SHA")" != "$SHA" ]; then echo "GAGAL: SHA di arsip tidak cocok"; exit 7; fi
 ( cd "$WORK" && sha256sum -c --quiet MANIFEST.sha256 ) || { echo "GAGAL: verifikasi MANIFEST gagal"; exit 8; }
 N_MAN=$(wc -l < "$WORK/MANIFEST.sha256")
-N_FILES=$(cd "$WORK" && find bff www -type f | wc -l)
+ROOTS="bff www"
+if [ -d "$WORK/templates" ]; then ROOTS="$ROOTS templates"; fi
+N_FILES=$(cd "$WORK" && find $ROOTS -type f | wc -l)
 if [ "$N_MAN" -ne "$N_FILES" ]; then
     echo "GAGAL: jumlah berkas ($N_FILES) tidak sama dengan manifest ($N_MAN)"
     exit 9
@@ -714,11 +718,13 @@ function Invoke-DeployFlow {
 
     $bffSource = Join-Path $source 'bff'
     $frontendSource = Join-Path $source 'frontend'
+    $templatesSource = Join-Path $source 'templates'
     foreach ($required in @(
             (Join-Path $bffSource 'pyproject.toml'),
             (Join-Path $bffSource 'uv.lock'),
             (Join-Path $frontendSource 'package.json'),
-            (Join-Path $frontendSource 'package-lock.json')
+            (Join-Path $frontendSource 'package-lock.json'),
+            (Join-Path $templatesSource 'karyawan-ai')
         )) {
         if (-not (Test-Path -LiteralPath $required)) {
             throw "commit $sha tidak memuat berkas yang dibutuhkan: $required"
@@ -778,6 +784,10 @@ function Invoke-DeployFlow {
         -ExcludeFileNames @('.env', '.env.local')
     $wwwDestination = Join-Path $release 'www'
     Copy-FilteredTree -Source $dist -Destination $wwwDestination
+    # Karyawan-AI employee packages: the BFF loads them from templates/karyawan-ai at run time.
+    $templatesDestination = Join-Path $release 'templates/karyawan-ai'
+    Copy-FilteredTree -Source (Join-Path $templatesSource 'karyawan-ai') -Destination $templatesDestination `
+        -ExcludeDirNames @('__pycache__', '.git')
 
     $leakedEnv = @(Get-ChildItem -LiteralPath $release -Recurse -Force -File | Where-Object { $_.Name -eq '.env' -or $_.Name -eq '.env.local' })
     if ($leakedEnv.Count -gt 0) {
@@ -816,7 +826,8 @@ function Invoke-DeployFlow {
     $manifestCount = $manifestLines.Count
     $bffCount = @(Get-ReleaseFiles -ReleaseDirectory $bffDestination).Count
     $wwwCount = @(Get-ReleaseFiles -ReleaseDirectory $wwwDestination).Count
-    Write-Ok "$bffCount berkas bff + $wwwCount berkas www; MANIFEST.sha256 $manifestCount entri"
+    $templatesCount = @(Get-ReleaseFiles -ReleaseDirectory (Join-Path $release 'templates/karyawan-ai')).Count
+    Write-Ok "$bffCount berkas bff + $wwwCount berkas www + $templatesCount berkas template karyawan; MANIFEST.sha256 $manifestCount entri"
 
     $verified = Test-ReleaseManifest -ReleaseDirectory $release
     Write-Ok "manifest lokal terverifikasi ($verified entri)"
@@ -824,7 +835,7 @@ function Invoke-DeployFlow {
     # ---- 4. arsip
     Write-Step 4 $TotalSteps 'Buat arsip rilis dan verifikasi ulang'
     $tarPath = Join-Path $tempRoot "pegawai-ai-$sha.tar.gz"
-    Invoke-Stream -File 'tar' -Arguments @('-czf', $tarPath, '-C', $release, 'bff', 'www', 'SHA', 'MANIFEST.sha256') -What 'buat arsip rilis'
+    Invoke-Stream -File 'tar' -Arguments @('-czf', $tarPath, '-C', $release, 'bff', 'www', 'templates', 'SHA', 'MANIFEST.sha256') -What 'buat arsip rilis'
     $tarInfo = Get-Item -LiteralPath $tarPath
     $tarHash = (Get-FileHash -LiteralPath $tarPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $tarSize = '{0:N0}' -f $tarInfo.Length
