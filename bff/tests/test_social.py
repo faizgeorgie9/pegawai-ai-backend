@@ -276,3 +276,40 @@ async def test_canva_oauth_per_user_isolation_and_artifact_export(r2_env, monkey
         res = await social.canva_call_tool("user_a", "bram", "export_design", {"id": "d1"})
     assert len(res["artifacts"]) == 1
     assert res["artifacts"][0]["mime"] == "image/png"
+
+
+@pytest.mark.anyio
+async def test_instagram_unified_login_oauth_and_publish(r2_env, monkeypatch):
+    monkeypatch.setattr(config, "INSTAGRAM_LOGIN_CONFIG_ID", "cfg_123456")
+    hdr_a = r2_env["hdr"]("user_a")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        r_start = await client.post("/api/connections/instagram/start", headers=hdr_a)
+        assert r_start.status_code == 200
+        start_url = r_start.json()["url"]
+        assert "facebook.com/v21.0/dialog/oauth" in start_url
+        qs = parse_qs(urlsplit(start_url).query)
+        assert qs["config_id"] == ["cfg_123456"]
+        st = qs["state"][0]
+
+        with respx.mock(assert_all_called=True) as mock:
+            mock.get(f"{connections.FB_GRAPH}/oauth/access_token").respond(200, json={"access_token": "fb_short"})
+            mock.get(f"{connections.FB_GRAPH}/me/accounts").respond(
+                200,
+                json={"data": [{"id": "page_1", "name": "Colorbox Page", "instagram_business_account": {"id": "ig_777", "username": "colorbox_biz"}}]},
+            )
+            r_cb = await client.get(f"/api/connections/instagram/callback?code=fb_code_1&state={st}", follow_redirects=False)
+        assert r_cb.status_code == 303 and "connect=ok&app=instagram" in r_cb.headers["location"]
+        assert r2_env["state"]["connections"][("user_a", "instagram")]["account"] == "@colorbox_biz"
+
+        png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+        art = await artifacts.save_bytes(user_id="user_a", bot_id="bram", filename="img.png", data=png_bytes, run_id="run_u1")
+        draft = await social.draft_post(
+            "user_a", "bram", kind="image", caption="Unified Login Post",
+            attachment_ids=[art["id"]],
+        )
+        with respx.mock(assert_all_called=True) as mock:
+            mock.post(f"{social.FB_GRAPH}/ig_777/media").respond(200, json={"id": "cont_u1"})
+            mock.post(f"{social.FB_GRAPH}/ig_777/media_publish").respond(200, json={"id": "media_u99"})
+            mock.get(f"{social.FB_GRAPH}/media_u99").respond(200, json={"permalink": "https://instagram.com/p/unified"})
+            msg = await social.publish_post_now("user_a", {"draft_id": draft["id"]})
+        assert "https://instagram.com/p/unified" in msg
