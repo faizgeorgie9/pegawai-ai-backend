@@ -126,8 +126,10 @@ def harden(slug: str) -> bool:
         changed = True
     changed |= bridge._toolset_for(data)  # keep the `pegawai` MCP server selectable when api_server names MCP servers
     cli = data["platform_toolsets"].get("cli")
-    if not isinstance(cli, list):
-        cli = cli_enabled_toolsets(slug)  # not set yet: start from what the cli platform has now
+    # Not set yet, or set to a bundle such as `hermes-cli` (which switches on terminal, file, browser, ...): start from
+    # what the cli platform really has, so the denied toolsets inside the bundle can be removed one by one.
+    if not isinstance(cli, list) or any(str(t).startswith("hermes-") for t in cli):
+        cli = cli_enabled_toolsets(slug)
     cli_wanted = [t for t in cli if t not in DENY]
     if list(data["platform_toolsets"].get("cli") or []) != cli_wanted or "cli" not in data["platform_toolsets"]:
         data["platform_toolsets"]["cli"] = cli_wanted
