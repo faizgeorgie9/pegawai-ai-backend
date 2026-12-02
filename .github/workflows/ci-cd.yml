@@ -1,0 +1,126 @@
+name: Pegawai AI CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: pegawai-ai-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Test Backend & Build Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python & uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install backend dependencies & run pytest
+        working-directory: bff
+        run: |
+          uv sync --frozen
+          uv run --frozen pytest -q
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package release archive for main
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          REL_DIR="/tmp/release-${SHORT_SHA}"
+          rm -rf "${REL_DIR}"
+          mkdir -p "${REL_DIR}/bff" "${REL_DIR}/www" "${REL_DIR}/templates"
+
+          git archive --format=tar HEAD bff | tar -xf - -C "${REL_DIR}"
+          cp -a frontend/dist/. "${REL_DIR}/www/"
+          if [ -d templates/karyawan-ai ]; then
+            cp -a templates/karyawan-ai "${REL_DIR}/templates/karyawan-ai"
+          fi
+
+          printf '%s' "${SHORT_SHA}" > "${REL_DIR}/SHA"
+          (
+            cd "${REL_DIR}"
+            find bff www templates -type f | sort | xargs sha256sum > MANIFEST.sha256
+          )
+
+          tar -czf "/tmp/pegawai-ai-${SHORT_SHA}.tar.gz" -C "${REL_DIR}" bff www templates SHA MANIFEST.sha256
+          echo "SHORT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+
+      - name: Upload release artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          name: pegawai-ai-release
+          path: /tmp/pegawai-ai-${{ env.SHORT_SHA }}.tar.gz
+          retention-days: 3
+
+  deploy:
+    name: Deploy to VPS
+    needs: ci
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pegawai-ai-release
+          path: /tmp/release-artifact
+
+      - name: Deploy release via SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "${VPS_SSH_KEY}" ] || [ -z "${VPS_HOST}" ]; then
+            echo "VPS_SSH_KEY or VPS_HOST secret is not configured in GitHub repository settings; skipping remote deploy."
+            exit 0
+          fi
+
+          TAR_FILE=$(ls /tmp/release-artifact/pegawai-ai-*.tar.gz | head -n 1)
+          SHORT_SHA=$(basename "${TAR_FILE}" | sed -E 's/^pegawai-ai-([0-9a-f]+)\.tar\.gz$/\1/')
+          SSH_USER="${VPS_USER:-ubuntu}"
+
+          mkdir -p ~/.ssh
+          printf '%s\n' "${VPS_SSH_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${VPS_HOST}" >> ~/.ssh/known_hosts 2>/dev/null
+
+          REMOTE_TAR="/home/${SSH_USER}/releases/.upload-${SHORT_SHA}-gha.tar.gz"
+          scp -i ~/.ssh/deploy_key "${TAR_FILE}" "${SSH_USER}@${VPS_HOST}:${REMOTE_TAR}"
+
+          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${VPS_HOST}" bash -s <<EOF
+          set -euo pipefail
+          REL="/home/${SSH_USER}/releases/${SHORT_SHA}"
+          rm -rf "\${REL}"
+          mkdir -p "\${REL}"
+          tar -xzf "${REMOTE_TAR}" -C "\${REL}"
+          rm -f "${REMOTE_TAR}"
+          cd "\${REL}"
+          [ "\$(cat SHA)" = "${SHORT_SHA}" ]
+          sha256sum -c --quiet MANIFEST.sha256
+          bash /home/${SSH_USER}/deploy-pegawai-ai.sh "${SHORT_SHA}"
+          EOF
