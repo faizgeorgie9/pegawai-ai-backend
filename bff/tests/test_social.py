@@ -293,10 +293,11 @@ async def test_instagram_unified_login_oauth_and_publish(r2_env, monkeypatch):
 
         with respx.mock(assert_all_called=True) as mock:
             mock.get(f"{connections.FB_GRAPH}/oauth/access_token").respond(200, json={"access_token": "fb_short"})
-            mock.get(f"{connections.FB_GRAPH}/me/accounts").respond(
+            mock.get(f"{connections.FB_GRAPH}/debug_token").respond(
                 200,
-                json={"data": [{"id": "page_1", "name": "Colorbox Page", "instagram_business_account": {"id": "ig_777", "username": "colorbox_biz"}}]},
+                json={"data": {"granular_scopes": [{"scope": "instagram_basic", "target_ids": ["ig_777"]}]}},
             )
+            mock.get(f"{connections.FB_GRAPH}/ig_777").respond(200, json={"id": "ig_777", "username": "colorbox_biz"})
             r_cb = await client.get(f"/api/connections/instagram/callback?code=fb_code_1&state={st}", follow_redirects=False)
         assert r_cb.status_code == 303 and "connect=ok&app=instagram" in r_cb.headers["location"]
         assert r2_env["state"]["connections"][("user_a", "instagram")]["account"] == "@colorbox_biz"
