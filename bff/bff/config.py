@@ -34,6 +34,8 @@ INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "").strip()
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "").strip()
 # Optional: when set, Instagram OAuth uses Meta Unified Login / Facebook Login for Business (config_id + graph.facebook.com).
 INSTAGRAM_LOGIN_CONFIG_ID = os.environ.get("INSTAGRAM_LOGIN_CONFIG_ID", "").strip()
+# Optional: set to "facebook" to use standard Facebook Login OAuth scopes (pages_show_list + instagram_basic + instagram_content_publish).
+INSTAGRAM_LOGIN_MODE = os.environ.get("INSTAGRAM_LOGIN_MODE", "").strip().lower()
 CANVA_CLIENT_ID = os.environ.get("CANVA_CLIENT_ID", "").strip()
 CANVA_CLIENT_SECRET = os.environ.get("CANVA_CLIENT_SECRET", "").strip()
 # K7: YouTube reuses the Google OAuth client above (scope youtube.upload); TikTok has its own app.

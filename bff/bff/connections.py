@@ -184,6 +184,15 @@ async def start(user_id: str, provider: str) -> dict:
                 _hash(state), user_id, provider, verifier, _now() + STATE_TTL)
     cid, _ = _client_creds(provider)
     if fam == "instagram":
+        if config.INSTAGRAM_LOGIN_MODE in ("facebook", "fb"):
+            q = {
+                "client_id": cid,
+                "redirect_uri": redirect_uri(provider),
+                "response_type": "code",
+                "scope": "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management",
+                "state": state,
+            }
+            return {"url": f"{FB_AUTH}?{urlencode(q)}"}
         if config.INSTAGRAM_LOGIN_CONFIG_ID:
             q = {
                 "client_id": cid,
@@ -407,7 +416,7 @@ async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, 
 async def _exchange_instagram(provider: str, code: str) -> dict:
     cid, secret = _client_creds(provider)
     clean_code = code.removesuffix("#_")
-    if config.INSTAGRAM_LOGIN_CONFIG_ID:
+    if config.INSTAGRAM_LOGIN_MODE in ("facebook", "fb") or config.INSTAGRAM_LOGIN_CONFIG_ID:
         return await _exchange_instagram_unified(provider, clean_code, cid, secret)
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
         r = await c.post(INSTAGRAM_TOKEN, data={
