@@ -4,6 +4,7 @@ What the connections are used for lives in integrations.py and social.py."""
 import base64
 import hashlib
 import json
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,8 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from . import config, db
 from .errors import ApiError
+
+log = logging.getLogger("bff.connections")
 
 STATE_TTL = timedelta(minutes=10)
 HTTP_TIMEOUT = 15.0
@@ -287,6 +290,16 @@ async def _exchange_google(provider: str, code: str, verifier: str) -> dict:
             "scopes": (d.get("scope") or "").split(), "account": account, "meta": meta}
 
 
+def _meta_err(resp: httpx.Response) -> str:
+    try:
+        err = resp.json().get("error") or {}
+        if isinstance(err, dict):
+            return f"status={resp.status_code} code={err.get('code')} type={err.get('type')} msg={err.get('message')}"
+    except Exception:
+        pass
+    return f"status={resp.status_code}"
+
+
 async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, secret: str) -> dict:
     """Exchange OAuth code from Meta Unified Login / Facebook Login for Business and resolve linked IG Business account."""
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
@@ -295,6 +308,7 @@ async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, 
             "redirect_uri": redirect_uri(provider), "code": clean_code,
         })
         if r.status_code != 200 or not r.json().get("access_token"):
+            log.warning("IG unified token exchange failed: %s", _meta_err(r))
             raise ApiError(502, "exchange", reason="exchange")
         short = r.json()
         ll = await c.get(f"{FB_GRAPH}/oauth/access_token", params={
@@ -307,13 +321,14 @@ async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, 
         username = ""
         page_id = ""
 
-        # Unified Login (SUAT) grants IG account IDs directly in debug_token.granular_scopes without requiring pages_show_list.
+        # 1) Unified Login (SUAT) grants IG account IDs directly in debug_token.granular_scopes.
         dbg_resp = await c.get(f"{FB_GRAPH}/debug_token", params={
             "input_token": tok,
             "access_token": f"{cid}|{secret}",
         })
         if dbg_resp.status_code == 200:
-            g_scopes = (dbg_resp.json().get("data") or {}).get("granular_scopes") or []
+            dbg_data = dbg_resp.json().get("data") or {}
+            g_scopes = dbg_data.get("granular_scopes") or []
             for gs in g_scopes:
                 if isinstance(gs, dict) and str(gs.get("scope") or "").startswith("instagram_") and gs.get("target_ids"):
                     ig_id = str(gs["target_ids"][0])
@@ -324,25 +339,50 @@ async def _exchange_instagram_unified(provider: str, clean_code: str, cid: str, 
                     ig_j = ig_resp.json()
                     ig_id = str(ig_j.get("id") or ig_id)
                     username = str(ig_j.get("username") or "").lstrip("@")
+                else:
+                    log.warning("IG unified node lookup failed for %s: %s", ig_id, _meta_err(ig_resp))
+            else:
+                log.warning("IG unified debug_token has no instagram target_ids (scopes=%s)", [g.get("scope") for g in g_scopes if isinstance(g, dict)])
+        else:
+            log.warning("IG unified debug_token failed: %s", _meta_err(dbg_resp))
 
+        # 2) Fallback: check owned_instagram_accounts on granted Business Portfolios.
+        if not ig_id:
+            biz_resp = await c.get(f"{FB_GRAPH}/me/businesses", params={
+                "fields": "id,name,owned_instagram_accounts{id,username,name}",
+                "access_token": tok,
+            })
+            if biz_resp.status_code == 200:
+                for biz in biz_resp.json().get("data") or []:
+                    accts = ((biz.get("owned_instagram_accounts") or {}).get("data") or []) if isinstance(biz, dict) else []
+                    if accts and isinstance(accts[0], dict) and accts[0].get("id"):
+                        ig_id = str(accts[0]["id"])
+                        username = str(accts[0].get("username") or "").lstrip("@")
+                        break
+            else:
+                log.warning("IG unified me/businesses failed: %s", _meta_err(biz_resp))
+
+        # 3) Fallback: classic Facebook Login pages -> instagram_business_account.
         if not ig_id:
             pages_resp = await c.get(f"{FB_GRAPH}/me/accounts", params={
                 "fields": "id,name,instagram_business_account{id,username,name}",
                 "access_token": tok,
             })
-            if pages_resp.status_code != 200:
-                raise ApiError(502, "exchange", reason="exchange")
-            pages = pages_resp.json().get("data") or []
-            for page in pages:
-                if isinstance(page, dict) and isinstance(page.get("instagram_business_account"), dict):
-                    ig_acct = page["instagram_business_account"]
-                    if ig_acct.get("id"):
-                        ig_id = str(ig_acct["id"])
-                        username = str(ig_acct.get("username") or "").lstrip("@")
-                        page_id = str(page.get("id") or "")
-                        break
+            if pages_resp.status_code == 200:
+                pages = pages_resp.json().get("data") or []
+                for page in pages:
+                    if isinstance(page, dict) and isinstance(page.get("instagram_business_account"), dict):
+                        ig_acct = page["instagram_business_account"]
+                        if ig_acct.get("id"):
+                            ig_id = str(ig_acct["id"])
+                            username = str(ig_acct.get("username") or "").lstrip("@")
+                            page_id = str(page.get("id") or "")
+                            break
+            else:
+                log.warning("IG unified me/accounts failed: %s", _meta_err(pages_resp))
 
         if not ig_id:
+            log.warning("IG unified could not resolve any IG Business account from debug_token, me/businesses, or me/accounts")
             raise ApiError(
                 422,
                 "Belum ada akun Instagram Bisnis/Kreator yang dibagikan pada izin aplikasi.",
