@@ -15,6 +15,11 @@ from .errors import ApiError
 log = logging.getLogger("bff.social")
 
 IG_GRAPH = "https://graph.instagram.com/v21.0"
+FB_GRAPH = "https://graph.facebook.com/v21.0"
+
+
+def _graph_base(meta: dict[str, Any]) -> str:
+    return FB_GRAPH if meta.get("api_mode") == "facebook_graph" else IG_GRAPH
 MAX_CAPTION = 2200
 MAX_CAROUSEL = 10
 HTTP_TIMEOUT = 25.0
@@ -158,6 +163,7 @@ async def publish_post_now(user_id: str, payload: dict[str, Any]) -> str:
     try:
         tok, meta = await _require_instagram(user_id)
         ig_id = meta["ig_user_id"]
+        graph_base = _graph_base(meta)
         atts = post.get("attachment_ids") or []
         if isinstance(atts, str):
             atts = json.loads(atts)
@@ -176,22 +182,22 @@ async def publish_post_now(user_id: str, payload: dict[str, Any]) -> str:
                         item_params.update({"media_type": "VIDEO", "video_url": media_url})
                     else:
                         item_params["image_url"] = media_url
-                    r_item = await c.post(f"{IG_GRAPH}/{ig_id}/media", params=item_params)
+                    r_item = await c.post(f"{graph_base}/{ig_id}/media", params=item_params)
                     if r_item.status_code != 200 or not r_item.json().get("id"):
                         raise ApiError(502, "Instagram gagal menyiapkan salah satu media carousel.")
                     children.append(str(r_item.json()["id"]))
                 r_cont = await c.post(
-                    f"{IG_GRAPH}/{ig_id}/media",
+                    f"{graph_base}/{ig_id}/media",
                     params={"media_type": "CAROUSEL", "children": ",".join(children), "caption": post["caption"], "access_token": tok},
                 )
             elif post["kind"] == "reel":
                 r_cont = await c.post(
-                    f"{IG_GRAPH}/{ig_id}/media",
+                    f"{graph_base}/{ig_id}/media",
                     params={"media_type": "REELS", "video_url": urls[0][0], "caption": post["caption"], "access_token": tok},
                 )
             else:
                 r_cont = await c.post(
-                    f"{IG_GRAPH}/{ig_id}/media",
+                    f"{graph_base}/{ig_id}/media",
                     params={"image_url": urls[0][0], "caption": post["caption"], "access_token": tok},
                 )
 
@@ -203,7 +209,7 @@ async def publish_post_now(user_id: str, payload: dict[str, Any]) -> str:
             creation_id = str(r_cont.json()["id"])
 
             r_pub = await c.post(
-                f"{IG_GRAPH}/{ig_id}/media_publish",
+                f"{graph_base}/{ig_id}/media_publish",
                 params={"creation_id": creation_id, "access_token": tok},
             )
             if r_pub.status_code != 200 or not r_pub.json().get("id"):
@@ -211,7 +217,7 @@ async def publish_post_now(user_id: str, payload: dict[str, Any]) -> str:
             media_id = str(r_pub.json()["id"])
 
             permalink: Optional[str] = None
-            r_perm = await c.get(f"{IG_GRAPH}/{media_id}", params={"fields": "permalink", "access_token": tok})
+            r_perm = await c.get(f"{graph_base}/{media_id}", params={"fields": "permalink", "access_token": tok})
             if r_perm.status_code == 200:
                 permalink = r_perm.json().get("permalink")
 
@@ -242,9 +248,10 @@ async def insights(user_id: str, period: str = "7d") -> dict[str, Any]:
     days = 30 if period == "30d" else 7
     tok, meta = await _require_instagram(user_id)
     ig_id = meta["ig_user_id"]
+    graph_base = _graph_base(meta)
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as c:
         r_prof = await c.get(
-            f"{IG_GRAPH}/{ig_id}",
+            f"{graph_base}/{ig_id}",
             params={"fields": "username,followers_count,media_count", "access_token": tok},
         )
         if r_prof.status_code == 401:
@@ -252,7 +259,7 @@ async def insights(user_id: str, period: str = "7d") -> dict[str, Any]:
             raise ApiError(409, connections.RECONNECT_MSG.format(name="Instagram"), needs="reconnect")
         prof = r_prof.json() if r_prof.status_code == 200 else {}
         r_ins = await c.get(
-            f"{IG_GRAPH}/{ig_id}/insights",
+            f"{graph_base}/{ig_id}/insights",
             params={"metric": "reach,profile_views", "period": "day", "access_token": tok},
         )
         ins_data = r_ins.json().get("data", []) if r_ins.status_code == 200 else []
