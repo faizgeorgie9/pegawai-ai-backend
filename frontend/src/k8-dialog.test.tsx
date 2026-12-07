@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './bff'
 import type * as BffModule from './bff'
-import type { Template } from './bff'
+import type { Bot, Template } from './bff'
 import { Dialogs } from './Dialogs'
 import type * as RouterModule from './router'
 import { flush } from './test/helpers'
@@ -13,11 +13,16 @@ const h = vi.hoisted(() => ({
   templates: vi.fn(),
   businessProfile: vi.fn(),
   createBot: vi.fn(),
+  bot: vi.fn(),
+  models: vi.fn(),
+  updateBot: vi.fn(),
   refreshBots: vi.fn(),
   refreshMe: vi.fn(),
   flash: vi.fn(),
   setDialog: vi.fn(),
   go: vi.fn(),
+  dialog: { kind: 'bot' } as { kind: string; bot?: unknown },
+  setBot: vi.fn(),
 }))
 
 vi.mock('./bff', async (importOriginal) => {
@@ -29,15 +34,19 @@ vi.mock('./bff', async (importOriginal) => {
       templates: h.templates,
       businessProfile: h.businessProfile,
       createBot: h.createBot,
+      bot: h.bot,
+      models: h.models,
+      updateBot: h.updateBot,
     },
   }
 })
 
 vi.mock('./data', () => ({
   useData: () => ({
-    dialog: { kind: 'bot' },
+    dialog: h.dialog,
     setDialog: h.setDialog,
     bots: [],
+    setBot: h.setBot,
     refreshBots: h.refreshBots,
     refreshMe: h.refreshMe,
     flash: h.flash,
@@ -74,7 +83,9 @@ const tpl: Template = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  h.dialog = { kind: 'bot' }
   h.templates.mockResolvedValue([tpl])
+  h.models.mockRejectedValue(new Error('offline'))
   h.businessProfile.mockResolvedValue({ values: {}, fields: [], complete: false })
   h.createBot.mockRejectedValue(new ApiError('Lengkapi Profil Bisnis dulu.', 409))
   h.refreshBots.mockResolvedValue([])
@@ -116,5 +127,44 @@ describe('BotDialog package employee', () => {
     await flush()
 
     expect(sent().values).toEqual({ kanal_pelanggan: 'Instagram' })
+  })
+})
+
+
+// A package employee's persona belongs to its package: the edit dialog must not offer it, and the save must not
+// send it (the BFF refuses that field with 400). A hand-made employee keeps the field.
+describe('EditBotDialog persona by employee kind', () => {
+  const bot = (template_code: string): Bot =>
+    ({ id: 'r1', name: 'Rina', role: 'Layanan pelanggan', team: 'Layanan pelanggan', color: 'sky', builtin: false, template_code, status: 'idle', about: '' }) as unknown as Bot
+
+  function open(b: Bot) {
+    h.dialog = { kind: 'edit', bot: b }
+    h.bot.mockResolvedValue({
+      ...b,
+      persona: 'Teks bawaan paket.',
+      provider: null,
+      model: null,
+      effort: null,
+      template: b.template_code ? { code: b.template_code } : null,
+    })
+    h.updateBot.mockImplementation(async (_id: string, patch: Record<string, string>) => ({ ...b, ...patch }))
+    render(<Dialogs />)
+  }
+
+  it('hides the task field for a package employee and saves only the name', async () => {
+    open(bot('CS-01'))
+    const name = await screen.findByDisplayValue('Rina')
+    expect(screen.queryByText('Tugas dan gaya bicara')).toBeNull()
+    expect(screen.getByText('Pegawai dari paket memakai tugas bawaan paketnya. Nama dan warna bisa diubah.')).toBeTruthy()
+    fireEvent.change(name, { target: { value: 'Rina Dua' } })
+    fireEvent.submit(name.closest('form')!)
+    await flush()
+    expect(h.updateBot).toHaveBeenCalledWith('r1', { name: 'Rina Dua' })
+  })
+
+  it('keeps the task field for an employee made by hand', async () => {
+    open(bot(''))
+    expect(await screen.findByDisplayValue('Rina')).toBeTruthy()
+    expect(screen.getByText('Tugas dan gaya bicara')).toBeTruthy()
   })
 })

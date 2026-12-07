@@ -62,7 +62,7 @@ export function TimAnda() {
                     <a className="btn soft sm" href={'#' + botPath(b.id)} aria-label={`Ajak ${b.name} bicara`}>
                       Ajak bicara
                     </a>
-                    <button type="button" className="btn outline sm" aria-label={`Atur ${b.name}`} onClick={() => setDialog({ kind: 'edit', bot: b })}>
+                    <button type="button" className="btn soft sm" aria-label={`Atur ${b.name}`} onClick={() => setDialog({ kind: 'edit', bot: b })}>
                       Atur
                     </button>
                   </span>

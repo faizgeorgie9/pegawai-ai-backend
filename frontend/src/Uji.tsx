@@ -12,7 +12,7 @@ import { ALL_DIMENSIONS, CS_RUBRIC, RUBRIC } from './results'
 import type { RunResult } from './results'
 import { SCENARIOS, joinTurns } from './scenarios'
 import type { Scenario } from './scenarios'
-import { ErrorLine } from './ui'
+import { ErrorLine, roleLabel } from './ui'
 import { Empty, Loading, PageHead, Opt, useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
@@ -21,7 +21,7 @@ import { useFollow, useRun } from './useRun'
 import type { RunStatus } from './useRun'
 import { OpenInChat, RunBar } from './ws-common'
 
-const ROUTE = 'Tampilan → server → mesin agen'
+const ROUTE = 'Tampilan → layanan → mesin agen'
 const VERDICT_LABEL = { pass: 'Lulus', fail: 'Gagal', blocked: 'Nonaktif' } as const
 type Verdict = keyof typeof VERDICT_LABEL
 type Sc = { v: string; reason: string } // v: '' | '1'..'5' | 'na'
@@ -103,6 +103,7 @@ export default function Uji() {
   const sumFn = useCallback((): Promise<EvalSummary> => api.evaluationSummary(), [])
   const summary = useLoad(sumFn)
   const panel = useRef<HTMLDivElement>(null)
+  const detailRef = useRef<HTMLElement>(null)
 
   const defaultBot = (s: Scenario) => bots.find((b) => b.id === (s.group === 'cs' ? 'siti' : 'bimo'))?.id ?? bots.find((b) => b.id === 'bram')?.id ?? bots.find((b) => b.id === 'rian')?.id ?? bots[0]?.id ?? ''
   const effective = (s: Scenario) => override || defaultBot(s)
@@ -278,7 +279,7 @@ export default function Uji() {
 
   return (
     <section className="page ws">
-      <PageHead title="Evaluasi" sub="Jalankan skenario uji, bandingkan hasil, dan beri nilai 1–5." />
+      <PageHead title="Evaluasi" sub={'Jalankan skenario uji, bandingkan hasil, dan beri\u00a0nilai\u00a01–5.'} />
 
       <div className="tabs" role="tablist" aria-label="Bagian Evaluasi">
         {([['uji', 'Uji'], ['bandingkan', 'Bandingkan'], ['ringkasan', 'Ringkasan']] as const).map(([k, l]) => (
@@ -293,10 +294,18 @@ export default function Uji() {
           {summary.state === 'ok' && summary.data && <Summary data={summary.data} />}
           {summary.state === 'error' && <ErrorLine text={summary.error} onRetry={summary.retry} />}
           <div className="block">
-            <header><h2>Log eksperimen</h2></header>
-            {log.state === 'loading' && <Loading text="Memuat log eksperimen..." shape="table" />}
+            <header><h2>Riwayat evaluasi</h2></header>
+            {log.state === 'loading' && <Loading text="Memuat riwayat evaluasi..." shape="table" />}
             {log.state === 'error' && <ErrorLine text={log.error} onRetry={log.retry} />}
-            {log.state === 'ok' && <LogTable rows={log.data ?? []} />}
+            {log.state === 'ok' && (log.data?.length ?? 0) > 0 && <LogTable rows={log.data ?? []} />}
+            {log.state === 'ok' && (log.data?.length ?? 0) === 0 && (
+              <Empty title="Belum ada evaluasi">
+                <p>Jalankan satu uji, lalu simpan penilaiannya. Ringkasan dan log muncul di sini.</p>
+                <button type="button" className="btn primary" onClick={() => setTab('uji')}>
+                  Mulai uji pertama
+                </button>
+              </Empty>
+            )}
           </div>
         </>
       )}
@@ -318,7 +327,16 @@ export default function Uji() {
               <ul className="cases">
                 {shownRows.map((s) => (
                   <li key={s.id} aria-current={chosen?.id === s.id ? 'true' : undefined}>
-                    <button type="button" className="case" onClick={() => { setPickId(s.id); if (wanted) go('/uji', true) }}>
+                    <button
+                      type="button"
+                      className="case"
+                      onClick={() => {
+                        setPickId(s.id)
+                        if (wanted) go('/uji', true)
+                        // Under 1025px the detail is stacked below the list; take the reader to it.
+                        if (window.matchMedia('(max-width: 1024px)').matches) window.setTimeout(() => detailRef.current?.scrollIntoView({ block: 'start' }), 0)
+                      }}
+                    >
                       <span className="case-id num">{s.id}</span>
                       <span className="case-main">
                         <b>{s.title}</b>
@@ -333,7 +351,7 @@ export default function Uji() {
             </section>
 
             {chosen && (
-              <section className="pick-detail" aria-labelledby="chosen-h">
+              <section ref={detailRef} className="pick-detail" aria-labelledby="chosen-h">
                 <h2 id="chosen-h">{chosen.id}: {chosen.title}</h2>
                 <p className="quiet small">{chosen.capability}</p>
                 <div className="chip-row">
@@ -358,7 +376,7 @@ export default function Uji() {
                   <select value={override} disabled={busy} onChange={(e) => { setOverride(e.target.value); setBotB('') }}>
                     <option value="">Otomatis ({chosen.group === 'cs' ? 'Siti' : 'Rian'})</option>
                     {bots.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name} · {b.role}</option>
+                      <option key={b.id} value={b.id}>{b.name} · {roleLabel(b.role)}</option>
                     ))}
                   </select>
                 </label>
@@ -384,7 +402,7 @@ export default function Uji() {
                         <span>Agen kedua</span>
                         <select value={botB} disabled={busy} onChange={(e) => setBotB(e.target.value)}>
                           <option value="">Pilih agen satu tim</option>
-                          {peerOpts.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.role}</option>)}
+                          {peerOpts.map((b) => <option key={b.id} value={b.id}>{b.name} · {roleLabel(b.role)}</option>)}
                         </select>
                       </label>
                     )}
@@ -431,7 +449,7 @@ export default function Uji() {
                     ) : (
                       <>
                         <article className="rcard">
-                          <header><b>Output aktual</b>{t.result.validation?.status === 'invalid' && <span className="pill bad">Tidak lolos validasi v2.1</span>}</header>
+                          <header><b>Hasil aktual</b>{t.result.validation?.status === 'invalid' && <span className="pill bad">Tidak lolos validasi v2.1</span>}</header>
                           <div className="rbody md"><Markdown remarkPlugins={[remarkGfm]}>{t.text || '(kosong)'}</Markdown></div>
                         </article>
                         <Provenance refs={t.result.refs} workflow={sc.group} />
@@ -477,7 +495,7 @@ function EvalForm({ sc, turns, botId, sid, snap, meta, cmp, onSaved }: { sc: Sce
     if (!s.v) bad[d.key] = 'Pilih skor 1 sampai 5 atau N/A.'
     else if (s.v === 'na' && !s.reason.trim()) bad[d.key] = 'N/A wajib diberi alasan.'
   }
-  const missing = [...(cmp && !consistency ? ['Pilih Konsisten atau Tidak konsisten.'] : []), ...(verdict ? [] : ['Pilih hasil: Lulus, Gagal, atau Nonaktif.']), ...(reviewer.trim() ? [] : ['Nama reviewer wajib diisi.']), ...(Object.keys(bad).length ? [`${Object.keys(bad).length} dimensi rubrik belum lengkap.`] : [])]
+  const missing = [...(cmp && !consistency ? ['Pilih Konsisten atau Tidak konsisten.'] : []), ...(verdict ? [] : ['Pilih hasil: Lulus, Gagal, atau Nonaktif.']), ...(reviewer.trim() ? [] : ['Nama penilai wajib diisi.']), ...(Object.keys(bad).length ? [`${Object.keys(bad).length} kriteria penilaian belum lengkap.`] : [])]
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -540,15 +558,15 @@ function EvalForm({ sc, turns, botId, sid, snap, meta, cmp, onSaved }: { sc: Sce
         </fieldset>
       ) : (
         <label className="field">
-          <span>Output aktual (otomatis)</span>
+          <span>Hasil aktual (otomatis)</span>
           <textarea rows={3} value={actual} readOnly />
         </label>
       )}
       {cmp && <label className="field"><span>Catatan konsistensi <Opt /></span><textarea rows={2} value={consNote} maxLength={2000} onChange={(e) => setConsNote(e.target.value)} /></label>}
       <Versions items={cmp ? cmp.cols.map((c, i) => ({ label: `Putaran ${i + 1} · ${c.botName}`, meta: c.meta })) : [{ label: 'Putaran', meta }]} />
-      <p className="quiet small">Versi dicatat otomatis oleh server saat tugas dimulai.</p>
+      <p className="quiet small">Versi dicatat otomatis saat tugas dimulai.</p>
       <fieldset className="rubric">
-        <legend>{sc.group === 'cs' ? 'Rubrik CS (6 kriteria), skor 1 sampai 5' : 'Rubrik, skor 1 sampai 5'}</legend>
+        <legend>{sc.group === 'cs' ? 'Kriteria layanan pelanggan (6 kriteria), skor 1 sampai 5' : 'Kriteria penilaian, skor 1 sampai 5'}</legend>
         {dims.map((d) => {
           const s = scores[d.key]
           return (
@@ -570,7 +588,7 @@ function EvalForm({ sc, turns, botId, sid, snap, meta, cmp, onSaved }: { sc: Sce
         <span>Ada kegagalan kritis</span>
       </label>
       <p className="suggest" role="status">
-        Saran otomatis: <b>{VERDICT_LABEL[sug.verdict]}</b>. {sug.why} Reviewer yang memutuskan.
+        Saran otomatis: <b>{VERDICT_LABEL[sug.verdict]}</b>. {sug.why} Penilai yang memutuskan.
       </p>
       <fieldset className="verdicts">
         <legend>Hasil</legend>
@@ -584,12 +602,12 @@ function EvalForm({ sc, turns, botId, sid, snap, meta, cmp, onSaved }: { sc: Sce
       <label className="field"><span>Error dan kekurangan <Opt /></span><textarea rows={2} value={errors} onChange={(e) => setErrors(e.target.value)} /></label>
       <label className="field"><span>Saran perbaikan <Opt /></span><textarea rows={2} value={improve} onChange={(e) => setImprove(e.target.value)} /></label>
       <div className="fgrid">
-        <label className="field"><span>Nama reviewer</span><input value={reviewer} maxLength={80} onChange={(e) => setReviewer(e.target.value)} aria-invalid={tried && !reviewer.trim()} />{tried && !reviewer.trim() && <small className="err" role="alert">Nama reviewer wajib diisi.</small>}</label>
+        <label className="field"><span>Nama penilai</span><input value={reviewer} maxLength={80} onChange={(e) => setReviewer(e.target.value)} aria-invalid={tried && !reviewer.trim()} />{tried && !reviewer.trim() && <small className="err" role="alert">Nama penilai wajib diisi.</small>}</label>
         <label className="field"><span>Tanggal</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
       </div>
       {tried && missing.length > 0 && <ul className="field-err" role="alert">{missing.map((m) => <li key={m}>{m}</li>)}</ul>}
       {problem && <ErrorLine text={problem} />}
-      {savedId && <p className="ok-line" role="status">Tersimpan di log eksperimen. Simpan lagi untuk memperbarui.</p>}
+      {savedId && <p className="ok-line" role="status">Tersimpan di riwayat evaluasi. Simpan lagi untuk memperbarui.</p>}
       <div className="form-actions"><button className="btn primary" type="submit" disabled={busy}>{savedId ? 'Perbarui evaluasi' : 'Simpan evaluasi'}</button></div>
     </form>
   )
@@ -643,7 +661,7 @@ function LogTable({ rows }: { rows: Evaluation[] }) {
     download('log-eksperimen.json', 'application/json', JSON.stringify(list.map((e) => ({ ...flat(e), scores: e.scores, meta: e.meta, comparison: e.comparison })), null, 2))
   }
 
-  if (!rows.length) return <Empty title="Log masih kosong">Evaluasi yang disimpan muncul di sini.</Empty>
+  if (!rows.length) return <Empty title="Riwayat masih kosong">Evaluasi yang disimpan muncul di sini.</Empty>
   return (
     <>
       <div className="toolbar">
@@ -661,7 +679,7 @@ function LogTable({ rows }: { rows: Evaluation[] }) {
       </div>
       <div className="table-wrap">
         <table className="plain">
-          <thead><tr><th>Kasus</th><th>Agen</th><th>Tanggal</th><th>Status</th><th className="r">Skor rata-rata</th><th>Rute</th><th>Reviewer</th></tr></thead>
+          <thead><tr><th>Kasus</th><th>Agen</th><th>Tanggal</th><th>Status</th><th className="r">Skor rata-rata</th><th>Rute</th><th>Penilai</th></tr></thead>
           <tbody>
             {list.map((e) => (
               <Fragment key={e.id}>
@@ -672,7 +690,7 @@ function LogTable({ rows }: { rows: Evaluation[] }) {
                 <td data-label="Status"><span className={`pill ${e.verdict === 'pass' ? 'ok' : e.verdict === 'fail' ? 'bad' : 'warn'}`}>{VERDICT_LABEL[e.verdict]}</span></td>
                 <td className="num r" data-label="Skor rata-rata">{avgOf(e)?.toFixed(1) ?? '–'}</td>
                 <td data-label="Rute">{ROUTE}</td>
-                <td data-label="Reviewer">{e.reviewer || '–'}</td>
+                <td data-label="Penilai">{e.reviewer || '–'}</td>
               </tr>
               <tr className="sub-row">
                 <td colSpan={7}>

@@ -8,14 +8,16 @@ import Settings from './Settings'
 
 const h = vi.hoisted(() => ({
   isAdmin: false,
+  aiAccounts: true,
   businessProfile: vi.fn(),
+  aiAccountList: vi.fn(),
   saveSettings: vi.fn(),
   flash: vi.fn(),
 }))
 
 vi.mock('./bff', async (importOriginal) => {
   const actual = await importOriginal<typeof BffModule>()
-  return { ...actual, api: { ...actual.api, businessProfile: h.businessProfile } }
+  return { ...actual, api: { ...actual.api, businessProfile: h.businessProfile, aiAccounts: h.aiAccountList } }
 })
 
 vi.mock('./adminMode', async (importOriginal) => {
@@ -32,11 +34,13 @@ vi.mock('./data', () => ({
 }))
 
 vi.mock('./features', () => ({
-  useFeatures: () => ({ ready: true, output: false, pelanggan: false, aiAccounts: false, telegram: false, skillFiles: false, social: false }),
+  useFeatures: () => ({ ready: true, output: false, pelanggan: false, aiAccounts: h.aiAccounts, telegram: false, skillFiles: false, social: false }),
 }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  h.aiAccounts = true
+  h.aiAccountList.mockResolvedValue({ providers: [], unavailable: [] })
   h.businessProfile.mockResolvedValue({
     values: {},
     fields: [{ key: 'brand_name', label: 'Nama usaha', help: '', required: true, default: '' }],
@@ -63,5 +67,28 @@ describe('Pengaturan > Profil Bisnis', () => {
     expect(await screen.findByRole('heading', { name: 'Profil Bisnis' })).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'Simpan Profil Bisnis' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Profil Bisnis' })).toBeTruthy()
+  })
+})
+
+describe('Pengaturan > Akun AI', () => {
+  it('is not offered to staff: a direct link falls back to Umum and never reads the accounts', async () => {
+    h.isAdmin = false
+    h.aiAccounts = true
+    render(<Settings section="akun-ai" />)
+
+    expect(screen.getByRole('heading', { name: 'Umum' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Akun AI' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Akun AI' })).toBeNull()
+    expect(h.aiAccountList).not.toHaveBeenCalled()
+  })
+
+  it('opens for the owner/admin when the backend serves it', async () => {
+    h.isAdmin = true
+    h.aiAccounts = true
+    render(<Settings section="akun-ai" />)
+
+    expect(await screen.findByRole('heading', { name: 'Akun AI' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Akun AI' })).toBeTruthy()
+    expect(h.aiAccountList).toHaveBeenCalled()
   })
 })

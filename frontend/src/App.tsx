@@ -129,7 +129,6 @@ function clearSession() {
   try {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem('pegawai_ai_user') // cached profile from older builds; only the token is trusted now
-    localStorage.removeItem('pegawai-ai.admin-mode') // next admin login starts with the Admin group open again
     localStorage.removeItem('pa.lastBot')
     localStorage.removeItem('pa.lastGroup')
   } catch {
@@ -445,7 +444,7 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
                 Tim
               </NavItem>
               <NavItem href="#/chat" icon={I.chat} current={route.name === 'chat' || route.name === 'bot'}>
-                Chat
+                Percakapan
               </NavItem>
               {showPelanggan && (
                 <NavItem href="#/pelanggan" icon={I.support} current={route.name === 'pelanggan'} badge={hv.counts.needs_human} badgeLabel="pelanggan menunggu manusia">
@@ -457,7 +456,7 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
               </NavItem>
               {features.output && (
                 <NavItem href="#/output" icon={I.output} current={route.name === 'output'}>
-                  Output
+                  Hasil kerja
                 </NavItem>
               )}
               <NavItem href="#/pengetahuan" icon={I.book} current={route.name === 'pengetahuan'}>
@@ -554,12 +553,9 @@ function NavItem({ href, icon, current, team, badge, badgeLabel, children }: { h
 }
 
 function NavGroup({ label, children }: { label?: string; children: React.ReactNode }) {
-  const id = 'ng-' + (label ?? 'utama').toLowerCase()
   return (
-    <section className="nav-group" aria-labelledby={id}>
-      <h2 id={id} className={label ? undefined : 'sr'}>
-        {label ?? 'Menu'}
-      </h2>
+    <section className="nav-group" aria-label={label ?? 'Menu'}>
+      {label && <p className="nav-group-label">{label}</p>}
       <div className="group-body">{children}</div>
     </section>
   )

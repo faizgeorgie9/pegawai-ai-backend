@@ -344,6 +344,9 @@
   .tg .btn.link {
     min-height: 40px;
   }
+  .tg-alt > summary {
+    min-height: 40px;
+  }
   .tg-add {
     align-items: stretch;
   }

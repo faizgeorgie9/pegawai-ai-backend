@@ -633,7 +633,7 @@ async def attached(user_id: str, ids: list[str]) -> list[dict]:
     """The first chunks (about ATTACHED_CHARS) of each ready item the user attached to this message."""
     out = []
     for iid in ids:
-        rows = await db.q("select i.id as item_id, i.name, i.source, c.pos, c.text from kb_chunks c join kb_items i on i.id = c.item_id "
+        rows = await db.q("select i.id as item_id, i.name, i.source, i.category, c.pos, c.text from kb_chunks c join kb_items i on i.id = c.item_id "
                           "where i.id = %s and i.user_id = %s and i.status = 'ready' order by c.pos limit 6", iid, user_id)
         used = 0
         for r in rows:

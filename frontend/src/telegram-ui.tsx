@@ -566,7 +566,7 @@ export function TelegramTab({ bot }: { bot: Bot }) {
               Buka di Telegram
             </a>
           )}
-          <p>Kirim pesan ke bot ini dan {bot.name} akan menjawab. Percakapannya juga muncul di Riwayat chat {bot.name}, ditandai Telegram.</p>
+          <p>Kirim pesan ke bot ini dan {bot.name} akan menjawab. Percakapannya juga muncul di Riwayat percakapan {bot.name}, ditandai Telegram.</p>
           <PeopleSection slug={bot.id} allowed={info.allowed} pending={info.pending} admin={admin} onChanged={async () => await fetchInfo(true)} />
           <hr className="tg-rule" />
           {askDisconnect ? (

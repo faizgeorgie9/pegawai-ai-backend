@@ -286,7 +286,8 @@ async def _handle(lv: Live, seq: int, ev: dict) -> str | None:
         text = ev.get("delta") or ""
         if lv.kind == "group" and not lv.delta_seen:
             lv.delta_seen = True  # first words: the typing row switches from "berpikir" to "mengetik"
-            hub.publish("*", "group_typing", {"group_id": lv.group_id, "bot_id": lv.bot, "on": True, "phase": "writing"})
+            hub.publish(f"user:{lv.user_id}", "group_typing",
+                        {"group_id": lv.group_id, "bot_id": lv.bot, "on": True, "phase": "writing"})
         lv.out.append(text)
         hub.publish(lv.id, "delta", {"text": text, "end": sum(len(p) for p in lv.out)})
         await _flush(lv)
@@ -467,7 +468,8 @@ async def _turn_media_paths(lv: Live) -> list[str]:
 async def _emit_reasoning(lv: Live, text: str, step: int, persist: bool = True) -> None:
     hub.publish(lv.id, "reasoning", {"text": text, "step": step})
     if lv.group_id:
-        hub.publish("*", "group_reasoning", {"group_id": lv.group_id, "bot_id": lv.bot, "run_id": lv.id, "text": text})
+        hub.publish(f"user:{lv.user_id}", "group_reasoning",
+                    {"group_id": lv.group_id, "bot_id": lv.bot, "run_id": lv.id, "text": text})
     if persist:
         await db.ex("update runs set reasoning = %s where id = %s", "\n\n".join(lv.steps), lv.id)
 

@@ -7,8 +7,8 @@ test('gerbang fitur: tautan dalam ke Output saat features=off menampilkan pesan 
   await expect(page.getByRole('heading', { name: 'Fitur ini belum tersedia.' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Fitur ini belum bisa dipakai di ruang kerja Anda.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Kembali ke Beranda' })).toBeVisible()
-  // Halaman Output yang sebenarnya tidak boleh ikut dirender.
-  await expect(page.getByRole('heading', { name: 'Output' })).toHaveCount(0)
+  // Halaman Hasil kerja yang sebenarnya tidak boleh ikut dirender.
+  await expect(page.getByRole('heading', { name: 'Hasil kerja' })).toHaveCount(0)
 })
 
 test('onboarding fresh: pilih jenis usaha, buat pegawai, lalu "Tim Anda siap"', async ({ page }) => {

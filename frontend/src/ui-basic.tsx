@@ -127,7 +127,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 // One sentence, used wherever "Nonaktif" needs explaining.
-export const OFF_WHY = 'Dimatikan sementara demi keamanan prototipe. Backend yang memutuskan kapan dibuka.'
+export const OFF_WHY = 'Belum dibuka di ruang kerja Anda.'
 
 export function BlockedBanner({ title, reason }: { title: string; reason: string }) {
   return (
@@ -135,7 +135,6 @@ export function BlockedBanner({ title, reason }: { title: string; reason: string
       <CapChip cap="blocked" />
       <h2>{title}</h2>
       <p>{reason}</p>
-      <p>{OFF_WHY}</p>
     </div>
   )
 }

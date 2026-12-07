@@ -668,3 +668,28 @@ def test_gmail_reason_and_missing_scopes_helper(monkeypatch):
     assert asyncio.run(connections.missing_scopes("u1", "gmail")) == ["https://www.googleapis.com/auth/gmail.send"]
     rows.clear()
     assert asyncio.run(connections.missing_scopes("u1", "gdrive")) == []
+
+
+def test_notion_start_reaches_the_connector_route(monkeypatch, signed_in):
+    """`/connections/notion/...` are literal routes: the OAuth `/connections/{provider}/start` must not shadow them."""
+    from httpx import ASGITransport, AsyncClient
+
+    from bff import apps, main
+
+    async def fake_connect(app: str) -> dict:
+        return {"url": f"https://login.example/{app}", "opened": True}
+
+    async def fake_status(app: str) -> dict:
+        return {"status": "not_connected", "waiting": False}
+
+    monkeypatch.setattr(apps, "connect", fake_connect)
+    monkeypatch.setattr(apps, "status", fake_status)
+
+    async def go():
+        async with AsyncClient(transport=ASGITransport(app=main.app), base_url="http://test") as client:
+            return (await client.post("/api/connections/notion/start", headers=signed_in),
+                    await client.get("/api/connections/notion/status", headers=signed_in))
+
+    started, status = asyncio.run(go())
+    assert started.status_code == 200 and started.json() == {"url": "https://login.example/notion", "opened": True}
+    assert status.status_code == 200 and status.json()["status"] == "not_connected"

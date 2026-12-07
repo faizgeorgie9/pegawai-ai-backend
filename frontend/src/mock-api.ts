@@ -87,7 +87,7 @@ function mountBadge() {
   el.textContent = 'Mode contoh: data palsu'
   Object.assign(el.style, {
     position: 'fixed',
-    left: '12px',
+    right: '12px', // right side: on the left it hid the sidebar's "Sedang dikerjakan" chip
     bottom: '12px',
     zIndex: '50',
     padding: '4px 10px',

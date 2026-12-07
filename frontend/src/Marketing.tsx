@@ -185,7 +185,7 @@ export default function Marketing() {
   return (
     <section className="page ws" data-team="marketing">
       <PageHead
-        title="Alur kerja content & creative"
+        title="Alur kerja konten & kreatif"
         sub="Empat pegawai AI bekerja berurutan. Periksa hasilnya, lalu setujui sebelum tayang."
         actions={cur ? <span className="pill ok">Alur 4 pegawai AI aktif</span> : undefined}
       />

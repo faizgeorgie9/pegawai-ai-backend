@@ -186,7 +186,7 @@ export default function Pelanggan({ id }: { id?: string }) {
   const botName = (current && bots.find((b) => b.id === current.bot_id)?.name) || 'Pegawai AI'
   const shownThread = thread.id === id ? thread : THREAD_START
   const listHasRows = feed.state === 'ok' && feed.items.length > 0 && wa?.status !== 'not_configured'
-  const showDetail = !!id || listHasRows
+  const showDetail = !!id
   const openOutside = !!current && listHasRows && !feed.items.some((c) => c.id === current.id)
 
   // A replaced button must not drop keyboard focus on <body>: the confirm row takes it when it opens,

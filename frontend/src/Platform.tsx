@@ -5,9 +5,9 @@ import { api } from './bff'
 import { CATALOG_TOTAL } from './ProductPicker'
 import { ErrorLine } from './ui'
 import { toolsetText } from './ui-extra'
-import { BlockedBanner, CapChip, Empty, Loading, OFF_WHY, PageHead, SampleBadge, useLoad } from './ui-basic'
+import { BlockedBanner, CapChip, Empty, Loading, OFF_WHY, PageHead, useLoad } from './ui-basic'
 import './pages.css'
-import { AppsLink, forwardOldConnectLink } from './connections'
+import { forwardOldConnectLink } from './connections'
 import { go } from './router'
 import type { Route } from './router'
 
@@ -43,32 +43,32 @@ export function Tools() {
 
   return (
     <div className="tab-body">
-      <AppsLink />
-      <p className="note-box">Halaman ini hanya untuk melihat. Untuk mengatur keahlian tiap agen, buka <a href="#/aplikasi">Aplikasi</a> atau detail agennya.</p>
+      <p className="tab-hint">
+        Halaman ini hanya untuk melihat. Untuk mengatur keahlian tiap agen atau menyambungkan Google Drive dan Gmail, buka{' '}
+        <a href="#/aplikasi">Aplikasi</a> atau detail agennya.
+      </p>
       {t.state === 'loading' && !slow && <Loading text="Memuat daftar alat..." shape="ledger" />}
       {t.state === 'loading' && slow && <ErrorLine text="Daftar alat belum bisa ditampilkan. Coba lagi sebentar." onRetry={t.retry} />}
       {t.state === 'error' && <ErrorLine text={t.error} onRetry={t.retry} />}
       {t.state === 'ok' && failed.length > 0 && (
-        <div className="state error" role="alert">
-          <p>Tidak ada jawaban untuk: {failed.map((b) => b.name).join(', ')}. Alat agen itu tidak diketahui.</p>
-          <button className="btn link" onClick={t.retry}>
+        <div className="calm-note" role="status">
+          <p>
+            <b>Status kemampuan belum lengkap.</b> Layanan AI belum menjawab untuk {failed.length} pegawai, jadi status alat mereka belum
+            diketahui. Daftar di bawah hanya memuat data yang sudah terbaca.
+          </p>
+          <button className="btn outline sm" onClick={t.retry}>
             Coba lagi
           </button>
         </div>
       )}
       {t.state === 'ok' && list.length === 0 && failed.length === 0 && <Empty title="Belum ada alat">Belum ada agen yang bisa ditanya.</Empty>}
-      {t.state === 'ok' && list.length === 0 && failed.length > 0 && (
-        <p>
-          <CapChip cap="unknown" /> Tidak ada data kemampuan yang bisa ditampilkan.
-        </p>
-      )}
       <div className="table-wrap">
         <table className="plain">
-          <thead><tr><th>Kemampuan platform</th><th>Isi</th><th>Status</th></tr></thead>
+          <thead><tr><th>Kemampuan dasar</th><th>Isi</th><th>Status</th></tr></thead>
           <tbody>
             <tr>
-              <td data-label="Kemampuan platform" className="rich"><b>Pencarian katalog dan pengetahuan</b></td>
-              <td data-label="Isi"><div className="clamp2">Server kami mencari {CATALOG_TOTAL.toLocaleString('id-ID')} produk katalog dan pengetahuan Colorbox sebelum agen menjawab, lalu mencatat sumbernya per tugas.</div></td>
+              <td data-label="Kemampuan dasar" className="rich"><b>Pencarian katalog dan pengetahuan</b></td>
+              <td data-label="Isi" className="rich"><div>Server kami mencari {CATALOG_TOTAL.toLocaleString('id-ID')} produk katalog dan pengetahuan Colorbox sebelum agen menjawab, lalu mencatat sumbernya per tugas.</div></td>
               <td className="st-col" data-label="Status"><CapChip cap="ok" label="Berfungsi" /></td>
             </tr>
           </tbody>
@@ -92,7 +92,7 @@ export function Tools() {
                     <b>{r.label}</b>
                     <div className="quiet small">{r.name}</div>
                   </td>
-                  <td data-label="Isi"><div className="clamp2" title={r.description}>{r.description || '–'}</div></td>
+                  <td data-label="Isi" className="rich"><div>{r.description || '–'}</div></td>
                   <td className="st-col rich" data-label="Status">
                     {r.users.length ? (
                       <CapChip cap="ok" label="Aktif" />
@@ -120,7 +120,7 @@ export function Tools() {
 export function ComputerUse() {
   return (
     <div className="tab-body">
-      <BlockedBanner title="Computer Use belum dibuka" reason="Sampai dibuka, tidak ada tugas Computer Use yang bisa dijalankan." />
+      <BlockedBanner title="Komputer belum dibuka" reason="Sampai dibuka, tidak ada tugas yang bisa dijalankan." />
       <div className="cbox">
         <h2>Yang akan tampil di sini</h2>
         <ul className="plain">
@@ -129,42 +129,6 @@ export function ComputerUse() {
           <li>Aktivitas: langkah yang dilakukan agen.</li>
         </ul>
       </div>
-      <div className="block">
-        <header>
-          <h2>Daftar tugas</h2>
-        </header>
-        <Empty title="Belum ada tugas">Tidak ada tugas Computer Use selama fitur ini nonaktif.</Empty>
-      </div>
-      <div className="sample-box">
-        <header>
-          <SampleBadge />
-          <b>Contoh tampilan</b>
-        </header>
-        <p>Dua baris contoh agar bentuk halaman terlihat. Bukan tugas nyata.</p>
-        <div className="table-wrap">
-          <table className="plain">
-            <thead>
-              <tr>
-                <th>Tugas</th>
-                <th>Status</th>
-                <th>Aktivitas terakhir</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-label="Tugas">Buka halaman produk dan catat harganya</td>
-                <td data-label="Status">Selesai</td>
-                <td data-label="Aktivitas terakhir">Mencatat 3 harga</td>
-              </tr>
-              <tr>
-                <td data-label="Tugas">Bandingkan dua daftar harga</td>
-                <td data-label="Status">Berjalan</td>
-                <td data-label="Aktivitas terakhir">Membuka daftar kedua</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   )
 }
@@ -172,7 +136,7 @@ export function ComputerUse() {
 // ---------- Kemampuan: one page, three tabs ----------
 const TABS = [
   { name: 'tools', label: 'Alat', path: '/tools' },
-  { name: 'computer-use', label: 'Computer Use', path: '/computer-use' },
+  { name: 'computer-use', label: 'Komputer', path: '/computer-use' },
 ] as const
 
 export function Kemampuan({ tab }: { tab: Extract<Route['name'], 'tools' | 'computer-use'> }) {
@@ -194,12 +158,7 @@ export function Kemampuan({ tab }: { tab: Extract<Route['name'], 'tools' | 'comp
         {tabs.map((t) => (
           <a key={t.name} id={'tab-' + t.name} role="tab" href={'#' + t.path} aria-selected={t.name === tab} aria-controls="tabpanel" tabIndex={t.name === tab ? 0 : -1}>
             {t.label}
-            {t.name === 'computer-use' && (
-              <>
-                <span className="admin-tag">Admin</span>
-                <span className="tab-tag">Nonaktif</span>
-              </>
-            )}
+            {t.name === 'computer-use' && <span className="tab-note">belum aktif</span>}
           </a>
         ))}
       </div>

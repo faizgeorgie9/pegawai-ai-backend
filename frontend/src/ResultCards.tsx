@@ -91,7 +91,7 @@ export function MarketingCard({ r, origin, meta }: { r: MarketingResult; origin:
     case 'plan':
       return (
         <Frame title="Rencana: ide dan kalender" meta={meta} origin={origin}>
-          <Block label="Creative brief"><p>{r.creative_brief}</p></Block>
+          <Block label="Brief kreatif"><p>{r.creative_brief}</p></Block>
           <Block label="Ide dan konsep">
             <ol className="rlist num-list">
               {r.ideas.map((i, n) => (

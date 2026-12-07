@@ -399,7 +399,7 @@ export function PostApprovalCard({ action }: { action: PendingAction }) {
           <p className="plan-done">
             Permintaan dikirim. Pegawai akan menyiapkan versi baru.{' '}
             <a className="btn link" href={edited.chat}>
-              Buka chat
+              Buka percakapan
             </a>
           </p>
         ) : (

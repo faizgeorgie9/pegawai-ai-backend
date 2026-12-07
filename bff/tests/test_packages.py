@@ -379,10 +379,19 @@ async def test_profile_save_rerenders_with_the_stored_instance_code(pkg_env, mon
         pdir = pkg_env["home"] / "profiles" / slug
         assert "- CS-01-01: CS-01-01" in (pdir / "USER.md").read_text(encoding="utf-8")
 
-        saved = await c.put("/api/business-profile", json={"values": {**BUSINESS}}, headers=pkg_env["hdr"]("owner"))
+        saved = await c.put("/api/business-profile",
+                            json={"values": {**BUSINESS, "brand_name": "Denim Laras", "kontak_eskalasi": "0813-1111-2222"}},
+                            headers=pkg_env["hdr"]("owner"))
         assert saved.status_code == 200
     text = (pdir / "USER.md").read_text(encoding="utf-8")
     assert "- CS-01-01: CS-01-01" in text and "belum diisi" not in text
+    assert "Denim Laras" in text
+    # SOUL.md and AGENTS.md carry the same business fields (brand name, escalation contact): a save must
+    # refresh them too, or the agent keeps telling customers the old facts.
+    soul = (pdir / "SOUL.md").read_text(encoding="utf-8")
+    agents = (pdir / "AGENTS.md").read_text(encoding="utf-8")
+    assert "Denim Laras" in soul and "`Colorbox`" not in soul
+    assert "0813-1111-2222" in agents
 
 
 @pytest.mark.anyio

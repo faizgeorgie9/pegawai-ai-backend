@@ -66,7 +66,7 @@ function GenericActionCard({ action }: { action: PendingAction }) {
   const mail = emailOf(a)
   const ok = a.status === 'done'
   return (
-    <div className="approval action-card" data-s={a.status} role="group" aria-label="Persetujuan aksi agen">
+    <div className="approval action-card" data-s={a.status} role="group" aria-label="Persetujuan tindakan pegawai">
       <p className="approval-title">{a.summary}</p>
       {a.payload.preview && <p className="action-preview">{a.payload.preview}</p>}
       {mail && (
@@ -92,7 +92,7 @@ function GenericActionCard({ action }: { action: PendingAction }) {
       )}
       {pending ? (
         <>
-          <p className="plan-note">Agen tidak melakukan apa-apa sebelum Anda setuju.</p>
+          <p className="plan-note">Pegawai tidak melakukan apa-apa sebelum Anda setuju.</p>
           <div className="approval-actions">
             <button className="btn primary" disabled={busy} onClick={() => void decide(true)}>
               Setujui

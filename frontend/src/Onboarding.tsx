@@ -52,14 +52,14 @@ export function Onboarding({ steps }: { steps: Step[] }) {
           {done}/{steps.length}
         </span>
         <div className="onb-text">
-          <h2 id="onb-h" className="onb-kicker">
+          <p className="onb-kicker">
             Mulai dari sini · {done} dari {steps.length} langkah selesai
-          </h2>
-          <b>{next.title}</b>
+          </p>
+          <h2 id="onb-h">{next.title}</h2>
         </div>
         <span className="onb-ctrl">
           {!open && (
-            <a className="btn sm primary" href={next.href}>
+            <a className="btn primary" href={next.href}>
               {next.action}
             </a>
           )}

@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-// Admin screens are chosen by the account's role from /auth/me, not by this browser. "Mode admin" is only a
-// declutter switch for admins: default on, never shown to members. It is not access control.
-const KEY = 'pegawai-ai.admin-mode'
+// Admin screens and technical detail follow the account's role from /auth/me: owner, admin and super admin
+// see them, everyone else does not. There is no per-browser switch.
 const ADMIN_ROLE = /^(owner|admin|super_?admin)$/i
 const listeners = new Set<() => void>()
 let role: string | null = null
@@ -22,31 +21,10 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l)
 }
 
-// Unset means on: an admin gets the full workspace right after login, with no hidden switch to find.
-function read(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== '0'
-  } catch {
-    return true
-  }
-}
-
-export function setAdminMode(on: boolean) {
-  try {
-    if (on) localStorage.setItem(KEY, '1')
-    else localStorage.setItem(KEY, '0')
-  } catch {
-    // storage blocked: the toggle just does not persist
-  }
-  listeners.forEach((l) => l())
-}
 
 export function useIsAdmin(): boolean {
   return useSyncExternalStore(subscribe, () => isAdminRole(role), () => false)
 }
 
-export function useAdminMode(): boolean {
-  const admin = useIsAdmin()
-  const shown = useSyncExternalStore(subscribe, read, () => false)
-  return admin && shown
-}
+/** Whether admin-only screens and detail are shown; the same rule as `useIsAdmin`, named for its call sites. */
+export const useAdminMode = useIsAdmin

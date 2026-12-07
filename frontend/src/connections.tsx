@@ -19,35 +19,41 @@ import { InstagramGuide, SocialPostList } from './social-ui'
 import { WhatsAppAppCard } from './whatsapp-ui'
 
 // Real per-user connections (BFF: bff/connections.py). The state comes from the BFF; nothing here pretends to be connected.
-type AppDef = { name: string; enables: string; where: string }
+type AppDef = { name: string; short: string; enables: string; where: string }
 const APPS: Record<ConnProvider, AppDef> = {
   gdrive: {
     name: 'Google Drive',
+    short: 'Cari dan baca berkas di Drive.',
     enables: 'Pegawai AI bisa mencari, membaca, membuat, mengubah, mengganti nama, dan memindahkan berkas Drive Anda; menghapus berkas selalu menunggu persetujuan Anda.',
     where: 'Halaman Pengetahuan dan lampiran chat.',
   },
   gmail: {
     name: 'Gmail',
+    short: 'Baca email dan simpan balasan sebagai draf.',
     enables: 'Pegawai AI bisa membaca email, membuat draf, memberi label, mengarsipkan, dan memindahkan email ke Sampah; mengirim email selalu menunggu persetujuan Anda.',
     where: 'Tombol "Simpan sebagai draf Gmail" di bawah jawaban pegawai.',
   },
   instagram: {
     name: 'Instagram',
+    short: 'Siapkan dan terbitkan postingan.',
     enables: 'Pegawai AI bisa menyiapkan postingan (foto, carousel, atau Reels) dan membaca ringkasan performa akun Instagram Bisnis atau Kreator Anda. Postingan baru terbit setelah Anda menyetujuinya.',
     where: 'Kartu persetujuan di chat, lalu daftar Posting di kartu ini.',
   },
   canva: {
     name: 'Canva',
+    short: 'Buat dan ubah desain.',
     enables: 'Pegawai AI bisa membuat dan mengubah desain di akun Canva Anda, lalu mengekspornya sebagai gambar atau dokumen. Setiap orang menyambungkan akun Canva miliknya sendiri.',
     where: 'Hasil desain muncul sebagai kartu Gambar atau Dokumen di chat.',
   },
   youtube: {
     name: 'YouTube',
+    short: 'Siapkan dan unggah video.',
     enables: 'Pegawai AI bisa menyiapkan dan mengunggah video ke channel YouTube Anda.',
     where: 'Kartu persetujuan di chat.',
   },
   tiktok: {
     name: 'TikTok',
+    short: 'Siapkan dan unggah video.',
     enables: 'Pegawai AI bisa menyiapkan dan mengunggah video ke akun TikTok Anda.',
     where: 'Kartu persetujuan di chat.',
   },
@@ -152,6 +158,12 @@ function AdminHint({ c }: { c: Connection }) {
         <p>
           <code className="app-uri">{c.redirect_uri}</code>
         </p>
+        {c.provider === 'gmail' && (
+          <p>
+            Google menganggap akses baca Drive dan Gmail sebagai izin terbatas (restricted scope), jadi pemakaian produksi di
+            atas 100 pengguna perlu verifikasi aplikasi oleh Google.
+          </p>
+        )}
         <p className="quiet small">Langkah lengkapnya ada di panduan docs/sprint4/setup-koneksi.md. Nilai rahasia tidak pernah ditampilkan di sini.</p>
       </div>
     </details>
@@ -396,20 +408,13 @@ function LinkedSkeleton() {
 }
 
 // Keeps the search row's real height while the category names, which come with the catalog, are on the way.
-// The pill widths mirror the category chips the BFF sends (Dokumen & catatan, Desain & konten, …) so the row
-// wraps exactly like the real one and the list below does not jump when the chips land.
-const TOOL_PILLS = [65, 143, 122, 132, 124, 92, 114, 111, 82, 102, 70]
 function ToolsSkeleton() {
   return (
     <div className="skel skel-apps" aria-hidden="true">
       <div className="skel-body">
         <div className="skel-app-tools">
           <i className="skel-search" />
-          <span className="skel-pills">
-            {TOOL_PILLS.map((w, i) => (
-              <i key={i} className="skel-pill" style={{ width: w }} />
-            ))}
-          </span>
+          <i className="skel-pill" style={{ width: 160 }} />
         </div>
       </div>
     </div>
@@ -474,6 +479,8 @@ export function AppsPage() {
   const [q, setQ] = useState('')
   const [only, setOnly] = useState('')
   const [limit, setLimit] = useState(12)
+  // The catalog opens as a short list of apps a small business actually uses. The other 50+ stay one click away.
+  const [all, setAll] = useState(false)
   const [tab, setTabState] = useState<'apps' | 'skills'>(() => {
     try {
       return localStorage.getItem('pegawai-ai.apps-tab') === 'skills' ? 'skills' : 'apps'
@@ -619,14 +626,11 @@ export function AppsPage() {
             {status === 'not_configured' && <CapChip cap="none" label={soon ? 'Segera hadir' : 'Belum diatur admin'} />}
           </div>
         </div>
-        <p>{a.enables}</p>
+        <p title={a.enables}>{a.short}</p>
         {(status === 'connected' || status === 'needs_scope') && acct && mode === 'row' && (
           <p className="connect-acct" title={acct}>
             Akun: {acct}
           </p>
-        )}
-        {id === 'canva' && (
-          <p className="quiet small app-platform-note">Akun Canva gratis sudah cukup untuk membuat dan mengekspor desain. Isi otomatis dan Brand Kit butuh Canva Pro.</p>
         )}
         {id === 'instagram' && status === 'disconnected' && (
           <p className="quiet small app-platform-note">Hanya untuk akun Instagram Bisnis atau Kreator.</p>
@@ -648,12 +652,9 @@ export function AppsPage() {
             Administrator belum mengatur {a.name}, jadi belum bisa disambungkan.
           </p>
         )}
-        {id === 'gmail' && admin && (
-          <p className="quiet small">Google menganggap akses baca Drive dan Gmail sebagai izin terbatas (restricted scope), jadi pemakaian produksi di atas 100 pengguna perlu verifikasi aplikasi oleh Google.</p>
-        )}
         {id === 'gmail' && (
           <button type="button" className="btn link app-how" aria-expanded={how} aria-controls="how-gmail" onClick={() => setHow((v) => !v)}>
-            {how ? 'Sembunyikan cara kerja' : 'Cara kerja tombol draf'}
+            {how ? 'Sembunyikan penjelasan' : 'Cara menyimpan email'}
           </button>
         )}
         {id === 'gmail' && how && (
@@ -738,11 +739,6 @@ export function AppsPage() {
         {on && accounts.length > 0 && (
           <p className="connect-acct" title={accounts}>
             {mode === 'row' ? <>Akun: {accounts}</> : <>Tersambung sebagai {accounts}</>}
-          </p>
-        )}
-        {admin && (
-          <p className="quiet small app-code">
-            Kode: <code>{a.id}</code>
           </p>
         )}
         <div className="app-card-act">
@@ -831,7 +827,15 @@ export function AppsPage() {
     const at = gmailAt >= 0 ? gmailAt + 1 : start
     catalog.splice(at < 0 ? catalog.length : at, 0, { k: 'wa' })
   }
-  const shown = catalog.slice(0, limit)
+  // The short list leads with the apps a small business most often connects; the rest keep their catalog order.
+  const commonRank = new Map(['gmail', 'gdrive', 'instagram', 'canva', 'youtube', 'tiktok'].map((id, i) => [id, i]))
+  catalog.sort((a, b) => {
+    const idA = a.k === 'o' ? a.id : a.k === 'wa' ? 'whatsapp' : a.a.id
+    const idB = b.k === 'o' ? b.id : b.k === 'wa' ? 'whatsapp' : b.a.id
+    return (commonRank.get(idA) ?? 99) - (commonRank.get(idB) ?? 99)
+  })
+  const expanded = all || !!term || !!only
+  const shown = catalog.slice(0, expanded ? limit : 8)
   const linkedCount = connectedOauth.length + linkedHermes.length
   const problemCount = problemOauth.length
   const connsReady = !!conns.data
@@ -894,25 +898,24 @@ export function AppsPage() {
       )}
       {tab === 'apps' && (
         <>
-          {/* The category names arrive with the catalog: the stand-in keeps the row's real height and wraps
-              like the real chips, so the list below does not jump when they land. */}
-          {catReady ? (
-            <div className="apps-tools apps-tools-row">
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aplikasi" aria-label="Cari aplikasi" />
-              <div className="apps-cats" role="group" aria-label="Kategori">
-                <button type="button" aria-pressed={only === ''} onClick={() => setOnly('')}>
-                  Semua
-                </button>
-                {cats.map((c) => (
-                  <button key={c.id} type="button" aria-pressed={only === c.id} onClick={() => setOnly(only === c.id ? '' : c.id)}>
-                    {c.name}
-                  </button>
-                ))}
+          {/* Search, category and the full catalog appear only after "Lihat semua aplikasi"; the simple view
+              keeps one short list. The skeleton holds the same row height while the catalog is on its way. */}
+          {expanded &&
+            (catReady ? (
+              <div className="apps-tools apps-tools-row">
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari aplikasi" aria-label="Cari aplikasi" />
+                <select className="apps-cat" aria-label="Kategori aplikasi" value={only} onChange={(e) => setOnly(e.target.value)}>
+                  <option value="">Semua kategori</option>
+                  {cats.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </div>
-          ) : catFailed ? null : (
-            <ToolsSkeleton />
-          )}
+            ) : catFailed ? null : (
+              <ToolsSkeleton />
+            ))}
           {connsAreaReady ? (
             <div className="apps-scroll">
               {showLinked && (
@@ -952,7 +955,8 @@ export function AppsPage() {
               <section className="apps-group" aria-labelledby="g-catalog">
                 <header>
                   <h2 id="g-catalog">
-                    Aplikasi lain{catReady && <span className="quiet"> · {catalog.length}</span>}
+                    {expanded ? 'Semua aplikasi' : 'Aplikasi lain'}
+                    {expanded && catReady && <span className="quiet"> · {catalog.length}</span>}
                   </h2>
                 </header>
                 {catFailed ? (
@@ -966,9 +970,35 @@ export function AppsPage() {
                         {shown.map((x) => (x.k === 'o' ? oauthCard(x.id, 'mini') : x.k === 'a' ? appCard(x.a, 'mini') : <WhatsAppAppCard key="whatsapp" />))}
                       </ul>
                     )}
-                    {catalog.length > limit && (
+                    {!expanded && catalog.length > shown.length && (
+                      <button
+                        type="button"
+                        className="btn soft apps-more"
+                        onClick={() => {
+                          setAll(true)
+                          setLimit(12)
+                        }}
+                      >
+                        Lihat semua aplikasi ({catalog.length})
+                      </button>
+                    )}
+                    {expanded && catalog.length > limit && (
                       <button type="button" className="btn soft apps-more" onClick={() => setLimit((n) => n + 12)}>
-                        Tampilkan lebih banyak ({catalog.length - limit} lagi)
+                        Tampilkan 12 aplikasi lagi
+                      </button>
+                    )}
+                    {expanded && (
+                      <button
+                        type="button"
+                        className="btn link small apps-collapse"
+                        onClick={() => {
+                          setAll(false)
+                          setQ('')
+                          setOnly('')
+                          setLimit(12)
+                        }}
+                      >
+                        Sembunyikan aplikasi lain
                       </button>
                     )}
                     {catalog.length === 0 && (term || only) && (

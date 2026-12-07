@@ -2,7 +2,7 @@ import './admin.css'
 import { useData } from './data'
 import type { Bot } from './bff'
 import { botPath } from './router'
-import { Dialog, ErrorLine } from './ui'
+import { Dialog, ErrorLine, roleLabel } from './ui'
 import type { RunStatus } from './useRun'
 import { ClarifyCard, RunProgress } from './ui-extra'
 import { LiveSteps } from './LiveSteps'
@@ -22,7 +22,7 @@ export function AgentSelect({ label, bots, value, onChange, disabled }: { label:
         {bots.length === 0 && <option value="">Belum ada agen</option>}
         {bots.map((b) => (
           <option key={b.id} value={b.id}>
-            {b.name} · {b.role}
+            {b.name} · {roleLabel(b.role)}
           </option>
         ))}
       </select>
@@ -43,7 +43,7 @@ export function ConfirmSwitch({ onYes, onNo }: { onYes: () => void; onNo: () => 
   return (
     <Dialog title="Ganti pegawai?" onClose={onNo}>
       <div className="dlg-body">
-        <p>Ada pekerjaan yang belum disimpan di halaman ini. Jika agen diganti, percakapan baru dimulai dan semua tahap serta hasil di layar ini dikosongkan. Riwayat chat agen lama tetap ada.</p>
+        <p>Ada pekerjaan yang belum disimpan di halaman ini. Jika agen diganti, percakapan baru dimulai dan semua tahap serta hasil di layar ini dikosongkan. Riwayat percakapan agen lama tetap ada.</p>
         <div className="dlg-foot">
           <button className="btn soft" onClick={onNo}>
             Tetap di agen ini
