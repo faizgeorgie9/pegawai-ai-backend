@@ -161,14 +161,31 @@ def _register_bridge(slug: str) -> None:
         log.warning("server MCP profil %s tidak terdaftar: %r", slug, e)
 
 
+def _soul_file(template: str):
+    """The persona file of a builtin template: the configured souls dir (repo checkout) first, then the copy
+    shipped with the release inside bff/souls, so a server install has the file too. None when neither exists."""
+    for base in (config.SOULS_DIR, config.ROOT / "souls"):
+        path = base / f"{template}.md"
+        if path.is_file():
+            return path
+    return None
+
+
 def _soul(name: str, role: str, team: str, template: str | None, persona: str | None) -> str:
     if template:
-        src = (config.SOULS_DIR / f"{template}.md").read_text(encoding="utf-8")
-        tpl_name = next((b for b in ("Bimo", "Meda", "Raka", "Bram", "Vina", "Siti", "Hendra", "Rian", "Diana", "Budi") if b.lower() == template), template.title())
-        body = src.split("\n", 1)[1] if "\n" in src else ""
-        body = re.sub(rf"\b{tpl_name}\b", name, body)
-        return f"# {name} — {role}, Colorbox\n\nPeran kamu: {role} (tim {team}).\n{body}"
-    return HOUSE_SOUL.format(name=name, role=role, team=team, persona=persona.strip())
+        path = _soul_file(template)
+        if path is None:
+            # A builtin row from an older install may have no persona file in this release. Hiring it must still
+            # work: fall back to the house persona with the template's one-line description.
+            log.warning("berkas SOUL template %s tidak ditemukan; memakai persona bawaan", template)
+        else:
+            src = path.read_text(encoding="utf-8")
+            tpl_name = next((b for b in ("Bimo", "Meda", "Raka", "Bram", "Vina", "Siti", "Hendra", "Rian", "Diana", "Budi") if b.lower() == template), template.title())
+            body = src.split("\n", 1)[1] if "\n" in src else ""
+            body = re.sub(rf"\b{tpl_name}\b", name, body)
+            return f"# {name} — {role}, Colorbox\n\nPeran kamu: {role} (tim {team}).\n{body}"
+    text = (persona or TEMPLATES.get(template or "", "")).strip() or "Menjalankan perannya sesuai arahan pemilik usaha."
+    return HOUSE_SOUL.format(name=name, role=role, team=team, persona=text)
 
 
 # ---------- Karyawan-AI package employees ----------
@@ -237,6 +254,7 @@ async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
         await asyncio.to_thread(_cleanup, slug)
         if isinstance(e, ApiError):
             raise
+        log.exception("buat pegawai paket %s gagal", slug)  # the 500 below says only "Gagal membuat bot"
         raise ApiError(500, "Gagal membuat bot")
     try:
         await packages.record_skills(user_id, slug, pkg)
@@ -294,6 +312,7 @@ async def create_bot(user_id: str, body: dict) -> dict:
         await asyncio.to_thread(_cleanup, slug)
         if isinstance(e, ApiError):
             raise
+        log.exception("buat bot %s gagal", slug)  # the 500 below says only "Gagal membuat bot"
         raise ApiError(500, "Gagal membuat bot")
     engine.hub.publish("*", "bot_status", {"bot_id": slug, "status": "idle", "activity": None})
     return view(row)
@@ -364,6 +383,10 @@ def validate_edit(body: dict, builtin: bool) -> dict:
 async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
     b = await get_bot(user_id, bot_id)
     ch = validate_edit(body, b["builtin"])
+    if b.get("template_code") and "persona" in ch:
+        # The package employee's SOUL.md is the locked role file; a persona stored here would only change the
+        # label in the app while the agent kept its role text. Say so instead of silently dropping it.
+        raise ApiError(400, "Pegawai dari paket memakai peran bawaannya. Ubah nama, peran, tim, atau warnanya saja.")
     if "model" in ch:
         await settings.check_model(user_id, ch["model"], ch["provider"], bot_id=bot_id)
     new = {**b, **ch}
@@ -379,6 +402,10 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
                 "model = %s, provider = %s, reasoning_effort = %s where id = %s",
                 new["name"], new["role"], new["team"], new["color"], new["template"], new["persona"],
                 new["model"], new["provider"], new["reasoning_effort"], bot_id)
+    if b.get("template_code") and set(ch) & {"name", "role", "team"}:
+        pkg = packages.load_all().get(b["template_code"])
+        if pkg:  # the MCP privilege directory keeps its own label; follow the edit without a restart
+            packages.register_privileges(bot_id, pkg, new["name"], new["role"], new["team"])
     return await get_bot_view(user_id, bot_id)
 
 
@@ -433,6 +460,8 @@ async def delete_bot(user_id: str, bot_id: str) -> None:
         raise ApiError(409, "Bot sedang bekerja. Hentikan tugasnya dulu.")
     await groups.remove_bot_from_groups(bot_id)
     await db.ex("delete from chat_sessions where bot_id = %s", bot_id)
+    await db.ex("delete from skill_versions where bot_id = %s", bot_id)
+    await db.ex("delete from skill_files where bot_id = %s", bot_id)
     from . import scheduler  # local: scheduler imports bots at module load
     rows = await db.q("select id from schedules where user_id = %s and bot_id = %s "
                       "and kind = 'recurring' and status <> 'cancelled'", user_id, bot_id)

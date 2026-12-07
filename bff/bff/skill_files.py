@@ -662,9 +662,17 @@ async def get_skill_file(user_id: str, slug: str, name: str) -> dict[str, Any]:
     return {"name": name, "category": category, "content": content, "scan": scan, "scan_note": scan_note, "versions": ver_list}
 
 
+def _reject_builtin_category(skill: ValidatedSkill) -> ValidatedSkill:
+    """`bawaan` holds the package's read-only skills; a file written there would look custom but be refused
+    by every edit and delete (`_is_builtin`). Keep owners out of that folder with a clear reason."""
+    if skill.category == BUILTIN_CATEGORY:
+        raise ApiError(422, "Kategori 'bawaan' dipakai untuk keahlian paket pegawai. Pilih nama kategori lain, misalnya 'khusus'.")
+    return skill
+
+
 async def create_skill_file(user_id: str, slug: str, body: dict[str, Any], role: str | None = None) -> dict[str, Any]:
     await _require_write_access(user_id, slug, role)
-    skill = parse_and_validate_skill(body.get("content"), body.get("category"))
+    skill = _reject_builtin_category(parse_and_validate_skill(body.get("content"), body.get("category")))
 
     existing_list = (await list_skill_files(user_id, slug))["items"]
     if any(i["name"] == skill.name for i in existing_list):
@@ -714,7 +722,7 @@ async def update_skill_file(user_id: str, slug: str, name: str, body: dict[str, 
 
     existing_cat = (db_row or disk)["category"]
     target_cat = body.get("category") if body.get("category") is not None else existing_cat
-    skill = parse_and_validate_skill(body.get("content"), target_cat, expected_name=name)
+    skill = _reject_builtin_category(parse_and_validate_skill(body.get("content"), target_cat, expected_name=name))
 
     outcome = await asyncio.to_thread(_scan_staged_skill, skill)
     if outcome.verdict == "dangerous":

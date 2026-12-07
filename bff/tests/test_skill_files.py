@@ -451,3 +451,22 @@ def test_bot_templates_use_plain_layperson_indonesian():
         assert "safe-zone" not in lower, f"{bot_id} masih menyebut safe-zone"
         assert "multi-agent" not in lower, f"{bot_id} masih menyebut multi-agent"
         assert "anti-halusinasi" not in lower, f"{bot_id} masih menyebut anti-halusinasi"
+
+
+@pytest.mark.anyio
+async def test_bawaan_category_is_reserved_for_package_skills(skill_env):
+    """Writing an owner skill into `bawaan` made it look editable in the list but every edit and delete
+    answered 403 (the folder marks package skills read-only). Refuse it at create and update."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        owner = skill_env["hdr"]("default")
+        md = _skill_md("coba-bawaan", "Uji kategori bawaan.")
+        created = await c.post("/api/agents/bram/skill-files",
+                               json={"category": "bawaan", "content": md}, headers=owner)
+        assert created.status_code == 422 and "bawaan" in created.json()["error"]
+
+        normal = await c.post("/api/agents/bram/skill-files", json={"content": md}, headers=owner)
+        assert normal.status_code == 201
+        moved = await c.put("/api/agents/bram/skill-files/coba-bawaan",
+                            json={"category": "bawaan", "content": md}, headers=owner)
+        assert moved.status_code == 422 and "bawaan" in moved.json()["error"]
+        assert not (skill_env["home"] / "profiles" / "bram" / "skills" / "bawaan" / "coba-bawaan").exists()

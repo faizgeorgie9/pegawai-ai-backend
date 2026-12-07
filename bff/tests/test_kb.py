@@ -344,3 +344,14 @@ async def test_file_endpoint_sends_safe_headers(db):
     finally:
         main.current_user = real
 
+
+
+@with_db
+async def test_finance_item_attached_to_a_marketing_agent_is_not_sent(db):
+    """Attaching a file obeys the same category matrix as search: rian (marketing) must not receive a finance document."""
+    u = uid()
+    item = await kb.ingest_file(u, "gaji-karyawan.txt", "Gaji pokok bulanan 7.500.000 dan pajak payroll.".encode())
+    assert item["category"] == "finance"
+    assert "7.500.000" not in (await kb.retrieve(u, "tolong baca lampiran ini", [item["id"]], [], bot_id="rian") or "")
+    assert "7.500.000" in (await kb.retrieve(u, "tolong baca lampiran ini", [item["id"]], [], bot_id="bimo") or "")  # finance allowed
+    assert "7.500.000" in (await kb.retrieve(u, "tolong baca lampiran ini", [item["id"]], []) or "")  # no agent: the owner's own text

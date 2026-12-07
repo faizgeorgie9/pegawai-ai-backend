@@ -1005,6 +1005,16 @@ async def connections_list(fresh: bool = False):
     return await integrations.list_checked(current_user(), fresh)
 
 
+@api.get("/connections/notion/status")
+async def notion_connection_status():
+    return await apps.status("notion")
+
+
+@api.post("/connections/notion/start")
+async def notion_connection_start():
+    return await apps.connect("notion")
+
+
 @api.post("/connections/{provider}/start")
 async def connections_start(provider: str):
     return await connections.start(current_user(), provider)
@@ -1134,16 +1144,6 @@ async def tools_integrations():
             }
         ]
     }
-
-
-@api.get("/connections/notion/status")
-async def notion_connection_status():
-    return await apps.status("notion")
-
-
-@api.post("/connections/notion/start")
-async def notion_connection_start():
-    return await apps.connect("notion")
 
 
 # ---------- whatsapp routing & webhook ----------

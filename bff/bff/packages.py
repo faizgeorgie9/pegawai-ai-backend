@@ -436,7 +436,7 @@ async def save_business_profile(user_id: str, values, role: str | None) -> dict:
 
 
 async def rerender_package_bots(user_id: str) -> None:
-    """Best effort: USER.md of existing package employees follows a profile change. Never fails the save."""
+    """Best effort: SOUL.md, AGENTS.md and USER.md of existing package employees follow a profile change. Never fails the save."""
     from . import db, hermes
 
     try:
@@ -452,8 +452,8 @@ async def rerender_package_bots(user_id: str) -> None:
             pkg = load_all().get(bot["template_code"])
             if not pkg:
                 continue
-            path = hermes.profile_dir(bot["id"]) / "USER.md"
-            if not path.is_file():
+            pdir = hermes.profile_dir(bot["id"])
+            if not (pdir / "USER.md").is_file():
                 continue
             values = bot.get("package_values") or {}
             meta = bot.get("package_meta") if isinstance(bot.get("package_meta"), dict) else {}
@@ -462,9 +462,12 @@ async def rerender_package_bots(user_id: str) -> None:
                 instance = await instance_code_for(user_id, pkg.code, bot["id"])
             rendered = render_package(pkg, profile["values"], values,
                                       system=await system_values(user_id, pkg.code, instance))
-            path.write_text(rendered["USER.md"], encoding="utf-8")
+            # SOUL.md and AGENTS.md carry business fields too (brand name, contact, tone): a save that only
+            # rewrote USER.md left the agent telling customers the old facts.
+            for name, text in rendered.items():
+                (pdir / name).write_text(text, encoding="utf-8")
         except Exception as e:  # one broken profile must not block the profile save
-            log.warning("USER.md pegawai %s tidak bisa diperbarui: %r", bot.get("id"), e)
+            log.warning("berkas pegawai %s tidak bisa diperbarui: %r", bot.get("id"), e)
 
 
 # ---------- rendering ----------

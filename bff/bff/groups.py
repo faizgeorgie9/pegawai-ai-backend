@@ -171,12 +171,16 @@ async def post(gid: str, author: str, text: str, bot_id: str | None = None, run_
         await tasks.plan_posted(gid, row)
         row = (await with_plans([row]))[0]
     row = (await with_tasks([row]))[0]
-    hub.publish("*", "group_message", {"group_id": gid, "message": row})
+    # A message carries the conversation's text: it goes to the group's owner only, never on the shared `*` stream
+    # every account subscribes to (the account event stream listens to both keys, see main.events).
+    owner = await db.q1("select user_id from groups where id = %s", gid)
+    if owner:
+        hub.publish(f"user:{owner['user_id']}", "group_message", {"group_id": gid, "message": row})
     return row
 
 
-def _typing(gid: str, bot_id: str, on: bool, **extra) -> None:
-    hub.publish("*", "group_typing", {"group_id": gid, "bot_id": bot_id, "on": on, **extra})
+def _typing(uid: str, gid: str, bot_id: str, on: bool, **extra) -> None:
+    hub.publish(f"user:{uid}", "group_typing", {"group_id": gid, "bot_id": bot_id, "on": on, **extra})
 
 
 async def live(user_id: str, gid: str) -> dict:
@@ -188,8 +192,8 @@ async def live(user_id: str, gid: str) -> dict:
     return {"turn": {"bot_id": st.turn_bot, "run_id": st.run_id}}
 
 
-def _group_event(gid: str, status: str) -> None:
-    hub.publish("*", "group_send", {"group_id": gid, "status": status})
+def _group_event(uid: str, gid: str, status: str) -> None:
+    hub.publish(f"user:{uid}", "group_send", {"group_id": gid, "status": status})
 
 
 # ---------- send ----------
@@ -326,10 +330,11 @@ async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict]) -
     tz = ZoneInfo((await settings.get(st.user_id))["timezone"])
     today = datetime.now(tz).date().isoformat()
     st.turn_bot = bot["bot_id"]
-    _typing(gid, bot["bot_id"], True, phase="thinking")
+    _typing(st.user_id, gid, bot["bot_id"], True, phase="thinking")
     ins = _instructions(g["name"], mems, today)
     user_text = "\n".join(m["text"] for m in new if m["author"] == "user")
-    block = await kb.retrieve(st.user_id, user_text, [str(i) for m in new for i in m["kb_items"] or []], [])
+    block = await kb.retrieve(st.user_id, user_text, [str(i) for m in new for i in m["kb_items"] or []], [],
+                              bot_id=bot["bot_id"])
     if block:
         ins += "\n\n" + block
     try:
@@ -337,7 +342,7 @@ async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict]) -
                                      "group", gid, ins)
         st.run_id, st.bot = str(run["id"]), bot["bot_id"]
         # the client follows the run's own stream (text, steps) from here: `on` is sent again, now with the run id
-        _typing(gid, bot["bot_id"], True, phase="thinking", run_id=st.run_id)
+        _typing(st.user_id, gid, bot["bot_id"], True, phase="thinking", run_id=st.run_id)
         return await engine.wait_done(st.run_id)
     except BaseException:
         _turn_over(gid, st, bot["bot_id"])
@@ -349,14 +354,14 @@ async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict]) -
 def _turn_over(gid: str, st: SendState, bot_id: str) -> None:
     """The bot's turn leaves the screen. Called after its message is posted, so the live bubble hands over to it."""
     st.turn_bot = None
-    _typing(gid, bot_id, False)
+    _typing(st.user_id, gid, bot_id, False)
 
 
 async def _run_loop(gid: str, st: SendState, msgs: list[tuple[int, str]]) -> None:
     sid = st.send_id
     await db.ex("insert into group_sends (id, group_id, message_id, status) values (%s, %s, %s, 'running')",
                 sid, gid, msgs[-1][0])
-    _group_event(gid, "running")
+    _group_event(st.user_id, gid, "running")
     final = "done"
     try:
         stop_msg = await _loop_body(gid, st, msgs)
@@ -370,7 +375,7 @@ async def _run_loop(gid: str, st: SendState, msgs: list[tuple[int, str]]) -> Non
     except Exception:
         await post(gid, "system", "Diskusi berhenti: terjadi kesalahan di server.", send_id=sid)
     await db.ex("update group_sends set status = %s, finished_at = now() where id = %s", final, sid)
-    _group_event(gid, final)
+    _group_event(st.user_id, gid, final)
     queued = [] if final == "stopped" else await db.q(
         "select gs.id, gs.message_id, gm.text from group_sends gs join group_messages gm "
         "on gm.id = gs.message_id where gs.group_id = %s and gs.status = 'queued' order by gs.created_at", gid)
