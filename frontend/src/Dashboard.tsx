@@ -149,8 +149,8 @@ export default function Dashboard() {
     { href: '#/marketing', name: 'Marketing', detail: 'Memakai pengetahuan dan katalog Colorbox', cap: 'ok' },
     { href: '#/cs', name: 'Layanan pelanggan', detail: 'Jawaban perlu ditinjau manusia', cap: 'ok' },
     { href: '#/kanban', name: 'Jadwal & tugas', detail: 'Tugas berulang dan rencana konten', cap: 'ok' },
-    { href: '#/scheduler', name: 'Scheduler', detail: 'Tugas berulang ada di Jadwal & tugas', cap: 'ok' },
-    { href: '#/computer-use', name: 'Computer Use', detail: 'Belum dibuka', cap: 'blocked' },
+    { href: '#/scheduler', name: 'Jadwal berulang', detail: 'Diatur dari papan Jadwal & tugas', cap: 'ok' },
+    { href: '#/computer-use', name: 'Komputer', detail: 'Kendali komputer, belum dibuka', cap: 'blocked' },
   ]
   // The two panels take their compact (empty) form from the first frame, so filling them in never changes their height.
   const needsEmpty = !w || (w.waiting.length === 0 && approvals.length === 0)
@@ -219,7 +219,7 @@ export default function Dashboard() {
         </section>
 
         <section className="panel-card" data-empty={nextEmpty ? '' : undefined} aria-labelledby="next-h">
-          <h2 id="next-h">Berikutnya</h2>
+          <h2 id="next-h">Jadwal berikutnya</h2>
           {work.state === 'error' && <ErrorLine text={work.error} onRetry={work.retry} />}
           {work.state !== 'error' && !w && <PanelWaiting />}
           {w && upcoming.length === 0 && <p className="quiet state-note">Belum ada jadwal terdekat.</p>}
@@ -279,12 +279,12 @@ export default function Dashboard() {
                   <dd className="num">{recent.state === 'ok' ? `${nf.format(todayRuns)}${capped ? '+' : ''}` : '–'}</dd>
                 </div>
                 <div>
-                  <dt>Pemakaian bulan ini (token)</dt>
+                  <dt>Pemakaian bulan ini</dt>
                   <dd className="num">{me ? nf.format(me.usage.tokens_month) : '–'}</dd>
                 </div>
               </dl>
 
-              <div className="two">
+              <div className="two two--stack">
                 <section className="panel-card" ref={capsRef} aria-labelledby="cap-h">
                   <h2 id="cap-h">Status kemampuan</h2>
                   <ul className="ledger">
@@ -302,7 +302,7 @@ export default function Dashboard() {
                   </ul>
                 </section>
 
-                <section className="panel-card" aria-labelledby="act-h">
+                <section className="panel-card" data-empty={act.state !== 'ok' || act.data!.length === 0 ? '' : undefined} aria-labelledby="act-h">
                   <h2 id="act-h">Aktivitas terbaru</h2>
                   {act.state === 'loading' && <PanelWaiting />}
                   {act.state === 'error' && <ErrorLine text={act.error} onRetry={act.retry} />}

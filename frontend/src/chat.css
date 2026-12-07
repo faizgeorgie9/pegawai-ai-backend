@@ -72,7 +72,7 @@
 .msg.user { align-self: flex-end; max-width: 85%; padding: 10px 14px; background: var(--raised); border-radius: var(--radius-card); }
 .msg.user p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.55; }
 /* "Jadikan tugas" stays collapsed until hover or keyboard focus: no empty strip under a plain bubble. */
-.msg.user .user-tools { display: flex; justify-content: flex-end; margin: 2px calc(var(--s-2) * -1) -6px 0; max-height: 0; overflow: hidden; opacity: 0; transition: max-height var(--m-in) var(--ease), opacity var(--m-in) var(--ease); }
+.msg.user .user-tools { display: flex; justify-content: flex-end; margin: 2px 0 -6px; max-height: 0; overflow: hidden; opacity: 0; transition: max-height var(--m-in) var(--ease), opacity var(--m-in) var(--ease); }
 .msg.user:hover .user-tools, .msg.user:focus-within .user-tools, .msg.user .user-tools:has(:disabled) { max-height: 40px; overflow: visible; opacity: 1; }
 @media (hover: none) { .msg.user .user-tools { max-height: none; overflow: visible; opacity: 1; } }
 .task-chip { display: inline-block; align-self: flex-start; margin-top: var(--s-2); padding: 2px var(--s-3); border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 12px; font-weight: 500; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -85,10 +85,10 @@
 .msg.bot > .bot-avatar { margin-top: 2px; }
 .msg-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .msg-body > .runprog { gap: var(--s-1); font-size: var(--t-small); color: var(--muted); }
-.msg-tools { display: flex; margin: 0 calc(var(--s-2) * -1); }
+/* The tools sit inside the message body; the old -8 px bleed made every message 8 px wider than its column. */
+.msg-tools { display: flex; margin: 0; flex-wrap: wrap; row-gap: 2px; }
 .msg-tools .copy { margin-left: 0; }
 /* Phone: the tools stay inside the message body (no 8 px bleed off its right edge); they wrap when space runs out. */
-@media (max-width: 640px) { .msg-tools { margin-inline: 0; flex-wrap: wrap; row-gap: 2px; } }
 .meta { font-size: 12px; color: var(--faint); }
 .meta.bad { color: var(--bad-ink); font-weight: 500; }
 .meta.reconnect { color: var(--warn-ink); font-weight: 500; }

@@ -38,7 +38,7 @@ test('gerbang: satu jawaban /features, menu tampil, dan tidak ada probe susulan'
 
 test('Output: daftar nyata, filter jenis, dan keadaan kosong/jujur', async ({ page }) => {
   await page.goto('/#/output')
-  await expect(page.getByRole('heading', { name: 'Output', exact: true })).toBeVisible({ timeout: 25_000 })
+  await expect(page.getByRole('heading', { name: 'Hasil kerja', exact: true })).toBeVisible({ timeout: 25_000 })
   // Ruang kerja baru boleh kosong: "0 hasil" atau ajakan "Belum ada hasil" sama-sama sah.
   await expect(page.getByText(/^\d+ hasil$/).or(page.getByRole('heading', { name: 'Belum ada hasil' })).first()).toBeVisible()
   for (const chip of ['Semua', 'Gambar', 'Video', 'Suara', 'Dokumen', 'Tabel']) {
@@ -104,7 +104,7 @@ test.describe('375 px', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   for (const [name, path, ready] of [
-    ['Output', '/#/output', /^Output$/],
+    ['Hasil kerja', '/#/output', /^Hasil kerja$/],
     ['Pelanggan', '/#/pelanggan', /^Pelanggan$/],
     ['Akun AI', '/#/pengaturan/akun-ai', /^Akun AI$/],
   ] as const) {

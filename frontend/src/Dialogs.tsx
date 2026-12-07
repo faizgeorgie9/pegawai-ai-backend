@@ -603,7 +603,8 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
     const patch: Record<string, string | null> = {}
     // built-in agents: the BFF only accepts run settings (model), so name and task are not sent
     if (!bot.builtin && name.trim() !== d.name.trim()) patch.name = name.trim()
-    if (!bot.builtin && persona.trim() !== d.persona.trim()) patch.persona = persona.trim()
+    // A package employee's task text is the package's: the BFF rejects a persona for it, so never offer or send one.
+    if (!bot.builtin && !bot.template_code && persona.trim() !== d.persona.trim()) patch.persona = persona.trim()
     if (color !== (d.color || 'plain')) patch.color = color
     if (model !== modelKey(d.provider, d.model)) Object.assign(patch, splitModel(model))
     if (!Object.keys(patch).length) return onClose()
@@ -634,24 +635,29 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
                 {tierOff ? ' Anda bisa mengubah warnanya.' : ' Anda bisa mengubah warna dan tingkat ketelitiannya.'}
               </p>
             )}
-            {!bot.builtin && <>
-            <label className="field">
-              <span>Nama</span>
-              <input value={name} maxLength={40} aria-invalid={!!nameErr} onChange={(e) => setName(e.target.value)} />
-              {nameErr && <small className="err" role="alert">{nameErr}</small>}
-            </label>
-            <label className="field">
-              <span>Tugas dan gaya bicara</span>
-              <textarea
-                value={persona}
-                rows={6}
-                maxLength={2000}
-                placeholder="Contoh: Kamu adalah admin toko online saya. Jawab pelanggan dengan sopan dan singkat, pakai bahasa Indonesia santai."
-                onChange={(e) => setPersona(e.target.value)}
-              />
-              <small className="counter num">{persona.length} / 2.000</small>
-            </label>
-            </>}
+            {!bot.builtin && (
+              <label className="field">
+                <span>Nama</span>
+                <input value={name} maxLength={40} aria-invalid={!!nameErr} onChange={(e) => setName(e.target.value)} />
+                {nameErr && <small className="err" role="alert">{nameErr}</small>}
+              </label>
+            )}
+            {!bot.builtin && !bot.template_code && (
+              <label className="field">
+                <span>Tugas dan gaya bicara</span>
+                <textarea
+                  value={persona}
+                  rows={6}
+                  maxLength={2000}
+                  placeholder="Contoh: Kamu adalah admin toko online saya. Jawab pelanggan dengan sopan dan singkat, pakai bahasa Indonesia santai."
+                  onChange={(e) => setPersona(e.target.value)}
+                />
+                <small className="counter num">{persona.length} / 2.000</small>
+              </label>
+            )}
+            {!bot.builtin && bot.template_code && (
+              <p className="quiet">Pegawai dari paket memakai tugas bawaan paketnya. Nama dan warna bisa diubah.</p>
+            )}
             <div className="field">
               <span id="ec-l">Warna: {colorLabel(color)}</span>
               <div className="swatches" role="radiogroup" aria-labelledby="ec-l">

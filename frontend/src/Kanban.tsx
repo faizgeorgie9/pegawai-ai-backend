@@ -55,6 +55,20 @@ const COLUMN_DOT: Record<string, string> = {
   archived: 'var(--st-idle)',
 }
 // only these two moves can be dragged (Perlu Anda -> Antre, Selesai -> Antre); Dikerjakan is never a drop target
+// The card's own status is an admin detail; it still reads in Indonesian, like every other word on the board.
+const STATUS_ID: Record<string, string> = {
+  todo: 'Belum mulai',
+  scheduled: 'Terjadwal',
+  queued: 'Menunggu',
+  running: 'Berjalan',
+  needs_you: 'Perlu Anda',
+  done: 'Selesai',
+  failed: 'Gagal',
+  cancelled: 'Dibatalkan',
+  paused: 'Dijeda',
+  blocked: 'Terhambat',
+}
+
 const DRAGGABLE = ['needs_you', 'done'] // a plan is never dragged: it is approved, revised or cancelled
 
 type Open = (id: string, edit?: boolean) => void
@@ -125,7 +139,7 @@ function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Pro
           <span className="kc-foot">
             {c.priority > 0 && <span className="pill warn cls">Penting</span>}
             {c.outcome && c.outcome !== 'ok' && <span className={`pill ${tone} cls`}>{c.outcome === 'failed' ? 'Gagal' : 'Dibatalkan'}</span>}
-            {admin && <span className="pill plain cls">{c.status}</span>}
+            {admin && <span className="pill plain cls">{STATUS_ID[c.status] ?? c.status}</span>}
             {admin && c.cost && (
               <span className="kc-cost num">
                 {c.cost.label}
@@ -596,7 +610,7 @@ export default function Kanban() {
             </button>
           )}
           <button type="button" className="btn outline" aria-expanded={filterOpen} aria-controls="kb-filters" onClick={() => setFilterOpen(!filterOpen)}>
-            Filter{filters ? ` (${filters})` : ''}
+            Saring{filters ? ` (${filters})` : ''}
           </button>
         </div>
         <div className="filters kb-more" id="kb-filters" hidden={!filterOpen}>
@@ -782,7 +796,7 @@ export default function Kanban() {
                   ))}
                 </ul>
               )}
-              {c.total > c.cards.length && <p className="quiet small kb-note">dan {c.total - c.cards.length} lainnya. Persempit dengan Filter.</p>}
+              {c.total > c.cards.length && <p className="quiet small kb-note">dan {c.total - c.cards.length} lainnya. Persempit dengan Saring.</p>}
             </section>
           ))}
         </div>

@@ -239,7 +239,7 @@ export function WhatsAppAppCard() {
           {st && (connected ? <CapChip cap="ok" label="Siap" /> : st.status === 'error' ? <CapChip cap="mock" label="Perlu perbaikan" /> : <CapChip cap="none" label="Belum tersambung" />)}
         </div>
       </div>
-      <p>Pelanggan chat ke nomor bisnis Anda dan dijawab oleh pegawai layanan pelanggan.</p>
+      <p>Pelanggan menghubungi WhatsApp bisnis Anda.</p>
       {admin ? (
         <div className="app-card-act">
           <a className="btn soft" href={'#' + agenPath(first.id) + '?tab=whatsapp'}>

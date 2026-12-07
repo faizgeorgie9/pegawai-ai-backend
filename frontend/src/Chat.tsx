@@ -42,7 +42,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
   const [pv, setPv] = useState(0) // bumped whenever the side panel's data may have changed
   const bump = () => setPv((n) => n + 1)
   const admin = useAdminMode()
-  const wide = useMedia('(min-width: 901px)') // the rail (with its own Topik baru) is always visible; the header copy is for the sheet
+  const wide = useMedia('(min-width: 901px)') // the rail (with its own Percakapan baru) is always visible; the header copy is for the sheet
   const { setDialog, askNotify, refreshMe, viewing, runs } = useData()
   const attached = useRef('') // last run this view followed, so a run is never attached twice
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -405,13 +405,13 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
         </span>
         {!wide && (
           <button className="btn soft sm convo-new" title="Mulai percakapan baru, riwayat lama tetap ada" onClick={() => go(botPath(bot.id))}>
-            Topik baru
+            Percakapan baru
           </button>
         )}
         <span className="convo-extras">
           <button className="switch" role="switch" aria-checked={showThink} onClick={toggleThink}>
             <span className="knob" aria-hidden="true" />
-            Tampilkan langkah kerja
+            Lihat proses kerja
           </button>
           <PanelButtons />
         </span>
@@ -450,7 +450,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
                 Atur pegawai
               </button>
               <button role="menuitemcheckbox" aria-checked={showThink} onClick={toggleThink}>
-                Tampilkan langkah kerja{showThink ? ': nyala' : ': mati'}
+                Lihat proses kerja{showThink ? ': nyala' : ': mati'}
               </button>
               <div role="none" className="convo-menu-row" onClick={() => setMore(false)}>
                 <PanelButtons />
@@ -473,13 +473,13 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
           {!loading && messages.length === 0 && (
             <div className="empty">
               <BotAvatar bot={bot} size={56} />
-              <h2>{sid && !problem ? 'Percakapan kosong' : `Mulai topik baru dengan ${bot.name}`}</h2>
+              <h2>{sid && !problem ? 'Percakapan kosong' : `Mulai percakapan baru dengan ${bot.name}`}</h2>
               <p>
-                {roleLabel(bot.role)}. Tulis pesan di bawah; {bot.name} melanjutkan topik yang sama sampai Anda memilih Topik baru.
+                {roleLabel(bot.role)}. Tulis pesan di bawah; {bot.name} melanjutkan percakapan ini sampai Anda memilih Percakapan baru.
               </p>
               {sessions.length > 0 && (
                 <p className="quiet small">
-                  Ada {sessions.length} topik lain dengan {bot.name}.{' '}
+                  Ada {sessions.length} percakapan lain dengan {bot.name}.{' '}
                   <button type="button" className="btn link" onClick={onHistory}>
                     Buka riwayat
                   </button>

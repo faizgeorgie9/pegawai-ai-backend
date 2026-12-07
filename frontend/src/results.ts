@@ -4,7 +4,7 @@
 // block still parses (`toCs`). On any failure the caller shows the plain answer, never invented cards.
 
 export type Cls = 'public_data' | 'research_findings' | 'assumptions' | 'dummy'
-export const CLS_LABEL: Record<Cls, string> = { public_data: 'Public Data', research_findings: 'Research Findings', assumptions: 'Assumptions', dummy: 'Dummy/Simulated' }
+export const CLS_LABEL: Record<Cls, string> = { public_data: 'Data publik', research_findings: 'Temuan riset', assumptions: 'Asumsi', dummy: 'Contoh/simulasi' }
 
 // Marketing rubric (9 dimensions) and CS rubric (6 criteria, Hub 4.1). Evaluations store scores by key; the two sets share
 // accuracy, relevance, brand and knowledge.

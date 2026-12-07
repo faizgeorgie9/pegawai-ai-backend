@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, errText } from './bff'
 import type { Money, MonthUsage, Security as SecurityData } from './bff'
-import { setAdminMode, useAdminMode, useIsAdmin } from './adminMode'
+import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
 import { markNamed } from './Onboarding'
 import { toolsetText } from './ui-extra'
@@ -32,10 +32,19 @@ const ZONES: [string, string][] = [['Asia/Jakarta', 'WIB (Asia/Jakarta)'], ['Asi
 export default function Settings({ section }: { section?: string }) {
   const features = useFeatures()
   const isAdmin = useIsAdmin()
-  // Akun AI is hidden until the backend serves /ai-accounts; the rest of Pengaturan is unchanged.
-  // Profil Bisnis is owner/admin-only: the BFF refuses a staff save, so staff never gets a form that cannot save.
-  const sections = SECTIONS.filter((s) => (s.id !== 'akun-ai' || features.aiAccounts) && (s.id !== 'profil-bisnis' || isAdmin))
-  const cur = sections.find((s) => s.id === section)?.id ?? 'umum'
+  // Akun AI appears once the backend serves /ai-accounts, for admins; Profil Bisnis is owner/admin-only
+  // (the BFF refuses a staff save). A deep link still opens every section; the filter only decides the tab row.
+  const sections = SECTIONS.filter(
+    (s) => (s.id !== 'akun-ai' || (features.aiAccounts && isAdmin)) && (s.id !== 'profil-bisnis' || isAdmin),
+  )
+  const requested = SECTIONS.find((s) => s.id === section)?.id
+  // A hidden section is not reachable by a typed or restored deep link either: gate before rendering, not only
+  // in the tab row. Staff get Umum, the same as Profil Bisnis.
+  const offered =
+    !!requested &&
+    (requested !== 'profil-bisnis' || isAdmin) &&
+    (requested !== 'akun-ai' || (features.aiAccounts && isAdmin))
+  const cur = offered ? requested : 'umum'
   const nav = useRef<HTMLElement>(null)
   // On a phone the tab row scrolls sideways; keep the open section's tab out from under the edge fade.
   useEffect(() => {
@@ -106,8 +115,6 @@ function useSave() {
 
 // ---------- Umum ----------
 function General() {
-  const admin = useAdminMode()
-  const isAdmin = useIsAdmin()
   const { settings } = useData()
   const { save, problem } = useSave()
   const [name, setName] = useState(settings.company_name)
@@ -167,11 +174,6 @@ function General() {
           </button>
         </div>
       </Row>
-      {isAdmin && (
-        <Row title="Tampilan admin" hint="Tampilkan menu Admin dan rincian teknis. Matikan untuk melihat tampilan yang sama dengan staf.">
-          <Switch checked={admin} label={admin ? 'Nyala' : 'Mati'} onChange={setAdminMode} />
-        </Row>
-      )}
       {problem}
     </div>
   )
@@ -487,7 +489,7 @@ function DataSection() {
       a.click()
       a.remove()
       window.setTimeout(() => URL.revokeObjectURL(a.href), 4000)
-      flash('Riwayat chat diekspor')
+      flash('Riwayat percakapan diekspor')
     } catch (e) {
       setProblem(errText(e))
     }
@@ -501,7 +503,7 @@ function DataSection() {
         <br />
         <small className="quiet small">Tidak bisa diubah</small>
       </Row>
-      <Row title="Ekspor riwayat chat" hint="Semua chat dan tim dalam satu berkas.">
+      <Row title="Ekspor riwayat percakapan" hint="Semua percakapan dan tim dalam satu berkas.">
         <button className="btn outline" disabled={busy} onClick={() => void exportAll()}>
           {busy ? 'Menyiapkan...' : 'Unduh'}
         </button>

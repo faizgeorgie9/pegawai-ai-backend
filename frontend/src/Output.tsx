@@ -316,7 +316,7 @@ export default function Output(): ReactElement {
 
   return (
     <section className="page out-page">
-      <PageHead title="Output" sub="Gambar, video, suara, dokumen, dan tabel yang sudah dibuat pegawai Anda." />
+      <PageHead title="Hasil kerja" sub="Gambar, video, suara, dokumen, dan tabel yang sudah dibuat pegawai Anda." />
 
       <div className="out-main">
         <div className="out-bar">
@@ -387,10 +387,10 @@ export default function Output(): ReactElement {
               </Empty>
             ) : (
               <Empty title="Belum ada hasil">
-                <p>Hasil muncul di sini saat pegawai membuat gambar, video, suara, dokumen, atau tabel. Coba minta lewat Chat.</p>
+                <p>Hasil muncul di sini saat pegawai membuat gambar, video, suara, dokumen, atau tabel. Coba minta lewat Percakapan.</p>
                 <p className="out-empty-act">
                   <a className="btn primary" href="#/chat">
-                    Buka Chat
+                    Buka Percakapan
                   </a>
                 </p>
               </Empty>

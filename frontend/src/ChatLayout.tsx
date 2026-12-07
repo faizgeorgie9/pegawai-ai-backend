@@ -27,7 +27,7 @@ const remember = (key: string, id?: string) => {
 // The team's project manager is the main contact: listed first in its team.
 const isLead = (b: Bot) => /project manager/i.test(b.role)
 
-const titleOf = (s: Session) => s.title || s.preview.replace(/\.{3}$/, '') || 'Topik tanpa judul'
+const titleOf = (s: Session) => s.title || s.preview.replace(/\.{3}$/, '') || 'Percakapan tanpa judul'
 
 // The session list of the open bot: both the rail and the chat use it.
 function useSessions(botId?: string) {
@@ -146,7 +146,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
   return (
     <div className="with-rail" data-picked={botId ? '' : undefined}>
       <Rail
-        label="Pegawai dan riwayat chat"
+        label="Pegawai dan riwayat percakapan"
         title="Pegawai"
         action={
           canCreate ? (
@@ -260,7 +260,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
           <PageState what="Pegawai AI" loadState={loadState} error={error} reload={reload} />
         ) : bots.length === 0 ? (
           <Intro
-            title="Chat"
+            title="Percakapan"
             text={canCreate ? 'Belum ada pegawai AI. Buat yang pertama, lalu ajak bicara di sini.' : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'}
           >
             {canCreate && (
@@ -270,7 +270,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
             )}
           </Intro>
         ) : (
-          <Intro title="Chat" text="Ajak satu pegawai bicara langsung. Untuk pekerjaan yang butuh beberapa pegawai sekaligus, buka Tim.">
+          <Intro title="Percakapan" text="Ajak satu pegawai bicara langsung. Untuk pekerjaan yang butuh beberapa pegawai sekaligus, buka Tim.">
             <p className="quiet small">
               <a className="empty-link" href="#/grup">
                 Buka Tim
@@ -408,7 +408,7 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
   }
 
   return (
-    <section className="history" id="chat-history" aria-label={`Riwayat chat ${bot.name}`}>
+    <section className="history" id="chat-history" aria-label={`Riwayat percakapan ${bot.name}`}>
       <div className="sec-head">
         <h3>
           Riwayat {bot.name}
@@ -416,7 +416,7 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
         </h3>
         <button className="btn soft sm" title="Mulai percakapan baru, riwayat lama tetap ada" onClick={() => go(botPath(bot.id))}>
           <Icon d={PLUS} />
-          Topik baru
+          Percakapan baru
         </button>
       </div>
       {problem && (
@@ -487,7 +487,7 @@ function SessionRow(p: { botId: string; botName: string; s: Session; current: bo
     return (
       <li className="sess confirm" role="alert" ref={rowRef}>
         <span>
-          Hapus topik &ldquo;{title}&rdquo;? Hanya topik ini yang dihapus. Ingatan {p.botName} dan dokumen di Pengetahuan tidak berubah.
+          Hapus percakapan &ldquo;{title}&rdquo;? Hanya percakapan ini yang dihapus. Ingatan {p.botName} dan dokumen di Pengetahuan tidak berubah.
         </span>
         <span className="confirm-actions">
           <button
@@ -497,7 +497,7 @@ function SessionRow(p: { botId: string; botName: string; s: Session; current: bo
               p.onDelete()
             }}
           >
-            Hapus topik
+            Hapus percakapan
           </button>
           <button className="btn quiet-btn" onClick={() => setMode('view')}>
             Batal
@@ -530,7 +530,7 @@ function SessionRow(p: { botId: string; botName: string; s: Session; current: bo
         >
           <Icon d={PENCIL} />
         </button>
-        <button className="icon-btn" aria-label={`Hapus topik ${title}`} onClick={() => setMode('confirm')}>
+        <button className="icon-btn" aria-label={`Hapus percakapan ${title}`} onClick={() => setMode('confirm')}>
           <Icon d={TRASH} />
         </button>
       </span>

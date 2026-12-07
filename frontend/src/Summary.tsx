@@ -1,11 +1,10 @@
 import type { EvalSummary } from './bff'
 import { ALL_DIMENSIONS } from './results'
 import { SCENARIOS } from './scenarios'
-import { Empty } from './ui-basic'
 
 // Experiment summary at the top of Evaluasi. All numbers come from GET /api/evaluations/summary (real evaluations, latest one per case).
 export default function Summary({ data }: { data: EvalSummary }) {
-  if (!data.total_evaluations) return <Empty title="Belum ada evaluasi">Ringkasan muncul setelah evaluasi pertama disimpan.</Empty>
+  if (!data.total_evaluations) return null
   const tested = new Set(data.cases.map((c) => c.case_id))
   const groups = [
     { label: 'Marketing', ids: SCENARIOS.filter((s) => s.group === 'marketing').map((s) => s.id) },

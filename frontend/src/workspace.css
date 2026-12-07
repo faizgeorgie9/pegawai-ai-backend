@@ -109,16 +109,22 @@
 .ask select { width: 100%; }
 .ask .field { width: 100%; }
 .md-ans summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
-@media (max-width: 900px) { .cs-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) { .cs-grid { grid-template-columns: minmax(0, 1fr); } }
 
-/* Evaluasi: pick a case on the left, run it on the right */
-.uji-pick { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gap); align-items: start; }
+/* Evaluasi: pick a case on the left, run it on the right. On a wide screen the two panes are one
+   master-detail frame: both cards fill the same height, each scrolls inside itself, and neither ends
+   above the other. Under 1025px they stack as ordinary cards. */
+.uji-pick { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gap); align-items: stretch; }
 .pick-list, .pick-detail { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .pick-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-4) var(--s-4) var(--s-2) var(--pad-panel); }
 .pick-head h2, .pick-detail h2 { font-size: var(--t-lead); font-weight: 600; }
-/* One scroll (the page). The case list used to grow its own scroll box inside the scrolling page, so the
-   pointer got trapped mid-page and the page and the list scrolled on top of each other (P1-07). */
 .cases { padding: 0 var(--s-2) var(--s-2); }
+@media (min-width: 1024px) {
+  .uji-pick { height: clamp(460px, calc(100svh - 360px), 620px); }
+  .pick-list { display: flex; flex-direction: column; overflow: hidden; }
+  .pick-list .cases { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .pick-detail { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+}
 .case { display: flex; align-items: baseline; gap: var(--s-3); width: 100%; padding: 10px var(--s-3); border: 0; border-radius: var(--radius-control); background: transparent; text-align: left; cursor: pointer; }
 .case:hover { background: var(--raised); }
 .cases li[aria-current] .case { background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--accent); }
@@ -126,14 +132,14 @@
 .case-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .case-main b { font-weight: 500; overflow-wrap: anywhere; }
 .case-main small { font-size: var(--t-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pick-detail { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--pad-panel); }
-.pick-detail > .btn { align-self: flex-start; margin-top: auto; }
-.case-prompt { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.pick-detail { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--pad-panel); scroll-margin-top: 12px; }
+.pick-detail > .btn { align-self: flex-start; }
+.case-prompt { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .case-prompt textarea { field-sizing: content; min-height: 96px; max-height: none; resize: vertical; font-size: var(--t-small); line-height: 1.55; overflow-wrap: anywhere; }
 .case-prompt small.err { color: var(--bad-ink); font-size: 13px; }
 .edit-row { display: flex; align-items: center; gap: var(--s-3); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 1024px) { .uji-pick { grid-template-columns: minmax(0, 1fr); } .case-prompt { flex: none; } }
+@media (max-width: 1023px) { .uji-pick { grid-template-columns: minmax(0, 1fr); height: auto; } .case-prompt { flex: none; } }
 /* Segmented control inside the workspaces (Evaluasi): raised track, the active tab is a surface pill. */
 .ws .seg { display: inline-flex; align-self: flex-start; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: var(--raised); }
 .ws .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 500; cursor: pointer; }
@@ -171,7 +177,7 @@
 .cmp-text { white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
 .cmp-text mark { background: var(--warn-bg); color: var(--warn-ink); border-radius: 2px; }
 .err-text { color: var(--bad-ink); }
-@media (max-width: 760px) { .cmp-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) { .cmp-cols { grid-template-columns: minmax(0, 1fr); } }
 .ver { background: var(--raised); border-radius: var(--radius-control); padding: var(--s-2) var(--s-3); }
 .ver > summary { cursor: pointer; font-weight: 500; min-height: 28px; display: flex; align-items: center; }
 .ver-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s-4); padding: var(--s-2) 0 var(--s-1); }
@@ -201,7 +207,7 @@
 .sbar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width var(--m-out) var(--ease); }
 .sbars b { text-align: right; }
 .ids { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-@media (max-width: 760px) { .sum-cols { grid-template-columns: minmax(0, 1fr); } .sbars li { grid-template-columns: minmax(0, 1fr) 32px; } .sbars li .sbar { grid-column: 1 / -1; grid-row: 2; } .sbars li b { grid-row: 1; grid-column: 2; } }
+@media (max-width: 1023px) { .sum-cols { grid-template-columns: minmax(0, 1fr); } .sbars li { grid-template-columns: minmax(0, 1fr) 32px; } .sbars li .sbar { grid-column: 1 / -1; grid-row: 2; } .sbars li b { grid-row: 1; grid-column: 2; } }
 
 .rblock h4, .tech h4 { margin: var(--s-3) 0 var(--s-1); font-size: 13px; color: var(--muted); font-weight: 500; }
 .prov { margin-top: var(--s-3); padding: var(--s-2) var(--s-3); border-radius: var(--radius-control); background: var(--raised); }
@@ -242,7 +248,6 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .tq-add .tq-row { grid-template-columns: minmax(0, 1fr); }
 .tq-field > span { font-size: 12px; font-weight: 500; color: var(--muted); }
 .tq-field .btn { align-self: flex-start; }
-.apps .app-grid { align-items: start; }
 .kb-link { color: var(--link); font-weight: 500; text-underline-offset: 3px; }
 @media (max-width: 640px) {
   .tq-add .btn { min-height: 40px; }
@@ -339,10 +344,6 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .skel-app-tools { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
 .skel-search, .skel-pill, .skel-mark, .skel-btn, .skel-chip { display: block; flex: none; background: var(--accent-track); }
 .skel-search { width: 240px; max-width: 40%; height: 40px; border-radius: var(--radius-control); }
-.skel-pills { display: flex; flex: 1; min-width: 0; gap: 6px; overflow: hidden; }
-/* On desktop the real category chips wrap onto a second line; the stand-in wraps with them so the list below
-   keeps its position when the chips arrive. */
-@media (min-width: 901px) { .skel-pills { flex-wrap: wrap; } }
 .skel-pill { height: 32px; border-radius: 999px; }
 /* The slot for apps connected through Hermes: the height of a real connected row (91 px, 137 px on a phone,
    where the action row wraps below), so the groups below keep their place when the real cards land. */
@@ -353,19 +354,19 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .skel-lines { display: flex; flex-direction: column; flex: 1; gap: 6px; min-width: 0; }
 .skel-btn { width: 88px; height: 32px; border-radius: var(--radius-control); }
 .skel-btn.sm { width: 72px; }
-.skel-app-mini, .skel-skill-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); row-gap: 4px; padding: var(--s-3); }
+/* Same shape as a real catalog tile: head, description, then the action on the bottom edge, so the
+   placeholders do not jump when the catalog lands. */
+.skel-app-mini, .skel-skill-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-3); min-height: 100%; }
 /* Catalog stand-in at the real card height: 118 px for the first card (the WhatsApp card carries a status chip),
    103 px for the rest — measured on the real grid at 1280/1350. The grid is replaced in one paint, so this only
    keeps the perceived jump out, not CLS. */
-.skel-app-mini { grid-template-rows: 32px auto; min-height: 103px; }
+.skel-app-mini { min-height: 103px; }
 .skel-app-mini:first-child { min-height: 118px; }
-.skel-head { display: flex; align-items: center; gap: 10px; min-width: 0; grid-column: 1; grid-row: 1; }
-.skel-app-mini .skel-btn, .skel-skill-card .skel-btn { grid-column: 2; grid-row: 1; }
-.skel-desc { display: flex; flex-direction: column; gap: 4px; grid-column: 1 / -1; grid-row: 2; }
-.skel-skill-card { grid-template-rows: 24px auto auto; align-content: start; min-height: 112px; }
-.skel-skill-card .skel-head { grid-row: 1; }
-.skel-skill-card .skel-desc { grid-row: 2; }
-.skel-who { grid-column: 1 / -1; grid-row: 3; padding-top: 2px; }
+.skel-head { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; order: 1; }
+.skel-app-mini .skel-btn, .skel-skill-card .skel-btn { order: 3; margin-top: auto; }
+.skel-desc { display: flex; flex-direction: column; gap: 4px; width: 100%; order: 2; }
+.skel-skill-card { min-height: 112px; }
+.skel-who { width: 100%; order: 4; padding-top: 2px; }
 @media (max-width: 640px) {
   .skel-app-tools { flex-direction: column; align-items: stretch; gap: var(--s-2); }
   .skel-search { width: 100%; max-width: none; }

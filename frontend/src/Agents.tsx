@@ -75,13 +75,13 @@ export function AgentList() {
                       {b.builtin && <span className="pill plain">Sistem</span>}
                     </a>
                   </td>
-                  <td data-label="Peran">{b.role}</td>
+                  <td data-label="Peran">{roleLabel(b.role)}</td>
                   <td data-label="Tim"><span className="pill" data-team={b.team}>{teamLabel(b.team)}</span></td>
                   <td data-label="Status">{statusText(b)}</td>
                   <td data-label="Aksi">
                     <span className="head-actions">
                       <a className="btn link" href={'#' + botPath(b.id)}>
-                        Chat
+                        Ajak bicara
                       </a>
                       <a className="btn link" href={'#' + agenPath(b.id)}>
                         Detail
@@ -730,7 +730,7 @@ function MemRow(p: { item: MemoryItem; asking: boolean; busy: boolean; anyBusy: 
 
 // ---------- Ubah ----------
 // Same limits as the create dialog and the BFF: name/role/team 1-40 chars, persona 1-2000.
-function check(f: { name: string; role: string; team: string; persona: string }) {
+function check(f: { name: string; role: string; team: string; persona: string }, personaRequired = true) {
   const e: Partial<Record<'name' | 'role' | 'team' | 'persona', string>> = {}
   for (const [k, label] of [['name', 'Nama'], ['role', 'Peran'], ['team', 'Tim']] as const) {
     const v = f[k].trim()
@@ -738,8 +738,10 @@ function check(f: { name: string; role: string; team: string; persona: string })
     else if (v.length > 40) e[k] = `${label} maksimal 40 karakter.`
   }
   if (!e.name && !/[a-z0-9]/i.test(f.name.normalize('NFKD'))) e.name = 'Nama harus memuat huruf atau angka.'
-  if (!f.persona.trim()) e.persona = 'Persona wajib diisi.'
-  else if (f.persona.length > 2000) e.persona = 'Persona maksimal 2.000 karakter.'
+  if (personaRequired) {
+    if (!f.persona.trim()) e.persona = 'Persona wajib diisi.'
+    else if (f.persona.length > 2000) e.persona = 'Persona maksimal 2.000 karakter.'
+  }
   return e
 }
 
@@ -779,7 +781,9 @@ export function AgentEdit({ id }: { id: string }) {
     )
 
   const ro = d.builtin // builtin: only the colour (the BFF enforces the same)
-  const errs = ro ? {} : check(f)
+  // A package employee's persona is the package's own: the BFF refuses an edit, so do not offer or send one.
+  const personaRo = ro || !!d.template_code
+  const errs = ro ? {} : check(f, !personaRo)
   const teams = [...new Set(bots.map((b) => b.team))]
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
 
@@ -788,7 +792,7 @@ export function AgentEdit({ id }: { id: string }) {
     setTouched(true)
     if (Object.keys(errs).length) return
     const patch: Record<string, string | null> = {}
-    if (!ro) for (const k of ['name', 'role', 'team', 'persona'] as const) if (f[k].trim() !== d![k].trim()) patch[k] = f[k].trim()
+    if (!ro) for (const k of ['name', 'role', 'team'] as const) if (f[k].trim() !== d![k].trim()) patch[k] = f[k].trim()
     if (f.color !== (d!.color || 'plain')) patch.color = f.color
     if (f.model !== modelKey(d!.provider, d!.model)) Object.assign(patch, splitModel(f.model))
     if (f.effort !== d!.effort) patch.reasoning_effort = f.effort || null
@@ -815,6 +819,7 @@ export function AgentEdit({ id }: { id: string }) {
       <PageHead title={`Ubah ${d.name}`} />
       <form className="form-page" onSubmit={(e) => void submit(e)} noValidate>
         {ro && <p className="note-box">Agen sistem: nama, peran, tim, dan persona dikelola tim AITopTrends. Warna, model, dan tingkat berpikir bisa diubah.</p>}
+        {!ro && d.template_code && <p className="note-box">Pegawai dari paket: persona mengikuti paketnya. Nama, peran, tim, dan warna bisa diubah.</p>}
         <fieldset disabled={busy} className="form-page">
           <label className="field">
             <span>Nama</span>
@@ -853,10 +858,10 @@ export function AgentEdit({ id }: { id: string }) {
           </div>
           <label className="field">
             <span>Persona</span>
-            <textarea value={f.persona} rows={8} maxLength={2000} disabled={ro} aria-invalid={!!fe('persona')} onChange={(e) => set('persona', e.target.value)} />
+            <textarea value={f.persona} rows={8} maxLength={2000} disabled={personaRo} aria-invalid={!!fe('persona')} onChange={(e) => set('persona', e.target.value)} />
             {fe('persona') && <small className="err" role="alert">{errs.persona}</small>}
             <small className="counter num">{f.persona.length} / 2.000</small>
-            {!ro && d.template && <small className="quiet">Agen ini dibuat dari template. Menyimpan persona baru menggantikan teks template.</small>}
+            {!personaRo && d.template && <small className="quiet">Agen ini dibuat dari template. Menyimpan persona baru menggantikan teks template.</small>}
           </label>
           <ModelSelect value={f.model} onChange={(v) => set('model', v)} />
           <EffortSelect value={f.effort} onChange={(v) => set('effort', v)} />

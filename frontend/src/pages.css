@@ -13,7 +13,7 @@
 .pill.cap-mock, .pill.sample { background: var(--warn-bg); color: var(--warn-ink); }
 .pill.cap-blocked, .pill.cap-none, .pill.cap-unknown { background: var(--plain-bg); color: var(--plain-ink); }
 .blocked { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--pad-panel); background: var(--raised); border-radius: var(--radius-card); }
-.blocked h2 { font-size: 18px; font-weight: 600; }
+.blocked h2 { font-size: 16px; font-weight: 600; }
 .blocked p { max-width: 70ch; }
 .cbox { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 8px; }
 .cbox h2 { font-size: 16px; font-weight: 600; }
@@ -32,8 +32,14 @@
 .kpis > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-4) var(--pad-panel); }
 .kpis > div + div { border-left: 1px solid var(--border); }
 .kpis dt { font-size: var(--t-small); color: var(--muted); }
-.kpis dd { font-size: 28px; line-height: 1.15; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.kpis dd { font-size: 24px; line-height: 1.15; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* A pair of panels shares one row only when both have content: an empty "Tidak ada yang menunggu." takes
+   the full row instead of leaving a hole beside a tall neighbour. The two cards in a row stay one height. */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
+.two:has(> .panel-card[data-empty]) { grid-template-columns: minmax(0, 1fr); }
+.two > .panel-card { height: 100%; }
+/* Content that does not pair (a capability list and an activity list): one full-width card each. */
+@media (min-width: 901px) { .two.two--stack { grid-template-columns: minmax(0, 1fr); } }
 .panel-card { display: flex; flex-direction: column; min-width: 0; padding: var(--s-4) var(--pad-panel) var(--s-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .panel-card h2 { padding-bottom: var(--s-2); font-size: var(--t-lead); font-weight: 600; }
 .ledger li + li { border-top: 1px solid var(--rule); }
@@ -55,11 +61,23 @@ a.ledger-row:hover .ledger-main b { text-decoration: underline; text-underline-o
 .persona-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .swatch-chip { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
 .back { color: var(--link); font-weight: 500; text-decoration: none; width: fit-content; }
+.back:hover { text-decoration: underline; text-underline-offset: 3px; }
 .form-page { display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
 .form-page .field small.err { color: var(--bad-ink); }
 .form-page .field input[aria-invalid="true"], .form-page textarea[aria-invalid="true"] { border-color: var(--negative); }
 .form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .note-box { padding: 10px 14px; background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--radius-control); }
+/* One calm line of help under a page head; no box, no second notice. */
+.tab-hint { max-width: 78ch; color: var(--muted); }
+.tab-hint a { color: var(--link); font-weight: 500; text-underline-offset: 3px; }
+.tab-hint a:hover { color: var(--text); text-decoration-thickness: 2px; }
+.tab-note { font-size: 12px; font-weight: 400; color: var(--faint); white-space: nowrap; }
+/* A partial answer from the backend: one neutral notice with one retry, never a red list of names. */
+.calm-note { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) var(--s-4); background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.calm-note p { max-width: 78ch; }
+.calm-note .btn { flex: none; }
+.calm-note b { font-weight: 600; }
+@media (max-width: 640px) { .calm-note { flex-direction: column; } }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* tables: rules and alignment. No zebra, no header band, sentence-case grey headers, figures on the right */
@@ -69,7 +87,7 @@ table.plain th { font-size: 12px; font-weight: 500; color: var(--muted); border-
 table.plain tr:last-child td { border-bottom: 0; }
 table.plain .r { text-align: right; }
 
-@media (max-width: 900px) { .actions { grid-template-columns: minmax(0, 1fr); } .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) { .actions { grid-template-columns: minmax(0, 1fr); } .two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .kv dd { margin-bottom: 8px; }
@@ -95,6 +113,11 @@ td.st-col { min-width: 170px; }
 .tab-tag { padding: 2px var(--s-2); border-radius: 999px; background: var(--plain-bg); color: var(--plain-ink); font-size: 12px; font-weight: 500; }
 .tab-body { display: flex; flex-direction: column; gap: var(--s-5); }
 @media (max-width: 640px) { .tab-body { gap: var(--s-4); } .tabs a, .tabs button { padding: 0 var(--s-3); } .tab-tag { display: none; } }
+/* Five agent tabs do not fit 390 without a sideways scroll: let them wrap instead. */
+@media (max-width: 480px) {
+  .tabs { flex-wrap: wrap; overflow: visible; }
+  .tabs a, .tabs button { flex: 1 1 auto; justify-content: center; padding: 0 10px; }
+}
 
 /* required marker, chat to workflow link */
 .req { font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); margin-left: var(--s-1); }
@@ -209,7 +232,7 @@ td.st-col { min-width: 170px; }
 .chk input { width: auto; height: auto; }
 
 /* Kanban: four columns on wide screens, one column (tabbed) below 1100 px. Each card is one link; the colour edge is the agent's. */
-.kb-col > header h2 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.kb-col > header h2 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .kb-col > header h2 b { font-weight: 500; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--muted); }
 .kb-col[data-col="running"] > header h2 { color: var(--st-run-ink); }
 .kb-col[data-col="blocked"] > header h2 { color: var(--st-wait-ink); }
@@ -268,8 +291,11 @@ td.st-col { min-width: 170px; }
 .apps-group > header h2 { font-size: 16px; font-weight: 600; }
 .apps-group > header p { margin-top: 2px; }
 .app-mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-control); background: var(--raised); }
-.app-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
-.app-top h3 { font-size: 16px; font-weight: 600; }
+/* One header for every app card: the mark, then the name with its status under it. The pill may wrap its own
+   words; it never pushes the name or the action into the next column. */
+.app-top { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.app-top h3 { font-size: 16px; font-weight: 600; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+.app-card .pill { max-width: 100%; height: auto; min-height: 24px; padding: 3px 10px; line-height: 1.25; white-space: normal; text-align: center; }
 .app-ask { flex-basis: 100%; font-weight: 500; }
 .app-admin { margin-top: var(--s-1); border-radius: var(--radius-control); background: var(--raised); }
 .app-admin summary { padding: var(--s-2) var(--s-3); font-weight: 500; cursor: pointer; }
@@ -299,7 +325,7 @@ td.st-col { min-width: 170px; }
 .onb-ring { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); font-size: var(--t-small); font-weight: 600; }
 .onb-bar .onb-text { flex: 1; min-width: 0; }
 .onb-bar .onb-kicker { padding: 0; font-size: var(--t-small); font-weight: 500; line-height: 1.4; color: var(--muted); }
-.onb-bar .onb-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-lead); font-weight: 600; }
+.onb-bar .onb-text h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-lead); font-weight: 600; }
 .onb-ctrl { display: flex; align-items: center; gap: var(--s-3); flex: none; }
 .onboard-row .onb-list { margin-top: var(--s-2); border-top: 1px solid var(--rule); }
 .onb-skel { min-height: 74px; }
@@ -332,9 +358,12 @@ td.st-col { min-width: 170px; }
 .state-note { padding: var(--s-3) 0 var(--s-4); }
 .panel-card[data-empty] { padding-bottom: var(--s-3); }
 .panel-card[data-empty] .state-note { padding: var(--s-1) 0 var(--s-2); }
+.two > .panel-card[data-empty] .state-note { max-width: 62ch; }
+/* A ledger's closing link is a text link and must answer the pointer like every other link. */
+a.ledger-row.ledger-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .count-pill { margin-left: var(--s-2); vertical-align: middle; }
 .cost-card.cost-compact { padding: var(--s-3) var(--s-4); column-gap: var(--s-4); }
-.cost-compact h2 { padding: 0; font-size: var(--t-body); font-weight: 500; color: var(--muted); }
+.cost-compact h2 { padding: 0; font-size: var(--t-lead); font-weight: 600; }
 .cost-compact .cost-spent { font-size: 20px; font-weight: 600; line-height: 1.2; }
 .cost-compact .state-note { padding: 0; }
 @media (max-width: 640px) {
@@ -348,20 +377,21 @@ td.st-col { min-width: 170px; }
 .kb-more[hidden] { display: none; }
 @media (max-width: 640px) { .kb-more { justify-content: flex-start; } }
 
-/* Aplikasi page, compact catalog (connections.tsx, skills-ui.tsx) */
+/* Aplikasi page, compact catalog (connections.tsx, skills-ui.tsx).
+   Search on its own line, then the chips; both start on the page's content edge. Above 900px the chips wrap;
+   below it they are one row that scrolls sideways, so the list never shifts down by a ragged second row. */
 .apps-tools { display: flex; flex-direction: column; gap: var(--s-3); }
-.apps-tools input[type="search"] { width: 100%; max-width: 420px; }
-.apps-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.apps-cats button { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
-.apps-cats button:hover { background: var(--raised); color: var(--text); }
-.apps-cats button[aria-pressed="true"] { background: var(--primary); color: var(--on-accent); }
-.app-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--s-3); }
+.apps-tools-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.apps-tools input[type="search"] { width: 100%; max-width: 420px; height: 40px; }
+.apps-cat { height: 40px; max-width: 240px; }
+.app-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: stretch; gap: var(--s-3); }
 .app-card { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; padding: var(--s-4); border-radius: var(--radius-card); background: var(--surface); }
 .app-card > p { overflow-wrap: anywhere; }
-.app-card-head { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.app-card-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; min-width: 0; }
 .app-card-head .app-mark { flex: none; width: 40px; height: 40px; }
-.app-card-head .app-top { min-width: 0; gap: 4px var(--s-2); }
-.app-card-head .app-top h3 { font-size: 15px; overflow-wrap: break-word; }
+.app-card-head .app-top { min-width: 0; }
+.app-card-head > .app-top:only-child { grid-column: 1 / -1; }
+.app-card-head .app-top h3 { font-size: 15px; }
 .app-card-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: auto; padding-top: var(--s-2); }
 .app-card-act .confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .app-initial { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 700; font-size: 14px; background: hsl(var(--hue) 55% 88%); color: hsl(var(--hue) 55% 25%); }
@@ -379,7 +409,7 @@ td.st-col { min-width: 170px; }
 .skill-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) 0; cursor: pointer; }
 .skill-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .skill-txt code { font: inherit; color: var(--faint); }
-@media (max-width: 640px) { .apps-cats button { flex: none; min-height: 40px; } }
+@media (max-width: 640px) { .apps-tools-row { flex-direction: column; align-items: stretch; } .apps-cat { max-width: none; width: 100%; } }
 
 /* Papan Tugas: quick add, drag target, task panel (Kanban.tsx, TaskPanel.tsx) */
 .kb-col[data-over] { outline: 2px dashed var(--control); outline-offset: -2px; }
@@ -540,56 +570,52 @@ input.tier-radio { width: 20px; height: 20px; flex: none; }
 .apps-scroll > .skel { min-height: 160px; }
 @media (min-width: 901px) {
   .page.apps[data-tab="apps"] { overflow: hidden; padding-bottom: var(--s-4); }
-  .page.apps[data-tab="apps"] .apps-scroll { flex: 1 1 0%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: var(--s-1); scrollbar-gutter: stable; }
+  .page.apps[data-tab="apps"] .apps-scroll { flex: 1 1 0%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
-.apps-tools-row { flex-direction: row; align-items: center; gap: var(--s-3); min-width: 0; }
-.apps-tools-row input[type="search"] { flex: none; width: 240px; max-width: 40%; height: 40px; }
-.apps-tools-row .apps-cats { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 0; -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent); mask-image: linear-gradient(to right, black calc(100% - 24px), transparent); }
-/* Desktop has room for every category: wrap instead of hiding the last chips behind a horizontal scroll. */
-@media (min-width: 901px) {
-  .apps-tools-row { flex-wrap: wrap; }
-  .apps-tools-row .apps-cats { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; -webkit-mask-image: none; mask-image: none; }
-}
-.apps-tools-row .apps-cats::-webkit-scrollbar { display: none; }
-.apps-tools-row .apps-cats button { flex: none; scroll-snap-align: start; }
+/* The row becomes a column under 640px: a flex-basis in px would then be the field's HEIGHT (it was 420px tall).
+   The field's own width/max-width is the size; flex only lets it shrink when the row is short. */
+.apps-tools-row input[type="search"] { flex: 0 1 auto; width: 100%; max-width: 420px; height: 40px; }
 .apps-tools-solo input[type="search"] { width: 420px; max-width: 100%; }
-.app-rows { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--s-2); }
-.app-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); row-gap: 2px; min-height: 56px; padding: var(--s-2) var(--s-3); }
-/* A card that needs the user reads top to bottom: head, message, then its buttons. A healthy card stays one row. */
-.app-row[data-s="reconnect"], .app-row[data-s="broken"], .app-row[data-s="needs_scope"] { grid-template-columns: minmax(0, 1fr); align-content: start; }
-.app-row[data-s="reconnect"] > *, .app-row[data-s="broken"] > *, .app-row[data-s="needs_scope"] > * { grid-column: 1 / -1; }
-.app-row[data-s="reconnect"] > .app-card-act, .app-row[data-s="broken"] > .app-card-act, .app-row[data-s="needs_scope"] > .app-card-act { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; margin-top: var(--s-2); }
+/* One full-width row per connected app. A single problem row no longer sits in half a row with empty
+   space beside it, and two rows of different message lengths never need to match heights. */
+.app-rows { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--s-2); }
+.app-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: var(--s-3); row-gap: 2px; min-height: 56px; padding: var(--s-2) var(--s-3); }
+/* A card that needs the user keeps its action on the title line while there is room; under 900 px it reads
+   top to bottom: head, message, then its buttons. */
 .app-row > .app-card-head { grid-column: 1; grid-row: 1; }
 .app-row .app-card-head .app-mark { width: 32px; height: 32px; }
-.app-row > .app-card-act { grid-column: 2; grid-row: 1 / span 3; margin: 0; padding: 0; justify-content: flex-end; }
+.app-row > .app-card-act { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin: 0; padding: 2px 0 0; justify-content: flex-end; }
 .app-row > p { grid-column: 1; margin: 0; }
 .app-row > p:not(.connect-acct):not(.connect-warn):not(.quiet):not(.note-box) { display: none; } /* the description lives in the catalog */
 .app-row > .connect-acct { font-size: var(--t-small); color: var(--muted); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .app-row > .connect-acct b { font-weight: 500; color: inherit; }
 .app-row > .note-box, .app-row > .connect-warn { grid-column: 1 / -1; }
 .app-row .app-card-act .confirm-actions { flex-wrap: wrap; justify-content: flex-end; }
-.app-mini-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--s-2); }
-.app-mini { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); row-gap: var(--s-1); padding: var(--s-3); }
-.app-mini > .app-card-head { grid-column: 1; grid-row: 1; }
+.app-mini-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s-2); }
+/* A catalog tile reads top to bottom: header, description, any note, then one footer action row. The action
+   sits on the bottom edge of every tile in a row, so the row reads as one band instead of four button lines. */
+.app-mini { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); min-height: 100%; }
 .app-mini .app-card-head .app-mark { width: 32px; height: 32px; }
-.app-mini > .app-card-act { grid-column: 2; grid-row: 1; margin: 0; padding: 0; }
-.app-mini > .app-card-act .btn { height: 32px; padding: 0 var(--s-3); }
-.app-mini > p { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: var(--t-small); color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.app-mini > .connect-warn, .app-mini > .note-box, .app-mini > .quiet { grid-column: 1 / -1; grid-row: auto; -webkit-line-clamp: unset; display: block; }
-.app-mini > .app-code, .app-mini > .connect-acct { grid-row: auto; }
-/* The Gmail "Cara kerja tombol draf" toggle gets its own row: inside the action column its wide label used to
-   squeeze the title to 1 px on the Aplikasi cards. Keep it under the description. */
-.app-row > .app-how, .app-mini > .app-how { grid-column: 1 / -1; justify-self: start; margin: 0; }
+.app-mini > .app-card-act { margin-top: auto; padding-top: var(--s-2); justify-content: flex-start; }
+.app-mini > p { margin: 0; font-size: var(--t-small); color: var(--muted); }
+.app-mini > p:first-of-type { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; min-height: 1.5em; }
+.app-mini > .connect-warn, .app-mini > .note-box { display: block; }
+.app-mini > .connect-warn { margin-top: var(--s-1); }
+/* The Gmail "Cara kerja tombol draf" toggle keeps its own line under the description. */
+.app-row > .app-how, .app-mini > .app-how { justify-self: start; align-self: flex-start; margin: 0; }
 .apps-more { align-self: flex-start; margin-top: var(--s-2); }
-.skill-card > p.quiet { grid-row: 3; -webkit-line-clamp: 1; }
-@media (max-width: 900px) { .app-rows { grid-template-columns: minmax(0, 1fr); } }
+.apps-collapse { align-self: flex-start; }
+@media (max-width: 900px) {
+  .app-row[data-s="reconnect"], .app-row[data-s="broken"], .app-row[data-s="needs_scope"] { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .app-row[data-s="reconnect"] > *, .app-row[data-s="broken"] > *, .app-row[data-s="needs_scope"] > * { grid-column: 1 / -1; }
+  .app-row[data-s="reconnect"] > .app-card-act, .app-row[data-s="broken"] > .app-card-act, .app-row[data-s="needs_scope"] > .app-card-act { grid-column: 1 / -1; grid-row: auto; align-self: auto; justify-content: flex-start; margin-top: var(--s-2); padding-top: 0; }
+}
+
 @media (max-width: 640px) {
-  .apps-tools-row { flex-direction: column; align-items: stretch; gap: var(--s-2); }
-  .apps-tools-row input[type="search"] { width: 100%; max-width: none; }
-  .apps-tools-row .apps-cats { margin-inline: 0; padding-inline: 0; }
+  .apps-tools-row:not(.apps-tools-solo) input[type="search"] { max-width: none; }
+  .apps-tools-solo input[type="search"] { width: 100%; }
   .app-row { row-gap: 2px; }
   .app-row > .app-card-act { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; margin-top: var(--s-1); }
-  .app-mini > .app-card-act { justify-content: flex-end; }
   .app-row .app-card-act .btn, .app-mini > .app-card-act .btn, .app-row > .app-how, .app-mini > .app-how { min-height: 40px; }
 }
 

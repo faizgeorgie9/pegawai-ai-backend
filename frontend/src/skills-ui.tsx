@@ -176,21 +176,29 @@ export function SkillsSection({ q = '' }: { q?: string }) {
                     <h3>{label}</h3>
                   </div>
                 </div>
+                <p>{text}</p>
+                <p className="quiet small" title={who.join(', ')}>
+                  {who.length ? `Dipakai: ${who.slice(0, 2).join(', ')}${who.length > 2 ? ` +${who.length - 2}` : ''}` : 'Belum dipakai pegawai mana pun.'}
+                </p>
                 <div className="app-card-act">
                   <button type="button" className="btn soft sm" onClick={() => setOpen(s.name)} aria-label={`Atur ${label}`}>
                     Atur
                   </button>
                 </div>
-                <p>{text}</p>
-                <p className="quiet small" title={who.join(', ')}>
-                  {who.length ? `Dipakai: ${who.slice(0, 2).join(', ')}${who.length > 2 ? ` +${who.length - 2}` : ''}` : 'Belum dipakai pegawai mana pun.'}
-                </p>
               </li>
             )
           })}
         </ul>
       )}
-      {r.data && names.size === 0 && <p className="quiet">Tidak ada keahlian yang cocok dengan pencarian Anda.</p>}
+      {r.data && names.size === 0 &&
+        (q.trim() ? (
+          <p className="quiet">Tidak ada keahlian yang cocok dengan pencarian Anda.</p>
+        ) : (
+          <div className="empty-box">
+            <h2>Belum ada keahlian</h2>
+            <p>Keahlian bawaan muncul di sini setelah bisa dipakai pegawai.</p>
+          </div>
+        ))}
       {current && (
         <Dialog title={skillText(current)[0]} onClose={() => setOpen(null)}>
          <div className="dlg-body">

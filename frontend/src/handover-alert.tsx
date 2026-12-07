@@ -26,7 +26,7 @@ export function HandoverAlert(): ReactElement | null {
                 <b>{name}</b>
                 <small>{[HANDOVER_REASON[c.reason], ago(c.since)].filter(Boolean).join(' · ')}</small>
               </span>
-              <a className="btn primary sm" href={'#' + pelangganPath(c.id)} aria-label={`Buka percakapan ${name}`}>
+              <a className="btn primary" href={'#' + pelangganPath(c.id)} aria-label={`Buka percakapan ${name}`}>
                 Buka
               </a>
             </li>

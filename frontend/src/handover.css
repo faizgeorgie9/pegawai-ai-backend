@@ -4,14 +4,22 @@
 /* ---- Beranda: "Pelanggan butuh manusia" ---- */
 .hv-alert { border-left: 3px solid var(--st-wait); }
 
-/* ---- Pelanggan: one scrolling page, two columns on a wide screen ---- */
-.hv { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+/* ---- Pelanggan: a queue, and one conversation beside it when one is open ---- */
+.hv { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-4); align-items: stretch; }
+.hv:not([data-detail]) { grid-template-columns: minmax(0, 1fr); }
 .hv-back { display: none; }
+@media (min-width: 1024px) {
+  /* A proper master-detail frame: the queue and the open conversation share one height and scroll apart. */
+  .hv[data-detail] { height: clamp(520px, calc(100svh - 210px), 760px); }
+  .hv[data-detail] .hv-list, .hv[data-detail] .hv-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .hv[data-detail] .hv-list { display: flex; flex-direction: column; }
+}
 
 /* list */
 .hv-list { gap: var(--s-3); padding-bottom: var(--s-3); }
 /* Three equal columns: wrapping inside a button is fine, an orphan "Semua" row is not. */
 .hv-list .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; }
+.hv:not([data-detail]) .hv-list .seg { width: min(100%, 520px); }
 .hv-list .seg button { height: auto; min-height: 32px; padding: 4px 6px; line-height: 1.25; white-space: normal; }
 .hv-rows { display: flex; flex-direction: column; }
 .hv-row { padding-left: var(--s-3); } /* one inset for every row, so names line up with the accent bar */
@@ -61,7 +69,7 @@
 .hv-who .quiet { font-weight: 400; }
 .hv-msg time { display: block; margin-top: 2px; font-size: 12px; color: var(--faint); }
 
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   /* One column per route: the list, or one conversation with a way back. */
   .hv { grid-template-columns: minmax(0, 1fr); }
   .hv[data-detail] .hv-list { display: none; }
