@@ -25,7 +25,7 @@ from ruamel.yaml import YAML
 from . import bridge, config, hermes
 
 DENY = {"terminal", "file", "code_execution", "browser", "computer_use", "cronjob", "delegation"}
-ALLOW = {"clarify", "tts"}  # added to api_server when missing; tts uses free edge-tts fallback
+ALLOW = {"clarify"}  # added to api_server when missing
 DEFAULT_TTS_PROVIDER = "edge"
 BUILTIN = ["bimo", "meda", "raka", "bram", "vina", "siti", "hendra", "rian", "diana", "budi"]
 
