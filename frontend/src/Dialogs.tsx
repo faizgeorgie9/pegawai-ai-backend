@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, api, errText } from './bff'
-import type { AiAccounts, Bot, BotDetail, ModelCatalog, Plan, Template } from './bff'
+import type { AiAccounts, Bot, BotDetail, ModelCatalog, Template, WorkspaceMember } from './bff'
 import { useData } from './data'
 import { featureOn } from './features'
 import { botPath, groupPath, go, parse } from './router'
@@ -15,12 +15,17 @@ import { useAdminMode, useIsAdmin } from './adminMode'
 type Problem = { text: string; upgrade: boolean } | null
 const problemOf = (e: unknown): Problem => ({ text: errText(e), upgrade: e instanceof ApiError && e.upgrade })
 
-// The plan dialog is no longer reachable from the UI, so a 402 shows as a plain error.
-function ProblemLine({ p }: { p: Problem; onPlan?: () => void }) {
+// A plan limit (402) keeps its sentence and offers the package screen; nothing switches a plan from a dialog.
+function ProblemLine({ p }: { p: Problem }) {
   if (!p) return null
   return (
     <p className="problem-bar" role="alert">
       {p.text}
+      {p.upgrade && (
+        <a className="btn link" href="#/pengaturan/paket">
+          Ajukan naik paket
+        </a>
+      )}
     </p>
   )
 }
@@ -46,14 +51,13 @@ export function Dialogs() {
   if (!dialog) return null
   if (dialog.kind === 'bot') return <BotDialog onClose={close} />
   if (dialog.kind === 'group') return <GroupDialog id={dialog.id} onClose={close} />
-  if (dialog.kind === 'plan') return <PlanDialog onClose={close} />
   if (dialog.kind === 'edit') return <EditBotDialog bot={dialog.bot} onClose={close} />
   return <DeleteBotDialog bot={dialog.bot} onClose={close} />
 }
 
 // ---------- Bot baru ----------
 function BotDialog({ onClose }: { onClose: () => void }) {
-  const { bots, refreshBots, refreshMe, setDialog, flash } = useData()
+  const { bots, refreshBots, refreshMe, flash } = useData()
   const [tab, setTab] = useState<'template' | 'custom'>('template')
   const [tpls, setTpls] = useState<Template[]>([])
   const [tplState, setTplState] = useState<'loading' | 'ok' | 'error'>('loading')
@@ -219,7 +223,7 @@ function BotDialog({ onClose }: { onClose: () => void }) {
   )
 
   return (
-    <Dialog title="Pegawai baru" onClose={onClose} wide>
+    <Dialog title="Pegawai AI baru" onClose={onClose} wide>
       <form onSubmit={(e) => void submit(e)} className="dlg-body" noValidate>
         <div className="seg" role="tablist" aria-label="Cara membuat pegawai">
           {(['template', 'custom'] as const).map((t) => (
@@ -284,7 +288,7 @@ function BotDialog({ onClose }: { onClose: () => void }) {
           </fieldset>
         )}
 
-        <ProblemLine p={problem} onPlan={() => setDialog({ kind: 'plan' })} />
+        <ProblemLine p={problem} />
         {needProfile && (
           <p className="note-box" role="alert">
             Profil Bisnis belum lengkap.{' '}
@@ -312,7 +316,7 @@ function BotDialog({ onClose }: { onClose: () => void }) {
 
 // ---------- Grup baru / Atur anggota ----------
 function GroupDialog({ id, onClose }: { id?: string; onClose: () => void }) {
-  const { bots, groups, refreshGroups, refreshMe, setDialog } = useData()
+  const { bots, groups, refreshGroups, refreshMe } = useData()
   const canCreate = useIsAdmin()
   const existing = groups.find((g) => g.id === id)
   const [name, setName] = useState(existing?.name ?? '')
@@ -320,15 +324,34 @@ function GroupDialog({ id, onClose }: { id?: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Problem>(null)
   const [tried, setTried] = useState(false)
+  // People in the team (optional): a group with colleagues answers only when an AI employee is named.
+  const [people, setPeople] = useState<WorkspaceMember[]>([])
+  const [humans, setHumans] = useState<string[]>([])
+  useEffect(() => {
+    let live = true
+    api
+      .workspace()
+      .then((w) => {
+        if (!live) return
+        setPeople(w.members.filter((m) => m.is_active && !m.is_owner))
+        if (existing) setHumans(existing.humans.map((h) => h.id))
+      })
+      .catch(() => setPeople([]))
+    return () => {
+      live = false
+    }
+    // The dialog opens with one team's data; it must not refetch per keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const byTeam = bots.reduce<Record<string, Bot[]>>((acc, b) => ((acc[b.team] ??= []).push(b), acc), {})
   const teamsPicked = new Set(bots.filter((b) => picked.includes(b.id)).map((b) => b.team))
   const ok = name.trim().length > 0 && picked.length >= 2 && picked.length <= 6
   // The button is disabled until both conditions hold, so the reason has to be visible before the first submit.
   const reason = !ok
     ? !name.trim() && picked.length < 2
-      ? 'Isi nama tim dan pilih minimal 2 anggota.'
+      ? 'Isi nama grup dan pilih minimal 2 anggota.'
       : !name.trim()
-        ? 'Isi nama tim dulu.'
+        ? 'Isi nama grup dulu.'
         : picked.length < 2
           ? 'Pilih minimal 2 anggota.'
           : ''
@@ -343,7 +366,9 @@ function GroupDialog({ id, onClose }: { id?: string; onClose: () => void }) {
     setBusy(true)
     setProblem(null)
     try {
-      const g = id ? await api.patchGroup(id, { name: name.trim(), bot_ids: picked }) : await api.createGroup(name.trim(), picked)
+      const g = id
+        ? await api.patchGroup(id, { name: name.trim(), bot_ids: picked, human_ids: humans })
+        : await api.createGroup(name.trim(), picked, humans)
       await refreshGroups().catch(() => [])
       refreshMe()
       onClose()
@@ -355,13 +380,13 @@ function GroupDialog({ id, onClose }: { id?: string; onClose: () => void }) {
   }
 
   return (
-    <Dialog title={id ? 'Atur anggota' : 'Tim baru'} onClose={onClose}>
+    <Dialog title={id ? 'Atur anggota' : 'Grup baru'} onClose={onClose}>
       <form onSubmit={(e) => void submit(e)} className="dlg-body" noValidate>
         <fieldset disabled={busy}>
           <label className="field">
-            <span>Nama tim</span>
+            <span>Nama grup</span>
             <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Kampanye Desember" aria-invalid={tried && !name.trim()} />
-            {tried && !name.trim() && <small className="err" role="alert">Nama tim wajib diisi.</small>}
+            {tried && !name.trim() && <small className="err" role="alert">Nama grup wajib diisi.</small>}
           </label>
           <div className="field">
             <span className="field-row">
@@ -398,97 +423,54 @@ function GroupDialog({ id, onClose }: { id?: string; onClose: () => void }) {
             {tried && picked.length < 2 && <small className="err" role="alert">Pilih minimal 2 anggota.</small>}
             {teamsPicked.size > 1 && <p className="note-line">Anggota dari beberapa tim</p>}
           </div>
+          <div className="field">
+            <span className="field-row">
+              <span>Orang di grup (opsional)</span>
+              <small className="counter">{humans.length ? `${humans.length} orang` : 'Belum ada'}</small>
+            </span>
+            {people.length === 0 ? (
+              <p className="quiet state">Belum ada anggota lain. Tambah dari Pengaturan &gt; Anggota tim.</p>
+            ) : (
+              <div className="picker">
+                <div className="picker-team">
+                  <h3>Anggota</h3>
+                  {people.map((p) => {
+                    const on = humans.includes(p.id)
+                    return (
+                      <label key={p.id} className="pick-row" data-on={on || undefined}>
+                        <input type="checkbox" checked={on} onChange={() => setHumans((h) => (on ? h.filter((x) => x !== p.id) : [...h, p.id]))} />
+                        <span className="bot-text">
+                          <b>{p.name}</b>
+                          <small>
+                            {p.role_label} · {p.email}
+                          </small>
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {humans.length > 0 && (
+              <p className="quiet small">Pegawai AI di grup ini akan menjawab hanya jika disebut namanya, misalnya @Rian.</p>
+            )}
+          </div>
         </fieldset>
-        <ProblemLine p={problem} onPlan={() => setDialog({ kind: 'plan' })} />
-        {reason && (
-          <p className="quiet small" id="group-reason" aria-live="polite">
-            {reason}
-          </p>
-        )}
+        <ProblemLine p={problem} />
         <footer className="dlg-foot">
+          {reason && (
+            <p className="quiet small dlg-reason" id="group-reason" aria-live="polite">
+              {reason}
+            </p>
+          )}
           <button type="button" className="btn quiet-btn" onClick={onClose} disabled={busy}>
             Batal
           </button>
           <button type="submit" className="btn primary" disabled={busy || !ok} aria-describedby={reason ? 'group-reason' : undefined}>
-            {busy ? 'Menyimpan...' : id ? 'Simpan' : 'Buat tim'}
+            {busy ? 'Menyimpan...' : id ? 'Simpan' : 'Buat grup'}
           </button>
         </footer>
       </form>
-    </Dialog>
-  )
-}
-
-// ---------- Paket ----------
-function PlanDialog({ onClose }: { onClose: () => void }) {
-  const { me, refreshMe } = useData()
-  const [plans, setPlans] = useState<Plan[]>([])
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState('')
-  const [problem, setProblem] = useState<Problem>(null)
-
-  function load() {
-    setState('loading')
-    api.plans().then(
-      (p) => {
-        setPlans(p)
-        setState('ok')
-      },
-      (e) => {
-        setError(errText(e))
-        setState('error')
-      },
-    )
-  }
-  useEffect(load, [])
-
-  async function choose(p: Plan) {
-    setBusy(p.id)
-    setProblem(null)
-    try {
-      await api.setPlan(p.id)
-      refreshMe()
-    } catch (e) {
-      setProblem(problemOf(e))
-    } finally {
-      setBusy('')
-    }
-  }
-
-  return (
-    <Dialog title="Paket" onClose={onClose} wide>
-      <div className="dlg-body">
-        <p className="quiet">Ganti paket untuk mencoba batasnya. Ini mode demo.</p>
-        {state === 'loading' && <p className="quiet state">Memuat paket...</p>}
-        {state === 'error' && <ErrorLine text={error} onRetry={load} />}
-        {state === 'ok' && plans.length === 0 && <p className="quiet state">Belum ada paket.</p>}
-        <ul className="plan-grid">
-          {plans.map((p) => {
-            const current = me?.plan.id === p.id
-            return (
-              <li key={p.id} className="plan" data-current={current || undefined}>
-                <h3>{p.name}</h3>
-                {p.price && <p className="plan-price">{p.price}</p>}
-                <ul className="plan-limits num">
-                  <li>{p.monthly_usd === null ? 'Biaya tanpa batas' : `Batas biaya ${p.monthly_usd.label} per bulan`}</li>
-                  <li>{p.max_bots} pegawai</li>
-                  <li>{p.max_groups} tim</li>
-                  <li>{p.max_concurrent_runs} tugas berjalan bersamaan</li>
-                </ul>
-                {current ? (
-                  <p className="pill ok">Paket Anda</p>
-                ) : (
-                  <button className="btn soft" disabled={!!busy} onClick={() => void choose(p)}>
-                    {busy === p.id ? 'Mengganti...' : 'Coba paket ini'}
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-        <ProblemLine p={problem} onPlan={() => {}} />
-        <p className="note-line">Pembayaran belum tersedia</p>
-      </div>
     </Dialog>
   )
 }
@@ -521,7 +503,7 @@ function DeleteBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
         <p>
           {bot.name} dihapus dari daftar pegawai dan dari semua tim. Semua percakapan dengan {bot.name} ikut hilang. Dokumen di Pengetahuan tidak terhapus. Pegawai yang sedang bekerja tidak bisa dihapus; tunggu sampai selesai.
         </p>
-        <ProblemLine p={problem} onPlan={() => {}} />
+        <ProblemLine p={problem} />
         <footer className="dlg-foot">
           <button className="btn quiet-btn" onClick={onClose} disabled={busy}>
             Batal
@@ -668,7 +650,7 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
             </div>
             {own.length > 0 && (
               <div className="field" role="radiogroup" aria-labelledby="ec-acct">
-                <span id="ec-acct">Akun AI yang dipakai</span>
+                <span id="ec-acct">Kunci layanan AI yang dipakai</span>
                 <label className="radio-row">
                   <input type="radio" className="tier-radio" name="acct-src" checked={src === ''} onChange={() => chooseSource('')} />
                   <span>

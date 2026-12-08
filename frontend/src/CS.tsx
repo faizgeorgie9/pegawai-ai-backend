@@ -27,12 +27,27 @@ interface Turn {
 
 // "Contoh pertanyaan": the official demo cases and the V cases the demo does not repeat (V01 to V03 are the same texts as DEMO-A to C).
 const EXAMPLE_GROUPS: { label: string; ids: string[] }[] = [
-  { label: 'Demo CS v2.1', ids: ['DEMO-A', 'DEMO-B', 'DEMO-C'] },
+  { label: 'Contoh', ids: ['DEMO-A', 'DEMO-B', 'DEMO-C'] },
   { label: 'Kasus uji', ids: ['V04', 'V05', 'V06'] },
 ]
 const EXAMPLES = Object.fromEntries(SCENARIOS.filter((s) => s.group === 'cs').map((s) => [s.id, s]))
 
+// The example questions and CS v2.1 answers are the Colorbox example; another workspace sees an honest notice.
 export default function CS() {
+  const { me } = useData()
+  if (me?.user.colorbox === true) return <CSDesk />
+  return (
+    <section className="page ws" data-team="customer_support">
+      <PageHead title="Uji jawaban pelanggan" sub="Coba pertanyaan pelanggan dan lihat draf jawabannya." />
+      <Empty title="Khusus contoh Colorbox">
+        Contoh pertanyaan dan data layanan pelanggan di halaman ini berasal dari usaha contoh Colorbox. Di ruang kerja
+        Anda, latih pegawai layanan pelanggan lewat percakapan biasa di halaman Chat.
+      </Empty>
+    </section>
+  )
+}
+
+function CSDesk() {
   const { bots, loadState, error, reload } = useData()
   const team = teamBots(bots, 'customer_support')
   const [agent, setAgent] = useState('')
@@ -43,16 +58,19 @@ export default function CS() {
 
   return (
     <section className="page ws" data-team="customer_support">
-      <PageHead title="Layanan pelanggan" sub="Simulasikan pertanyaan pelanggan. Jawaban berupa draf internal: tidak ada pesan yang dikirim." />
+      <a className="back" href="#/alat-admin">
+        Alat admin
+      </a>
+      <PageHead title="Uji jawaban pelanggan" sub="Coba pertanyaan pelanggan dan lihat draf jawabannya. Tidak ada pesan yang sungguhan terkirim." />
       {!cur ? (
         loadState === 'error' ? (
           <ErrorLine text={error} onRetry={reload} />
         ) : loadState === 'ok' ? (
-          <Empty title="Belum ada agen layanan pelanggan">Halaman ini butuh agen di tim layanan pelanggan. Buat agennya di halaman Agen.</Empty>
+          <Empty title="Belum ada pegawai layanan pelanggan">Halaman ini butuh pegawai di bagian layanan pelanggan. Buat pegawainya di halaman Pegawai AI.</Empty>
         ) : (
-          <Loading text="Memuat agen CS..." />
+          <Loading text="Memuat pegawai layanan pelanggan..." />
         )
-      ) : <Desk key={cur.id + ':' + gen} bot={cur} agentSelect={<AgentSelect label="Agen" bots={team} value={cur.id} onChange={(id) => (id === cur.id ? null : dirty.current ? setPending(id) : setAgent(id))} />} onDirty={(v) => (dirty.current = v)} onNew={() => { dirty.current = false; setGen((g) => g + 1) }} />}
+      ) : <Desk key={cur.id + ':' + gen} bot={cur} agentSelect={<AgentSelect label="Pegawai" bots={team} value={cur.id} onChange={(id) => (id === cur.id ? null : dirty.current ? setPending(id) : setAgent(id))} />} onDirty={(v) => (dirty.current = v)} onNew={() => { dirty.current = false; setGen((g) => g + 1) }} />}
       {pending && (
         <ConfirmSwitch
           onYes={() => {
@@ -155,7 +173,7 @@ function Desk({ bot, agentSelect, onDirty, onNew }: { bot: Bot; agentSelect: Rea
                 <option value="">Pilih contoh...</option>
                 {EXAMPLE_GROUPS.map((g) => (
                   <optgroup key={g.label} label={g.label}>
-                    {g.ids.map((id) => EXAMPLES[id] && <option key={id} value={id}>{id} · {EXAMPLES[id].title.replace(/^Demo [A-C]: /, '')}</option>)}
+                    {g.ids.map((id) => EXAMPLES[id] && <option key={id} value={id}>{EXAMPLES[id].title.replace(/^Demo [A-C]: /, '')}</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -227,14 +245,10 @@ function Desk({ bot, agentSelect, onDirty, onNew }: { bot: Bot; agentSelect: Rea
             </>
           ) : (
             <Empty title="Belum ada hasil">
-              Setelah agen menjawab, hasilnya tampil berurutan:
-              <ol className="rlist num-list">
-                <li>Draf balasan pelanggan</li>
-                <li>Maksud pelanggan dan tingkat penting</li>
-                <li>Perlu diteruskan ke manusia?</li>
-                <li>Ringkasan masalah</li>
-                <li>Sumber</li>
-              </ol>
+              <p>Tulis pertanyaan pelanggan, lalu lihat draf jawabannya di sini.</p>
+              <button type="button" className="btn soft" onClick={() => pick('DEMO-A')} disabled={run.busy}>
+                Coba contoh pertanyaan
+              </button>
             </Empty>
           )}
         </div>

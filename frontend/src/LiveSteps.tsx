@@ -26,7 +26,7 @@ export function LiveSteps({ tools, running, writing, since, seconds }: { tools: 
   if (running) {
     if (!rows.length) return null
     return (
-      <ul className="steps" aria-label="Langkah agen">
+      <ul className="steps" aria-label="Langkah pegawai AI">
         {rows.map((r) => (
           <Step key={r.id} {...r} />
         ))}
@@ -45,7 +45,7 @@ export function LiveSteps({ tools, running, writing, since, seconds }: { tools: 
         </span>
       </button>
       {open && (
-        <ul className="steps" aria-label="Langkah agen">
+        <ul className="steps" aria-label="Langkah pegawai AI">
           {rows.map((r) => (
             <Step key={r.id} {...r} />
           ))}

@@ -3,7 +3,7 @@
     "name": "entry (index JS + CSS, gzip)",
     "path": ["dist/assets/index-*.js", "dist/assets/index-*.css"],
     "gzip": true,
-    "limit": "19 kB"
+    "limit": "19.2 kB"
   },
   {
     "name": "vendor: react (gzip)",
@@ -24,8 +24,8 @@
     "limit": "30 kB"
   },
   {
-    "name": "route: ChatLayout (gzip)",
-    "path": "dist/assets/ChatLayout-*.js",
+    "name": "route: Obrolan (chat + grup, gzip)",
+    "path": "dist/assets/Obrolan-*.js",
     "gzip": true,
     "limit": "20.7 kB"
   },

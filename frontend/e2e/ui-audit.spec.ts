@@ -48,12 +48,13 @@ type Screen = {
 const GROUP_ID = '8e3dfdde-4a17-4cde-9876-f4c5cc1b6cff'
 
 const SCREENS: Screen[] = [
-  { name: 'beranda', hash: '/', ready: 'Yang perlu Anda lakukan hari ini.' },
-  { name: 'tim', hash: '/grup', ready: 'Tim Konten Colorbox' },
-  { name: 'tim-detail', hash: `/grup/${GROUP_ID}`, ready: 'css:.convo-title h1' },
-  { name: 'chat', hash: '/chat/siti', ready: 'css:h1:text-is("Siti")' },
+  { name: 'beranda', hash: '/', ready: 'Yang perlu Anda kerjakan hari ini.' },
+  { name: 'alat-admin', hash: '/alat-admin', ready: 'Alat bantu untuk memeriksa dan menguji pegawai AI' },
+  { name: 'grup', hash: '/obrolan/grup', ready: 'Tim Konten Colorbox' },
+  { name: 'grup-detail', hash: `/obrolan/grup/${GROUP_ID}`, ready: 'css:.convo-title h2' },
+  { name: 'obrolan-pegawai', hash: '/obrolan/pegawai/siti', ready: 'css:h2:text-is("Siti")' },
   { name: 'pelanggan', hash: '/pelanggan', ready: 'Percakapan pelanggan lewat WhatsApp.' },
-  { name: 'kanban', hash: '/kanban', ready: 'css:h1:text-is("Jadwal & tugas")' },
+  { name: 'kanban', hash: '/kanban', ready: 'css:h1:text-is("Tugas")' },
   { name: 'output', hash: '/output', ready: 'Gambar, video, suara, dokumen, dan tabel' },
   { name: 'aplikasi', hash: '/aplikasi', ready: 'Hubungkan aplikasi yang Anda pakai', act: (page) => waitCards(page) },
   {
@@ -61,22 +62,21 @@ const SCREENS: Screen[] = [
     hash: '/aplikasi',
     ready: 'Hubungkan aplikasi yang Anda pakai',
     act: async (page) => {
-      await page.getByRole('tab', { name: 'Keahlian pegawai' }).click()
+      await page.getByRole('tab', { name: 'Kemampuan' }).click()
       await page.locator('.apps-tools-solo').first().waitFor({ timeout: 20_000 })
       await page.locator('.skill-card, .skill-list, .empty-box').first().waitFor({ timeout: 20_000 })
     },
   },
-  { name: 'pengetahuan', hash: '/pengetahuan', ready: 'css:h1:text-is("Pengetahuan")' },
-  { name: 'pengaturan-umum', hash: '/pengaturan/umum', ready: 'Nama bisnis' },
-  { name: 'pengaturan-profil', hash: '/pengaturan/profil-bisnis', ready: 'Profil Bisnis' },
+  { name: 'pengetahuan', hash: '/pengetahuan', ready: 'css:h1:text-is("Pengetahuan bisnis")' },
+  { name: 'pengaturan-bisnis', hash: '/pengaturan/bisnis', ready: 'Zona waktu' },
+  { name: 'pengaturan-profil', hash: '/pengaturan/bisnis', ready: 'Profil Bisnis' },
   { name: 'pengaturan-notifikasi', hash: '/pengaturan/notifikasi', ready: 'Kabar saat pegawai selesai bekerja.' },
-  { name: 'pengaturan-akun-ai', hash: '/pengaturan/akun-ai', ready: 'Akun AI' },
-  { name: 'pengaturan-keamanan', hash: '/pengaturan/keamanan', ready: 'Keamanan' },
-  { name: 'pengaturan-paket', hash: '/pengaturan/paket', ready: 'Paket dan biaya' },
-  { name: 'pengaturan-data', hash: '/pengaturan/data', ready: 'Data' },
+  { name: 'pengaturan-akun-ai', hash: '/alat-admin/akun-ai', ready: 'Kunci layanan AI' },
+  { name: 'pengaturan-paket', hash: '/pengaturan/paket', ready: 'Paket & pemakaian' },
+  { name: 'pengaturan-data', hash: '/pengaturan/data', ready: 'Data & ekspor' },
   { name: 'mulai', hash: '/mulai', ready: 'Siapkan pegawai AI Anda' },
-  { name: 'agen', hash: '/agen', ready: 'Semua agen, dengan konteks Colorbox.' },
-  { name: 'agen-baru', hash: '/agen/baru', ready: 'Pegawai baru' },
+  { name: 'agen', hash: '/agen', ready: 'Siapa yang bekerja untuk Anda' },
+  { name: 'agen-baru', hash: '/agen/baru', ready: 'Pegawai AI baru' },
   { name: 'agen-detail', hash: '/agen/rian', ready: 'Penulis naskah dan caption' },
   {
     name: 'agen-pekerjaan',
@@ -92,7 +92,7 @@ const SCREENS: Screen[] = [
     hash: '/agen/rian',
     ready: 'Penulis naskah dan caption',
     act: async (page) => {
-      await page.getByRole('tab', { name: 'Keahlian' }).click()
+      await page.getByRole('tab', { name: 'Kemampuan' }).click()
       await page.waitForTimeout(300)
     },
   },
@@ -101,7 +101,7 @@ const SCREENS: Screen[] = [
     hash: '/agen/rian',
     ready: 'Penulis naskah dan caption',
     act: async (page) => {
-      await page.getByRole('tab', { name: 'Telegram' }).click()
+      await page.getByRole('tab', { name: 'Saluran' }).click()
       await page.waitForTimeout(500)
     },
   },
@@ -125,17 +125,17 @@ const SCREENS: Screen[] = [
   },
   // The full admin edit screen (admins keep it now that the technical-detail opt-in is gone).
   { name: 'agen-ubah', hash: '/agen/rian/ubah', ready: 'Ubah Rian' },
-  { name: 'kemampuan', hash: '/tools', ready: 'Apa yang bisa dan belum bisa dipakai agen.' },
-  { name: 'computer-use', hash: '/computer-use', ready: 'Apa yang bisa dan belum bisa dipakai agen.' },
-  { name: 'evaluasi', hash: '/uji', ready: 'Jalankan skenario uji' },
-  { name: 'aktivitas', hash: '/aktivitas', ready: 'Apa yang dikerjakan pegawai AI' },
-  { name: 'marketing', hash: '/marketing', ready: 'Empat pegawai AI bekerja' },
-  { name: 'layanan-pelanggan', hash: '/cs', ready: 'Simulasikan pertanyaan pelanggan.' },
-  { name: 'menu-ponsel', hash: '/', ready: 'Yang perlu Anda lakukan hari ini.', only: 390, act: (page) => openDrawer(page) },
+  { name: 'kemampuan', hash: '/alat-admin/kemampuan', ready: 'Aplikasi dan kemampuan yang aktif untuk pegawai AI.' },
+  { name: 'computer-use', hash: '/alat-admin/komputer', ready: 'Aplikasi dan kemampuan yang aktif untuk pegawai AI.' },
+  { name: 'evaluasi', hash: '/alat-admin/uji', ready: 'Jalankan skenario uji' },
+  { name: 'aktivitas', hash: '/alat-admin/aktivitas', ready: 'Riwayat perintah dan hasil pegawai AI.' },
+  { name: 'marketing', hash: '/marketing', ready: 'Isi formulir singkat' },
+  { name: 'layanan-pelanggan', hash: '/alat-admin/cs', ready: 'Coba pertanyaan pelanggan' },
+  { name: 'menu-ponsel', hash: '/', ready: 'Yang perlu Anda kerjakan hari ini.', only: 390, act: (page) => openDrawer(page) },
   {
     name: 'panel-tugas',
     hash: '/kanban',
-    ready: 'css:h1:text-is("Jadwal & tugas")',
+    ready: 'css:h1:text-is("Tugas")',
     act: async (page) => {
       await page.locator('.kb-col:not([hidden]) .kcard .kc-link').first().click()
       await page.locator('.tp').waitFor({ timeout: 10_000 })
@@ -144,8 +144,8 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'chat-lampu',
-    hash: '/chat/siti',
-    ready: 'css:h1:text-is("Siti")',
+    hash: '/obrolan/pegawai/siti',
+    ready: 'css:h2:text-is("Siti")',
     act: async (page) => {
       const box = page.locator('#msg')
       await box.fill('/demo semua')
@@ -158,8 +158,8 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'kartu-persetujuan',
-    hash: '/chat/siti',
-    ready: 'css:h1:text-is("Siti")',
+    hash: '/obrolan/pegawai/siti',
+    ready: 'css:h2:text-is("Siti")',
     act: async (page) => {
       const box = page.locator('#msg')
       await box.fill('/demo posting')

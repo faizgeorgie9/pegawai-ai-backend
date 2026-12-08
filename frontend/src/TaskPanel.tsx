@@ -2,12 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { api, errText } from './bff'
 import type { Attachment, TaskAction, TaskDetail } from './bff'
 import { AttachmentList } from './attachments'
-import { useAdminMode } from './adminMode'
+import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
 import { Md } from './rich'
-import { BotAvatar, Dialog, ErrorLine, Icon, stamp } from './ui'
+import { BotAvatar, Dialog, ErrorLine, Icon, stamp, taskLine } from './ui'
 import { Loading } from './ui-basic'
+import { useRp } from './rupiah'
 
+const STATUS_WORD: Record<string, string> = {
+  todo: 'Belum mulai',
+  scheduled: 'Terjadwal',
+  queued: 'Menunggu',
+  ready: 'Siap dikerjakan',
+  running: 'Sedang dikerjakan',
+  needs_you: 'Menunggu Anda',
+  blocked: 'Butuh jawaban Anda',
+  review: 'Perlu disetujui',
+  done: 'Selesai',
+  failed: 'Gagal',
+  cancelled: 'Dibatalkan',
+  archived: 'Diarsipkan',
+}
 export type Ask = (a: { text: string; ok: string; run: () => Promise<unknown>; danger?: boolean }) => void
 
 const EVENT_TEXT: Record<string, string> = {
@@ -117,6 +132,7 @@ function Edit({ t, onSaved, onCancel }: { t: TaskDetail; onSaved: (d: TaskDetail
 
 export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: string; edit: boolean; ask: Ask; onChanged: () => void; onClose: () => void }) {
   const { bots } = useData()
+  const rp = useRp()
   const admin = useAdminMode()
   const [t, setT] = useState<TaskDetail | null>(null)
   const [error, setError] = useState('')
@@ -185,7 +201,14 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
 
   const who = (c: TaskDetail['comments'][number]) => (c.author === 'user' ? 'Anda' : c.author === 'bot' ? (bots.find((b) => b.id === c.bot_id)?.name ?? 'Pegawai') : 'Sistem')
   const actions = t ? [t.primary, ...t.more].filter((a): a is TaskAction => !!a && !['open', 'edit', 'chat'].includes(a.id)) : []
-  const send = t?.status === 'blocked' ? { label: 'Kirim jawaban', go: () => api.taskVerb(t.id, 'reply', { text }) } : t?.status === 'review' ? { label: 'Minta revisi', go: () => api.taskVerb(t.id, 'request_changes', { note: text }) } : { label: 'Kirim catatan', go: () => api.commentTask(t!.id, text) }
+  // Employees read the board and may leave a note; moving a task (answer, request changes) is the owner's call.
+  const send = !admin
+    ? { label: 'Kirim catatan', go: () => api.commentTask(t!.id, text) }
+    : t?.status === 'blocked'
+      ? { label: 'Kirim jawaban', go: () => api.taskVerb(t.id, 'reply', { text }) }
+      : t?.status === 'review'
+        ? { label: 'Minta revisi', go: () => api.taskVerb(t.id, 'request_changes', { note: text }) }
+        : { label: 'Kirim catatan', go: () => api.commentTask(t!.id, text) }
   const worker = t?.assignee?.name ?? 'pegawai'
   const placeholder = t?.status === 'blocked' ? `Tulis jawaban untuk ${worker}…` : t?.status === 'review' ? 'Tulis catatan revisi…' : `Tulis catatan untuk ${worker}…`
   // The result often repeats the one-line summary above: showing both reads as two different things.
@@ -218,10 +241,10 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
               {t.assignee && <BotAvatar bot={t.assignee} size={20} />}
               <span>{t.assignee?.name ?? 'Belum ada pengerja'}</span>
               {t.parent && <span className="quiet">· Bagian dari: {t.parent.title}</span>}
-              {admin && <span className="pill plain cls">{t.status}</span>}
+              {admin && <span className="pill plain cls">{STATUS_WORD[t.status] ?? 'Menunggu'}</span>}
               {admin && <small className="quiet num">{t.id.slice(0, 8)}</small>}
             </p>
-            <p className={`tp-line ${t.column === 'needs_you' ? 'wait' : ''}`}>{t.line.replace(/\bAgen\b/g, 'Pegawai')}</p>
+            <p className={`tp-line ${t.column === 'needs_you' ? 'wait' : ''}`}>{taskLine(t.line).replace(/\bAgen\b/g, 'Pegawai')}</p>
 
             {editing && t.editable ? (
               <Edit t={t} onCancel={() => setEditing(false)} onSaved={(d) => { setT(d); setEditing(false); onChanged() }} />
@@ -305,7 +328,7 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
                   ))}
                   {t.runs.map((r) => (
                     <li key={r.id}>
-                      <span>Pengerjaan pegawai{r.cost ? ` · ${r.cost.label}` : ''}</span>
+                      <span>Pengerjaan pegawai{r.cost ? ` · ${rp(r.cost.usd)}` : ''}</span>
                       {admin && <span className="quiet small"> ({r.status} {r.id.slice(0, 8)})</span>}
                       <span className="quiet small num"> · {stamp(r.at)}</span>
                     </li>
@@ -321,7 +344,7 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
                     Buka obrolan
                   </a>
                 )}
-                {[...actions].reverse().map((a, i, all) => (
+                {admin && [...actions].reverse().map((a, i, all) => (
                   <button key={a.id} type="button" className={`btn ${i === all.length - 1 && a === t.primary ? 'primary' : 'outline'}`} disabled={busy} onClick={() => verb(a)}>
                     {a.label}
                   </button>
@@ -337,6 +360,7 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
 
 // "Jadikan tugas" under a user message: the message becomes a task for that agent or team (title = its first words).
 export function MakeTaskButton({ text, bot, group }: { text: string; bot?: string; group?: string }) {
+  const admin = useIsAdmin()
   const { flash } = useData()
   const [st, setSt] = useState<'idle' | 'busy' | 'ok'>('idle')
   async function make() {
@@ -352,6 +376,7 @@ export function MakeTaskButton({ text, bot, group }: { text: string; bot?: strin
       flash(errText(e))
     }
   }
+  if (!admin) return null
   return (
     <button type="button" className="copy-btn make-task" disabled={st !== 'idle'} onClick={() => void make()}>
       {st === 'ok' ? 'Tugas dibuat' : 'Jadikan tugas'}

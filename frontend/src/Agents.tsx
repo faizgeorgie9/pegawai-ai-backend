@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, canWhatsApp, errText } from './bff'
-import type { Bot, BotDetail, MemoryItem, Template } from './bff'
+import type { Bot, BotDetail, Template } from './bff'
 import { useAdminMode } from './adminMode'
+import { AgentMemory } from './memory-ui'
 import { useData } from './data'
 import { probeFeature, useFeatureState } from './features'
 import { agenPath, botPath, go } from './router'
-import { BotAvatar, CHEVRON, COLORS, ErrorLine, Icon, I, LOCK, botColor, cleanTaskText, colorLabel, nf, roleLabel, stamp, teamLabel } from './ui'
+import { BotAvatar, CHEVRON, COLORS, ErrorLine, Icon, I, LOCK, botColor, colorLabel, nf, roleLabel, stamp, taskLine, teamLabel } from './ui'
 import { AgentSkills } from './skills-ui'
 import { TelegramRow, TelegramTab } from './telegram-ui'
 import { WhatsAppRow, WhatsAppTab } from './whatsapp-ui'
-import { TIERS, tierOf } from './modelTiers'
-import { EffortSelect, ModelSelect, defaultEffortLabel, defaultModelLabel, effortWord, modelKey, splitModel } from './ui-extra'
+import { EffortSelect, ModelSelect, modelKey, splitModel } from './ui-extra'
 import { Empty, Loading, Opt, PageHead, statusText, useLoad } from './ui-basic'
+import { ArchivedBots } from './plan'
 import './pages.css'
 import './workspace.css'
 
@@ -27,20 +28,20 @@ export function AgentList() {
   return (
     <section className="page">
       <PageHead
-        title="Agen"
-        sub="Semua agen, dengan konteks Colorbox."
+        title="Pegawai AI"
+        sub="Siapa yang bekerja untuk Anda, dan apa yang sedang mereka kerjakan."
         actions={
           <a className="btn primary" href="#/agen/baru">
-            Pegawai baru
+            Pegawai AI baru
           </a>
         }
       />
       <div className="toolbar">
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau peran" aria-label="Cari agen" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau peran" aria-label="Cari pegawai AI" />
         <label className="field inline">
-          <span>Tim</span>
+          <span>Bagian</span>
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="">Semua tim</option>
+            <option value="">Semua bagian</option>
             {teams.map((t) => (
               <option key={t} value={t}>
                 {teamLabel(t)}
@@ -49,18 +50,18 @@ export function AgentList() {
           </select>
         </label>
       </div>
-      {loadState === 'loading' && <Loading text="Memuat agen..." shape="table" />}
+      {loadState === 'loading' && <Loading text="Memuat pegawai AI..." shape="table" />}
       {loadState === 'error' && bots.length === 0 && <ErrorLine text={error} onRetry={reload} />}
-      {loadState === 'ok' && bots.length === 0 && <Empty title="Belum ada pegawai AI">Klik Pegawai baru untuk membuat yang pertama.</Empty>}
-      {loadState === 'ok' && bots.length > 0 && shown.length === 0 && <Empty title="Tidak ada yang cocok">Ubah kata cari atau pilihan tim.</Empty>}
+      {loadState === 'ok' && bots.length === 0 && <Empty title="Belum ada pegawai AI">Klik Pegawai AI baru untuk membuat yang pertama.</Empty>}
+      {loadState === 'ok' && bots.length > 0 && shown.length === 0 && <Empty title="Tidak ada yang cocok">Ubah kata cari atau pilihan bagian.</Empty>}
       {shown.length > 0 && (
         <div className="table-wrap">
           <table className="plain">
             <thead>
               <tr>
-                <th>Agen</th>
+                <th>Pegawai AI</th>
                 <th>Peran</th>
-                <th>Tim</th>
+                <th>Bagian</th>
                 <th>Status</th>
                 <th>Aksi</th>
               </tr>
@@ -68,7 +69,7 @@ export function AgentList() {
             <tbody>
               {shown.map((b) => (
                 <tr key={b.id}>
-                  <td data-label="Agen">
+                  <td data-label="Pegawai AI">
                     <a className="row" href={'#' + agenPath(b.id)} style={{ ['--bot' as string]: botColor(b), padding: 0 }}>
                       <BotAvatar bot={b} size={28} />
                       <b>{b.name}</b>
@@ -76,7 +77,7 @@ export function AgentList() {
                     </a>
                   </td>
                   <td data-label="Peran">{roleLabel(b.role)}</td>
-                  <td data-label="Tim"><span className="pill" data-team={b.team}>{teamLabel(b.team)}</span></td>
+                  <td data-label="Bagian"><span className="pill" data-team={b.team}>{teamLabel(b.team)}</span></td>
                   <td data-label="Status">{statusText(b)}</td>
                   <td data-label="Aksi">
                     <span className="head-actions">
@@ -94,6 +95,7 @@ export function AgentList() {
           </table>
         </div>
       )}
+      <ArchivedBots />
     </section>
   )
 }
@@ -111,7 +113,7 @@ const RUN_STATUS: Record<string, string> = {
   cancelled: 'Dibatalkan',
   canceled: 'Dibatalkan',
   running: 'Berjalan',
-  queued: 'Antre',
+  queued: 'Menunggu',
 }
 const RUN_PILL: Record<string, string> = {
   completed: 'ok',
@@ -129,8 +131,8 @@ const RUN_PILL: Record<string, string> = {
 const TABS = [
   ['ringkasan', 'Ringkasan'],
   ['pekerjaan', 'Pekerjaan'],
-  ['keahlian', 'Keahlian'],
-  ['telegram', 'Telegram'],
+  ['keahlian', 'Kemampuan'],
+  ['telegram', 'Saluran'],
   ['whatsapp', 'WhatsApp'],
   ['ingatan', 'Ingatan'],
 ] as const
@@ -161,7 +163,7 @@ export function AgentDetail({ id }: { id: string }) {
   const { bots, setDialog } = useData()
   const admin = useAdminMode()
   const backHref = admin ? '#/agen' : '#/'
-  const backLabel = admin ? 'Semua agen' : 'Beranda'
+  const backLabel = admin ? 'Semua pegawai AI' : 'Beranda'
   const botFn = useCallback(() => api.bot(id), [id])
   const bot = useLoad(botFn)
   // A package employee carries its role code; the detail panel reads that package once (skills, approvals, limits).
@@ -239,17 +241,16 @@ export function AgentDetail({ id }: { id: string }) {
     setTab(next)
     document.getElementById('tab-' + next)?.focus()
   }
-  const [sessions, runs, um, ua, cat] = extra.data ?? [[], [], [], [], null]
+  const [sessions, runs, um, ua] = extra.data ?? [[], [], [], []]
   const month = um.find((x) => x.bot_id === id)
   const all = ua.find((x) => x.bot_id === id)
-  const tier = b.model ? TIERS.find((t) => t.id === tierOf(b.model))?.label : undefined
   const persona = b.persona || (b.builtin ? 'Dikelola sistem.' : 'Belum ada petunjuk tugas. Klik Atur untuk menulisnya.')
   const long = (b.persona ?? '').length > 200
   const kpis = admin
     ? [
         { label: 'Percakapan', value: sessions.length },
-        { label: 'Pemakaian bulan ini (token)', value: month?.total ?? 0 },
-        ...((all?.total ?? 0) === (month?.total ?? 0) ? [] : [{ label: 'Pemakaian total (token)', value: all?.total ?? 0 }]),
+        { label: 'Pemakaian bulan ini', value: month?.total ?? 0 },
+        ...((all?.total ?? 0) === (month?.total ?? 0) ? [] : [{ label: 'Pemakaian total', value: all?.total ?? 0 }]),
         { label: 'Tugas total', value: all?.runs ?? 0 },
       ]
     : [
@@ -352,7 +353,6 @@ export function AgentDetail({ id }: { id: string }) {
               }
               onClick={() => setDialog({ kind: 'edit', bot: b })}
             />
-            <SettingRow label="Tingkat ketelitian" value={tier ?? 'Ikuti bawaan'} onClick={() => setDialog({ kind: 'edit', bot: b })} />
             {telegram === 'on' && <TelegramRow bot={b} onOpen={() => setTab('telegram')} />}
             <WhatsAppRow bot={b} onOpen={() => setTab('whatsapp')} />
           </ul>
@@ -361,17 +361,11 @@ export function AgentDetail({ id }: { id: string }) {
         <details className="cbox perm-locked" open={wide}>
           <summary>
             <h2 id="perm-locked-h">
-              <Icon d={LOCK} size={16} /> Diatur sistem
+              <Icon d={LOCK} size={16} /> Pengaturan tetap
             </h2>
             <Icon d={I.down} size={16} />
           </summary>
           <ul className="perm-list">
-            {b.builtin && (
-              <li>
-                <b>Nama dan tugas</b>
-                <small className="quiet small">Pegawai bawaan: dikelola tim AITopTrends.</small>
-              </li>
-            )}
             <li>
               <b>Aturan inti</b>
               <small className="quiet small">Cara dasar {b.name} bekerja dan menjaga data bisnis Anda.</small>
@@ -381,9 +375,6 @@ export function AgentDetail({ id }: { id: string }) {
               <small className="quiet small">Tindakan berisiko, misalnya menghapus berkas atau mengirim email, selalu menunggu izin Anda.</small>
             </li>
           </ul>
-          <a className="btn link" href="#/pengaturan/keamanan">
-            Lihat batasan keamanan
-          </a>
         </details>
       </div>
 
@@ -402,25 +393,11 @@ export function AgentDetail({ id }: { id: string }) {
       {pkg.data && <PackageFacts t={pkg.data} admin={admin} />}
 
       {admin && (
-        <div className="cbox">
-          <h2>Identitas</h2>
-          <dl className="kv kv-wide">
-            <dt>Warna</dt>
-            <dd>
-              <span className="swatch-chip" style={{ background: botColor(b) }} />
-              {colorLabel(b.color || 'plain')}
-            </dd>
-            <dt>Model</dt>
-            <dd>{b.model || defaultModelLabel(cat)}</dd>
-            <dt>Tingkat berpikir</dt>
-            <dd>{effortWord(b.effort) || defaultEffortLabel(cat)}</dd>
-          </dl>
-          <p className="quiet small">
-            <a className="btn link" href={'#' + agenPath(b.id, 'ubah')}>
-              Pengaturan lanjutan
-            </a>
-          </p>
-        </div>
+        <p className="quiet small">
+          <a className="btn link" href={'#' + agenPath(b.id, 'ubah')}>
+            Pengaturan lanjutan
+          </a>
+        </p>
       )}
           </>
         )}
@@ -456,7 +433,7 @@ export function AgentDetail({ id }: { id: string }) {
                         <tr key={r.id}>
                           <td className="num" data-label="Waktu">{stamp(r.started_at)}</td>
                           <td data-label="Tugas">
-                            <span className="clamp2">{cleanTaskText(r.input || '').split(/\s*\(id tugas:/)[0].trim() || '–'}</span>
+                            <span className="clamp2" title={taskLine(r.input || '')}>{taskLine(r.input || '') || '–'}</span>
                           </td>
                           <td data-label="Status">
                             <span className={`pill ${RUN_PILL[r.status] ?? 'idle'} run-status`}>{RUN_STATUS[r.status] ?? r.status}</span>
@@ -472,7 +449,7 @@ export function AgentDetail({ id }: { id: string }) {
 
         {tab === 'keahlian' && (
           <div className="cbox">
-            <h2>Keahlian pegawai</h2>
+            <h2>Kemampuan pegawai</h2>
             <AgentSkills slug={id} packageCode={b.template_code} />
           </div>
         )}
@@ -492,7 +469,7 @@ export function AgentDetail({ id }: { id: string }) {
 function PackageFacts({ t, admin }: { t: Template; admin: boolean }) {
   const facts: [string, string[]][] = [
     ['Jadwal dan tugas rutin', t.schedules.map((s) => `${s.title} · ${s.when}`)],
-    ['Perlu persetujuan Anda', t.approvals],
+    ['Menunggu persetujuan Anda', t.approvals],
     ['Hanya dikerjakan manusia', t.human_only],
   ]
   const channelNames: Record<string, string> = {
@@ -572,159 +549,11 @@ function PackageFacts({ t, admin }: { t: Template; admin: boolean }) {
           <dd>{t.channels.length ? t.channels.map((c) => channelNames[c] ?? c).join(', ') : 'Belum ada'}</dd>
           <dt>Kode paket</dt>
           <dd>{t.code}</dd>
-          <dt>Keahlian bawaan</dt>
-          <dd>{t.skills.length} keahlian</dd>
+          <dt>Kemampuan bawaan</dt>
+          <dd>{t.skills.length} kemampuan</dd>
         </dl>
       )}
     </div>
-  )
-}
-
-// ---------- Ingatan ----------
-// Plain-language view of what Hermes stores long-term for this profile (MEMORY.md + USER.md).
-// Deletes are confirmed in place; a 409 means the entry changed since the list was loaded.
-function AgentMemory({ bot }: { bot: Bot }) {
-  const memFn = useCallback(() => api.memory(bot.id), [bot.id])
-  const mem = useLoad(memFn)
-  const [asking, setAsking] = useState('')
-  const [clearAsk, setClearAsk] = useState(false)
-  const [busy, setBusy] = useState('')
-  const [problem, setProblem] = useState('')
-
-  async function remove(item: MemoryItem) {
-    setBusy(item.id)
-    setProblem('')
-    try {
-      await api.deleteMemoryItem(bot.id, item.id)
-      setAsking('')
-      mem.retry()
-    } catch (e) {
-      setProblem(errText(e))
-    } finally {
-      setBusy('')
-    }
-  }
-  async function clear() {
-    setBusy('all')
-    setProblem('')
-    try {
-      await api.clearMemory(bot.id)
-      setClearAsk(false)
-      mem.retry()
-    } catch (e) {
-      setProblem(errText(e))
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const d = mem.state === 'ok' ? mem.data : undefined
-  const total = d ? d.items.length + d.aboutYou.length : 0
-  const pct = d && d.limit.max > 0 ? Math.min(100, Math.round((d.limit.used / d.limit.max) * 100)) : 0
-  const meterState = pct >= 100 ? 'exceeded' : pct >= 80 ? 'warning' : undefined
-
-  return (
-    <div className="cbox">
-      <h2>Ingatan {bot.name}</h2>
-      <p className="quiet">Hal yang diingat {bot.name} dari percakapan sebelumnya. Hapus kalau sudah tidak benar.</p>
-      <p className="quiet small">
-        Ingatan ini dipakai bersama oleh semua orang yang memakai {bot.name}. Menghapus ingatan tidak menghapus riwayat percakapan.
-      </p>
-
-      {problem && (
-        <p className="problem-bar small" role="alert">
-          {problem}
-        </p>
-      )}
-      {mem.state === 'loading' && <Loading text={`Memuat ingatan ${bot.name}...`} shape="lines" rows={3} />}
-      {mem.state === 'error' && <ErrorLine text={mem.error} onRetry={mem.retry} />}
-
-      {d && (
-        <>
-          {total === 0 ? (
-            <Empty title="Belum ada yang diingat">
-              Pegawai mencatat hal penting dari percakapan, misalnya saat Anda menulis "Tolong ingat: …".
-            </Empty>
-          ) : (
-            <>
-              <div className="cost-meter mem-meter" data-state={meterState}>
-                <span className="quiet small">
-                  {nf.format(d.limit.used)} dari {nf.format(d.limit.max)} karakter terpakai
-                </span>
-                <span className="set-meter">
-                  <span style={{ width: `${pct}%` }} />
-                </span>
-              </div>
-
-              <h3 className="mem-head">Yang diingat {bot.name}</h3>
-              {d.items.length === 0 ? (
-                <p className="quiet small">Belum ada catatan dari percakapan.</p>
-              ) : (
-                <ul className="mem-list">
-                  {d.items.map((item) => (
-                    <MemRow key={item.id} item={item} asking={asking === item.id} busy={busy === item.id} anyBusy={!!busy} onAsk={() => setAsking(item.id)} onCancel={() => setAsking('')} onDelete={() => void remove(item)} />
-                  ))}
-                </ul>
-              )}
-
-              {d.aboutYou.length > 0 && (
-                <>
-                  <h3 className="mem-head">Tentang Anda</h3>
-                  <p className="quiet small">Catatan yang {bot.name} simpan tentang Anda dari percakapan sebelumnya.</p>
-                  <ul className="mem-list">
-                    {d.aboutYou.map((item) => (
-                      <MemRow key={item.id} item={item} asking={asking === item.id} busy={busy === item.id} anyBusy={!!busy} onAsk={() => setAsking(item.id)} onCancel={() => setAsking('')} onDelete={() => void remove(item)} />
-                    ))}
-                  </ul>
-                </>
-              )}
-
-              {!clearAsk ? (
-                <button className="btn quiet-btn danger-text mem-clear" onClick={() => setClearAsk(true)} disabled={!!busy}>
-                  Hapus semua ingatan
-                </button>
-              ) : (
-                <div className="mem-confirm" role="alert">
-                  <p>
-                    Hapus semua yang diingat {bot.name}? Catatan tentang Anda juga ikut terhapus. Riwayat percakapan dan dokumen di Pengetahuan tidak berubah. Tindakan ini tidak bisa dibatalkan.
-                  </p>
-                  <div className="confirm-actions">
-                    <button className="btn danger" disabled={busy === 'all'} onClick={() => void clear()}>
-                      {busy === 'all' ? 'Menghapus...' : 'Ya, hapus semua'}
-                    </button>
-                    <button className="btn quiet-btn" disabled={busy === 'all'} onClick={() => setClearAsk(false)}>
-                      Batal
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
-function MemRow(p: { item: MemoryItem; asking: boolean; busy: boolean; anyBusy: boolean; onAsk: () => void; onCancel: () => void; onDelete: () => void }) {
-  return (
-    <li className="mem-item">
-      <p className="mem-text">{p.item.text}</p>
-      {p.asking ? (
-        <span className="confirm-actions" role="alert">
-          <button className="btn danger sm" disabled={p.busy} onClick={p.onDelete}>
-            {p.busy ? 'Menghapus...' : 'Hapus'}
-          </button>
-          <button className="btn quiet-btn sm" disabled={p.busy} onClick={p.onCancel}>
-            Batal
-          </button>
-        </span>
-      ) : (
-        <button className="btn quiet-btn danger-text sm" aria-label={`Hapus ingatan: ${p.item.text.slice(0, 60)}`} disabled={p.anyBusy} onClick={p.onAsk}>
-          Hapus
-        </button>
-      )}
-    </li>
   )
 }
 
@@ -774,7 +603,7 @@ export function AgentEdit({ id }: { id: string }) {
     return (
       <section className="page">
         <a className="back" href="#/agen">
-          Semua agen
+          Semua pegawai AI
         </a>
         <ErrorLine text={bot.error} onRetry={bot.retry} />
       </section>
@@ -802,7 +631,7 @@ export function AgentEdit({ id }: { id: string }) {
     try {
       await api.updateBot(id, patch)
       await refreshBots().catch(() => [])
-      flash(`Agen ${f.name.trim()} disimpan`)
+      flash(`Pegawai AI ${f.name.trim()} disimpan`)
       go(agenPath(id))
     } catch (err) {
       setProblem(errText(err))
@@ -818,8 +647,8 @@ export function AgentEdit({ id }: { id: string }) {
       </a>
       <PageHead title={`Ubah ${d.name}`} />
       <form className="form-page" onSubmit={(e) => void submit(e)} noValidate>
-        {ro && <p className="note-box">Agen sistem: nama, peran, tim, dan persona dikelola tim AITopTrends. Warna, model, dan tingkat berpikir bisa diubah.</p>}
-        {!ro && d.template_code && <p className="note-box">Pegawai dari paket: persona mengikuti paketnya. Nama, peran, tim, dan warna bisa diubah.</p>}
+        {ro && <p className="note-box">Pegawai bawaan: nama, peran, bagian, dan petunjuk tugas dikelola sistem. Warna, model, dan tingkat berpikir bisa diubah.</p>}
+        {!ro && d.template_code && <p className="note-box">Pegawai dari paket: petunjuk tugas mengikuti paketnya. Nama, peran, bagian, dan warna bisa diubah.</p>}
         <fieldset disabled={busy} className="form-page">
           <label className="field">
             <span>Nama</span>
@@ -832,7 +661,7 @@ export function AgentEdit({ id }: { id: string }) {
             {fe('role') && <small className="err" role="alert">{errs.role}</small>}
           </label>
           <label className="field">
-            <span>Tim</span>
+            <span>Bagian</span>
             <select
               value={newTeam ? '__new' : f.team}
               disabled={ro}
@@ -843,9 +672,9 @@ export function AgentEdit({ id }: { id: string }) {
                   {teamLabel(t)}
                 </option>
               ))}
-              <option value="__new">Tim baru…</option>
+              <option value="__new">Bagian baru…</option>
             </select>
-            {newTeam && <input value={f.team} maxLength={40} placeholder="Nama tim baru" aria-label="Nama tim baru" aria-invalid={!!fe('team')} onChange={(e) => set('team', e.target.value)} />}
+            {newTeam && <input value={f.team} maxLength={40} placeholder="Nama bagian baru" aria-label="Nama bagian baru" aria-invalid={!!fe('team')} onChange={(e) => set('team', e.target.value)} />}
             {fe('team') && <small className="err" role="alert">{errs.team}</small>}
           </label>
           <div className="field">
@@ -861,7 +690,7 @@ export function AgentEdit({ id }: { id: string }) {
             <textarea value={f.persona} rows={8} maxLength={2000} disabled={personaRo} aria-invalid={!!fe('persona')} onChange={(e) => set('persona', e.target.value)} />
             {fe('persona') && <small className="err" role="alert">{errs.persona}</small>}
             <small className="counter num">{f.persona.length} / 2.000</small>
-            {!personaRo && d.template && <small className="quiet">Agen ini dibuat dari template. Menyimpan persona baru menggantikan teks template.</small>}
+            {!personaRo && d.template && <small className="quiet">Pegawai ini dibuat dari paket. Menyimpan petunjuk baru menggantikan teks paket.</small>}
           </label>
           <ModelSelect value={f.model} onChange={(v) => set('model', v)} />
           <EffortSelect value={f.effort} onChange={(v) => set('effort', v)} />

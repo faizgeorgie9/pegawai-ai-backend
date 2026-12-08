@@ -66,9 +66,18 @@ export const colorLabel = (c: string) => COLOR_LABELS[c.toLowerCase()] ?? 'Warna
 
 // Task runs reach the agent as "Tugas: <title>\n\n…\n\n(id tugas: <uuid>. Akhiri selalu dengan alat …)" (bff/tasks.py build_prompt).
 // The trailing instruction is for the agent, not the owner. shortcut: strips it client-side; drop once the BFF stores the clean text separately.
-const TASK_SUFFIX = /\s*\(id tugas:[^)]*\)\s*$/
+// The runs list sends `left(input, 120)`, so the suffix can arrive cut inside its own word ("(id tug", no colon or closing
+// ")"). Match the marker from "(id tu…" to the end either way, or the owner reads "(id tug" at the end of the line.
+const TASK_SUFFIX = /\s*\(id\s+t[a-z]*\s*:?[\s\S]*$/
 export const isTaskPrompt = (text: string) => TASK_SUFFIX.test(text)
 export const cleanTaskText = (text: string) => text.replace(TASK_SUFFIX, '')
+// A task line is read by the owner, not by a machine: the business term replaces its technical name and the
+// package code (CS-01-02, CRE-01) is not shown. The underlying task keeps its text; this is display only.
+export const taskLine = (text: string) =>
+  cleanTaskText(text)
+    .replace(/Knowledge Base/gi, 'Pengetahuan')
+    .replace(/\s*[|·]?\s*\b[A-Z]{2,4}-\d{2}(?:-\d{2})?\b/g, '')
+    .trim()
 
 export function BotAvatar({ bot, size = 32 }: { bot?: Pick<Bot, 'name' | 'color'>; size?: number }) {
   return (

@@ -6,7 +6,6 @@ import Chat from './Chat'
 import { useData } from './data'
 import GroupChat from './Group'
 import { botPath, go, groupPath } from './router'
-import type { Route } from './router'
 import { BotAvatar, CLOSE, DOTS, ErrorLine, I, Icon, PENCIL, PLUS, TRASH, ago, botColor, roleLabel, teamLabel } from './ui'
 import { PageState, statusText } from './ui-basic'
 import './chat.css'
@@ -27,7 +26,7 @@ const remember = (key: string, id?: string) => {
 // The team's project manager is the main contact: listed first in its team.
 const isLead = (b: Bot) => /project manager/i.test(b.role)
 
-const titleOf = (s: Session) => s.title || s.preview.replace(/\.{3}$/, '') || 'Percakapan tanpa judul'
+const titleOf = (s: Session) => s.title || s.preview.replace(/\.{3}$/, '') || 'Obrolan tanpa judul'
 
 // The session list of the open bot: both the rail and the chat use it.
 function useSessions(botId?: string) {
@@ -88,7 +87,7 @@ function Intro({ title, text, children }: { title: string; text: string; childre
   return (
     <section className="page intro" aria-labelledby="intro-h">
       <div className="empty">
-        <h1 id="intro-h">{title}</h1>
+        <h2 id="intro-h">{title}</h2>
         <p>{text}</p>
         {children}
       </div>
@@ -96,11 +95,9 @@ function Intro({ title, text, children }: { title: string; text: string; childre
   )
 }
 
-export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | { name: 'chat' }> }) {
+export function ChatLayout({ botId, sid }: { botId?: string; sid?: string }) {
   const { bots, loadState, error, reload, setDialog } = useData()
   const canCreate = useIsAdmin()
-  const botId = route.name === 'bot' ? route.id : undefined
-  const sid = route.name === 'bot' ? route.sid : undefined
   const hist = useSessions(botId)
   const bot = bots.find((b) => b.id === botId)
   const [open, setOpen] = useState(false)
@@ -112,15 +109,15 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
   useEffect(() => {
     setOpen(false)
     setWhoOpen(false)
-  }, [route])
+  }, [botId, sid])
   // On a wide screen "Chat" opens the agent you used last (or the first one); on a phone the list is the page.
   useEffect(() => {
     const last = remember('pa.lastBot', botId)
-    if (route.name === 'chat' && loadState === 'ok' && window.matchMedia(WIDE).matches) {
+    if (!botId && loadState === 'ok' && window.matchMedia(WIDE).matches) {
       const target = bots.find((b) => b.id === last) ?? bots[0]
       if (target) go(botPath(target.id), true)
     }
-  }, [route.name, botId, bots, loadState])
+  }, [botId, bots, loadState])
   useEffect(() => {
     if (!whoOpen) return
     const off = (e: KeyboardEvent) => {
@@ -151,7 +148,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
         action={
           canCreate ? (
             <a className="btn soft sm" href="#/agen/baru">
-              Pegawai baru
+              Pegawai AI baru
             </a>
           ) : undefined
         }
@@ -185,7 +182,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
           {loadState === 'error' && bots.length === 0 && <ErrorLine text={error} onRetry={reload} />}
           {loadState === 'ok' && bots.length === 0 && (
             <p className="quiet pad">
-              {canCreate ? 'Belum ada pegawai AI. Klik Pegawai baru untuk membuat yang pertama.' : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'}
+              {canCreate ? 'Belum ada pegawai AI. Klik Pegawai AI baru untuk membuat yang pertama.' : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'}
             </p>
           )}
           {Object.entries(teams).map(([team, list]) => (
@@ -205,7 +202,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
                       </span>
                       <span className="status-dot" data-s={b.status} role="img" aria-label={b.status === 'idle' ? 'Siap' : b.status === 'working' ? 'Bekerja' : 'Berdiskusi'} />
                     </a>
-                    {(
+                    {canCreate && (
                       <span className="row-menu">
                         <button
                           className="icon-btn"
@@ -250,7 +247,7 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
       </Rail>
 
       <div className="rail-main">
-        {route.name === 'bot' ? (
+        {botId ? (
           bot ? (
             <Chat key={bot.id} bot={bot} sid={sid} sessions={hist.sessions} onSessions={() => hist.refresh(true)} onRail={() => setOpen(true)} onHistory={showHistory} />
           ) : (
@@ -260,22 +257,21 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
           <PageState what="Pegawai AI" loadState={loadState} error={error} reload={reload} />
         ) : bots.length === 0 ? (
           <Intro
-            title="Percakapan"
-            text={canCreate ? 'Belum ada pegawai AI. Buat yang pertama, lalu ajak bicara di sini.' : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'}
+            title="Belum ada pegawai AI"
+            text={canCreate ? 'Buat yang pertama, lalu ajak bicara di sini.' : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'}
           >
             {canCreate && (
               <a className="btn primary" href="#/agen/baru">
-                Pegawai baru
+                Pegawai AI baru
               </a>
             )}
           </Intro>
         ) : (
-          <Intro title="Percakapan" text="Ajak satu pegawai bicara langsung. Untuk pekerjaan yang butuh beberapa pegawai sekaligus, buka Tim.">
+          <Intro title="Pilih pegawai" text="Pilih salah satu pegawai AI di daftar untuk mulai mengobrol. Untuk beberapa pegawai sekaligus, buka tab Grup.">
             <p className="quiet small">
-              <a className="empty-link" href="#/grup">
-                Buka Tim
-              </a>{' '}
-              atau pilih pegawai dari daftar.
+              <a className="empty-link" href="#/obrolan/grup">
+                Buka Grup
+              </a>
             </p>
           </Intro>
         )}
@@ -284,51 +280,52 @@ export function ChatLayout({ route }: { route: Extract<Route, { name: 'bot' } | 
   )
 }
 
-export function GroupLayout({ route }: { route: Extract<Route, { name: 'grup' } | { name: 'grup-list' }> }) {
+export function GroupLayout({ groupId }: { groupId?: string }) {
   const { bots, groups, loadState, error, reload, setDialog } = useData()
   const canCreate = useIsAdmin()
-  // A team needs two members: below that "Tim baru" could only open a dialog with nothing to pick.
+  // A group needs two members: below that "Grup baru" could only open a dialog with nothing to pick.
   const canTeam = bots.length >= 2
-  const gid = route.name === 'grup' ? route.id : undefined
+  const gid = groupId
   const [open, setOpen] = useState(false)
-  useEffect(() => setOpen(false), [route])
+  useEffect(() => setOpen(false), [groupId])
   useEffect(() => {
     const last = remember('pa.lastGroup', gid)
-    if (route.name === 'grup-list' && loadState === 'ok' && window.matchMedia(WIDE).matches) {
+    if (!groupId && loadState === 'ok' && window.matchMedia(WIDE).matches) {
       const target = groups.find((g) => g.id === last) ?? groups[0]
       if (target) go(groupPath(target.id), true)
     }
-  }, [route.name, gid, groups, loadState])
+  }, [groupId, groups, loadState])
 
   return (
     <div className="with-rail" data-picked={gid ? '' : undefined}>
       <Rail
-        label="Daftar tim"
-        title="Tim"
+        label="Daftar grup"
+        title="Grup"
         action={
-          canTeam ? (
+          canCreate && canTeam ? (
             <button className="btn soft sm" onClick={() => setDialog({ kind: 'group' })}>
-              Tim baru
+              Grup baru
             </button>
           ) : undefined
         }
         open={open}
         onClose={() => setOpen(false)}
       >
-        {loadState === 'loading' && <p className="quiet pad">Memuat tim...</p>}
+        {loadState === 'loading' && <p className="quiet pad">Memuat grup...</p>}
         {loadState === 'error' && groups.length === 0 && <ErrorLine text={error} onRetry={reload} />}
         {loadState === 'ok' && groups.length === 0 && (
           <p className="quiet pad">
             {canTeam
-              ? 'Belum ada tim. Tim berisi 2 sampai 6 pegawai yang mengerjakan satu tugas bersama. Klik Tim baru.'
+              ? 'Belum ada grup. Grup berisi 2 sampai 6 pegawai yang mengerjakan satu tugas bersama. Klik Grup baru.'
               : canCreate
-                ? 'Tim butuh minimal 2 pegawai AI. Buat satu pegawai lagi dulu.'
+                ? 'Grup butuh minimal 2 pegawai AI. Buat satu pegawai lagi dulu.'
                 : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'}
           </p>
         )}
         <ul>
           {groups.map((g) => {
             const ms = g.members.map((m) => bots.find((b) => b.id === m)).filter((b): b is Bot => !!b)
+            const names = ms.map((b) => b.name).join(', ') || `${g.members.length} anggota`
             return (
               <li key={g.id}>
                 <a className="row" href={'#' + groupPath(g.id)} aria-current={gid === g.id ? 'page' : undefined}>
@@ -336,10 +333,11 @@ export function GroupLayout({ route }: { route: Extract<Route, { name: 'grup' } 
                     {ms.slice(0, 3).map((b) => (
                       <BotAvatar key={b.id} bot={b} size={24} />
                     ))}
+                    {g.humans.length > 0 && <span className="avatar-more">+{g.humans.length}</span>}
                   </span>
                   <span className="bot-text">
                     <b>{g.name}</b>
-                    <small className="st">{g.running ? 'Diskusi berjalan' : ms.map((b) => b.name).join(', ') || `${g.members.length} anggota`}</small>
+                    <small className="st">{g.running ? 'Diskusi berjalan' : `${names}${g.humans.length ? ` + ${g.humans.length} orang` : ''}`}</small>
                   </span>
                   {g.running && <span className="live-dot" role="img" aria-label="Diskusi berjalan" />}
                 </a>
@@ -353,25 +351,29 @@ export function GroupLayout({ route }: { route: Extract<Route, { name: 'grup' } 
         {gid ? (
           <GroupChat key={gid} id={gid} onRail={() => setOpen(true)} />
         ) : loadState !== 'ok' ? (
-          <PageState what="Tim" loadState={loadState} error={error} reload={reload} />
+          <PageState what="Grup" loadState={loadState} error={error} reload={reload} />
         ) : canTeam ? (
-          <Intro title="Tim" text="Beberapa pegawai AI bekerja sama dalam satu percakapan. Pilih tim dari daftar, atau buat tim baru.">
-            <button className="btn primary hide-narrow" onClick={() => setDialog({ kind: 'group' })}>
-              Tim baru
-            </button>
-          </Intro>
+          canCreate ? (
+            <Intro title="Pilih grup" text="Beberapa pegawai AI bekerja sama dalam satu obrolan. Pilih grup di kiri, atau buat grup baru.">
+              <button className="btn primary hide-narrow" onClick={() => setDialog({ kind: 'group' })}>
+                Grup baru
+              </button>
+            </Intro>
+          ) : (
+            <Intro title="Pilih grup" text="Pilih grup di kiri. Obrolan di grup ikut terlihat pemilik usaha." />
+          )
         ) : (
           <Intro
-            title="Tim"
+            title="Grup"
             text={
               canCreate
-                ? 'Tim berisi minimal 2 pegawai AI. Buat satu pegawai lagi untuk mulai bekerja bersama.'
+                ? 'Grup berisi minimal 2 pegawai AI. Buat satu pegawai lagi untuk mulai bekerja bersama.'
                 : 'Minta pemilik akun membuatkan pegawai AI untuk Anda.'
             }
           >
             {canCreate && (
               <a className="btn primary hide-narrow" href="#/agen/baru">
-                Pegawai baru
+                Pegawai AI baru
               </a>
             )}
           </Intro>
@@ -416,7 +418,7 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
         </h3>
         <button className="btn soft sm" title="Mulai percakapan baru, riwayat lama tetap ada" onClick={() => go(botPath(bot.id))}>
           <Icon d={PLUS} />
-          Percakapan baru
+          Obrolan baru
         </button>
       </div>
       {problem && (
@@ -434,7 +436,7 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
           }}
         />
       )}
-      {state === 'ok' && sessions.length === 0 && <p className="quiet pad">Belum ada percakapan dengan {bot.name}.</p>}
+      {state === 'ok' && sessions.length === 0 && <p className="quiet pad">Belum ada percakapan.</p>}
       <ul>
         {sessions.map((s) => (
           <SessionRow key={s.id} botId={bot.id} botName={bot.name} s={s} current={s.id === sid} onRename={(t) => void rename(s, t)} onDelete={() => void remove(s)} />

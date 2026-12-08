@@ -1,4 +1,4 @@
-// Pengaturan > Akun AI: the person's own AI accounts. One row per provider, one clear next step.
+// Alat admin > Kunci layanan AI: the person's own AI accounts. One row per provider, one clear next step.
 // Nothing here calls a model directly: the screen only stores, tests, and removes keys, and the tier picker in the
 // Atur dialog reads the same list through OWN_SLUGS.
 
@@ -52,7 +52,7 @@ const NOT_CONNECTED = 'OpenRouter belum tersambung. Coba lagi; jika terus gagal,
 type Notice = { kind: 'ok' | 'bad'; text: string }
 type Return = 'ok' | 'error' | 'unknown'
 
-// Returning from OpenRouter: the BFF redirects to #/pengaturan/akun-ai, and (once it does) may append ?connect=ok|error.
+// Returning from OpenRouter: the BFF redirects to #/pengaturan/akun-ai (now #/alat-admin/akun-ai), and may append ?connect=ok|error.
 // The URL is the only durable signal; a marker covers the time between "leave" and "come back". Both are consumed once
 // so a refresh never repeats an old message.
 function takeReturn(): Return | null {
@@ -67,7 +67,7 @@ function takeReturn(): Return | null {
   const back = hint === 'ok' || hint === 'error' ? hint : marker ? 'unknown' : null
   if (back)
     try {
-      history.replaceState(null, '', `${location.pathname}${location.search}#/pengaturan/akun-ai`)
+      history.replaceState(null, '', `${location.pathname}${location.search}#/alat-admin/akun-ai`)
     } catch {
       /* the message still shows; only the URL keeps its query */
     }
@@ -263,7 +263,7 @@ export function AiAccounts() {
   if (state === 'loading')
     return (
       <div className="set-sec">
-        <h2 className="set-h">Akun AI</h2>
+        <h2 className="set-h">Kunci layanan AI</h2>
         <Loading text="Memuat akun AI..." shape="ledger" rows={4} />
       </div>
     )
@@ -271,8 +271,8 @@ export function AiAccounts() {
   if (state === 'error')
     return (
       <div className="set-sec">
-        <h2 className="set-h">Akun AI</h2>
-        <ErrorLine text="Akun AI belum bisa dimuat. Coba lagi sebentar." onRetry={retry} />
+        <h2 className="set-h">Kunci layanan AI</h2>
+        <ErrorLine text="Kunci layanan AI belum bisa dimuat. Coba lagi sebentar." onRetry={retry} />
       </div>
     )
 
@@ -289,10 +289,10 @@ export function AiAccounts() {
   const confirm = (id: AiProviderId, name: string) => (
     <span className="confirm-actions" role="alert">
       <span className="ai-ask">
-        Putuskan {name}? Pegawai yang memakai akun ini kembali ke pilihan bawaan.
+        Hapus kunci {name}? Pegawai yang memakai kunci ini kembali ke pilihan bawaan.
       </span>
       <button type="button" className="btn danger" disabled={busy === id} onClick={() => void remove(id)}>
-        Putuskan
+        Hapus kunci
       </button>
       <button type="button" className="btn quiet-btn" onClick={() => setAsking(null)}>
         Batal
@@ -302,7 +302,7 @@ export function AiAccounts() {
 
   return (
     <div className="set-sec">
-      <h2 className="set-h">Akun AI</h2>
+      <h2 className="set-h">Kunci layanan AI</h2>
       <p className="quiet">Pakai akun AI milik Anda sendiri. Biaya pemakaian ditagih langsung oleh penyedianya kepada Anda, bukan lewat paket Pegawai AI.</p>
       {notice &&
         (notice.kind === 'ok' ? (
@@ -354,7 +354,7 @@ export function AiAccounts() {
                     {busy === 'openrouter' ? 'Membuka OpenRouter…' : 'Sambungkan ulang'}
                   </button>
                   <button type="button" className="btn link" onClick={() => setAsking('openrouter')}>
-                    Putuskan
+                    Hapus kunci
                   </button>
                 </>
               ) : (
@@ -363,7 +363,7 @@ export function AiAccounts() {
                     {busy === 'openrouter' ? 'Memeriksa…' : 'Tes koneksi'}
                   </button>
                   <button type="button" className="btn link" onClick={() => setAsking('openrouter')}>
-                    Putuskan
+                    Hapus kunci
                   </button>
                 </>
               )
@@ -421,7 +421,7 @@ export function AiAccounts() {
                         {busy === meta.id ? 'Memeriksa…' : 'Tes koneksi'}
                       </button>
                       <button type="button" className="btn link" onClick={() => setAsking(meta.id)}>
-                        Putuskan
+                        Hapus kunci
                       </button>
                     </>
                   ) : connected ? (
@@ -433,7 +433,7 @@ export function AiAccounts() {
                         Ganti kunci
                       </button>
                       <button type="button" className="btn link" onClick={() => setAsking(meta.id)}>
-                        Putuskan
+                        Hapus kunci
                       </button>
                     </>
                   ) : (

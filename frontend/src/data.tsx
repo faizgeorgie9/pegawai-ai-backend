@@ -8,7 +8,7 @@ import { cachedRead } from './session-cache'
 // App-wide data: the account, the bots, the groups and the active runs, kept fresh by the one global /api/events
 // stream. Views subscribe to the live events they care about (group messages, typing) through `on`.
 
-export type DialogState = { kind: 'bot' } | { kind: 'group'; id?: string } | { kind: 'plan' } | { kind: 'delete'; bot: Bot } | { kind: 'edit'; bot: Bot } | null
+export type DialogState = { kind: 'bot' } | { kind: 'group'; id?: string } | { kind: 'delete'; bot: Bot } | { kind: 'edit'; bot: Bot } | null
 export interface Toast {
   id: number
   text: string
@@ -53,7 +53,8 @@ export const useData = () => {
 
 const ENDED = ['done', 'completed', 'finished', 'stopped', 'failed', 'error', 'idle', 'cancelled', 'canceled', 'interrupted', 'limit']
 export const sendEnded = (status: unknown) => ENDED.includes(asStr(status).toLowerCase())
-const DEFAULT_SETTINGS: Settings = { company_name: 'Colorbox', language: 'id', timezone: 'Asia/Jakarta', notify: { done: true, failed: true, input: true } }
+// Before the first read the business has no name yet: never show another workspace's brand.
+const DEFAULT_SETTINGS: Settings = { company_name: '', language: 'id', timezone: 'Asia/Jakarta', notify: { done: true, failed: true, input: true } }
 const NOTIFY_KEY = 'pegawai.notifyAsked'
 const clip = (s: string, n = 60) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s)
 
@@ -257,7 +258,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           setGroups((cur) => cur.map((g) => (g.id === gid ? { ...g, running: !ended } : g)))
           if (ended) {
             const g = groupsRef.current.find((x) => x.id === gid)
-            if (g) toast(`Diskusi di ${g.name} selesai`, groupPath(gid))
+            if (g) toast(`Obrolan grup ${g.name} selesai.`, groupPath(gid))
           }
           emit('group_send', d)
         },

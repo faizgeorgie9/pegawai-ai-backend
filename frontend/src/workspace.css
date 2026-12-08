@@ -391,3 +391,122 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 /* AI costs are USD only (the BFF sends no IDR amount or rate). The shared meter names the currency;
    the task card's own cost does not repeat " USD" after every amount (the card is the owner's, not admin-only). */
 .cost-spent::after { content: " USD"; font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* Pengaturan > Anggota tim: one list, one form, no cards inside cards. */
+.set-sub {
+  margin: 22px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.plan-seats {
+  margin: 0 0 6px;
+}
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px 128px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+}
+.member-row:last-child {
+  border-bottom: 0;
+}
+.member-row[data-off] .member-who {
+  opacity: 0.6;
+}
+.member-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.member-who b,
+.member-who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.member-role {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.member-act {
+  justify-self: end;
+}
+.member-form {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+}
+.member-form-foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.temp-pass {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.temp-pass h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.temp-pass p {
+  margin: 0 0 10px;
+}
+.temp-pass-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.temp-pass-row .code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--text);
+  min-width: 180px;
+}
+.ro-note {
+  margin: 0 0 12px;
+}
+
+/* Undangan: the shared link is the artifact of the row, so it takes the width and wraps. */
+.invite-link {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.invite-row .member-who small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .member-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .member-act {
+    justify-self: start;
+  }
+}

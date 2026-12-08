@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { errText } from './bff'
 import { ErrorLine, I, Icon } from './ui'
 import type { Bot, EstimateReason, LimitInfo } from './bff'
+import { useRp } from './rupiah'
 
 // Small shared page pieces. This module is imported by the first chunk (the page loader), so it stays
 // free of page-specific forms and model pickers; those live in ui-extra.tsx and load with their screen.
@@ -167,8 +168,9 @@ export function useLoad<T>(fn: () => Promise<T>) {
   return { ...s, retry: () => setN((x) => x + 1) }
 }
 
-// USD usage. Amounts come formatted from the BFF (Money.label: "$0" / "< $0.01" / rounded to cents). A cost with unverified or
-// missing prices is an estimate and is always labeled "perkiraan"; the reasons are the hover text.
+// Usage. The BFF sends exact USD; every screen shows rupiah (one rate from /features) with the dollar amount as a
+// small note. A cost with unverified or missing prices is an estimate and is always labeled "perkiraan"; the
+// reasons are the hover text.
 const REASON: Record<EstimateReason['code'], (m: string) => string> = {
   unverified_price: (m) => `Harga ${m} belum diverifikasi dari halaman resmi penyedia.`,
   model_not_recorded: () => 'Sebagian tugas tidak mencatat modelnya, jadi dihitung dengan model bawaan pegawai.',
@@ -188,12 +190,14 @@ const STATE_TEXT = { normal: 'Aman', warning: 'Hampir habis', exceeded: 'Batas t
 
 // Spent / limit / remaining with the three states: normal, warning (>= 80%), exceeded (new tasks are refused).
 export function CostMeter({ u, reasons, plan }: { u: LimitInfo; reasons?: EstimateReason[]; plan?: string }) {
+  const rp = useRp()
   const pct = u.percent ?? 0
   return (
     <div className="cost-meter" data-state={u.limit ? u.state : 'none'}>
       <div className="cost-head">
-        <span className="cost-spent num">{u.cost.label}</span>
-        <span className="quiet">{u.limit ? `dari ${u.limit.label} bulan ini${plan ? ` (paket ${plan})` : ''}` : 'Tanpa batas biaya yang diatur.'}</span>
+        <span className="cost-spent num">{rp(u.cost.usd)}</span>
+        <small className="usd-note">{u.cost.label}</small>
+        <span className="quiet">{u.limit ? `dari ${rp(u.limit.usd)} bulan ini${plan ? ` (paket ${plan})` : ''}` : 'Tanpa batas biaya bulan ini.'}</span>
         {u.basis === 'estimated' && <Perkiraan reasons={reasons} />}
         {u.limit && <span className={`pill ${u.state === 'normal' ? 'ok' : u.state === 'warning' ? 'warn' : 'bad'}`}>{STATE_TEXT[u.state]}</span>}
       </div>
@@ -207,8 +211,8 @@ export function CostMeter({ u, reasons, plan }: { u: LimitInfo; reasons?: Estima
           {u.state === 'exceeded'
             ? 'Tugas baru ditolak sampai bulan depan atau paket dinaikkan.'
             : u.state === 'warning'
-              ? `Sisa ${u.remaining.label}. Naikkan paket sebelum tugas mulai ditolak.`
-              : `Sisa ${u.remaining.label}.`}
+              ? `Sisa ${rp(u.remaining.usd)}. Naikkan paket sebelum tugas mulai ditolak.`
+              : `Sisa ${rp(u.remaining.usd)}.`}
         </small>
       )}
     </div>

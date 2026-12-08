@@ -36,6 +36,8 @@ export interface Step {
   href: string
   action: string
   optional?: boolean
+  /** A step whose action is not the page's one job (the page already carries its own primary button). */
+  secondary?: boolean
 }
 
 export function Onboarding({ steps }: { steps: Step[] }) {
@@ -48,18 +50,15 @@ export function Onboarding({ steps }: { steps: Step[] }) {
   return (
     <section className="panel-card onboard onboard-row" aria-labelledby="onb-h">
       <div className="onb-bar">
-        <span className="onb-ring num" aria-hidden="true">
-          {done}/{steps.length}
-        </span>
         <div className="onb-text">
           <p className="onb-kicker">
-            Mulai dari sini · {done} dari {steps.length} langkah selesai
+            Persiapan bisnis, {done} dari {steps.length}
           </p>
           <h2 id="onb-h">{next.title}</h2>
         </div>
         <span className="onb-ctrl">
           {!open && (
-            <a className="btn primary" href={next.href}>
+            <a className={`btn ${next.secondary ? 'soft' : 'primary'}`} href={next.href}>
               {next.action}
             </a>
           )}
@@ -95,7 +94,7 @@ export function Onboarding({ steps }: { steps: Step[] }) {
               {s.done ? (
                 <span className="sr">Selesai</span>
               ) : (
-                <a className={`btn sm ${s === next ? 'primary' : 'outline'}`} href={s.href}>
+                <a className={`btn sm ${s === next && !s.secondary ? 'primary' : 'outline'}`} href={s.href}>
                   {s.action}
                 </a>
               )}

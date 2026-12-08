@@ -43,17 +43,14 @@ export function Tools() {
 
   return (
     <div className="tab-body">
-      <p className="tab-hint">
-        Halaman ini hanya untuk melihat. Untuk mengatur keahlian tiap agen atau menyambungkan Google Drive dan Gmail, buka{' '}
-        <a href="#/aplikasi">Aplikasi</a> atau detail agennya.
-      </p>
-      {t.state === 'loading' && !slow && <Loading text="Memuat daftar alat..." shape="ledger" />}
-      {t.state === 'loading' && slow && <ErrorLine text="Daftar alat belum bisa ditampilkan. Coba lagi sebentar." onRetry={t.retry} />}
+      <p className="tab-hint">Daftar ini hanya untuk melihat. Pengaturan tiap pegawai ada di halaman Pegawai AI.</p>
+      {t.state === 'loading' && !slow && <Loading text="Memuat kemampuan..." shape="ledger" />}
+      {t.state === 'loading' && slow && <ErrorLine text="Daftar kemampuan belum bisa ditampilkan. Coba lagi sebentar." onRetry={t.retry} />}
       {t.state === 'error' && <ErrorLine text={t.error} onRetry={t.retry} />}
       {t.state === 'ok' && failed.length > 0 && (
         <div className="calm-note" role="status">
           <p>
-            <b>Status kemampuan belum lengkap.</b> Layanan AI belum menjawab untuk {failed.length} pegawai, jadi status alat mereka belum
+            <b>Status kemampuan belum lengkap.</b> Layanan AI belum menjawab untuk {failed.length} pegawai, jadi kemampuannya belum
             diketahui. Daftar di bawah hanya memuat data yang sudah terbaca.
           </p>
           <button className="btn outline sm" onClick={t.retry}>
@@ -61,14 +58,14 @@ export function Tools() {
           </button>
         </div>
       )}
-      {t.state === 'ok' && list.length === 0 && failed.length === 0 && <Empty title="Belum ada alat">Belum ada agen yang bisa ditanya.</Empty>}
+      {t.state === 'ok' && list.length === 0 && failed.length === 0 && <Empty title="Belum ada kemampuan">Belum ada pegawai yang bisa ditanya.</Empty>}
       <div className="table-wrap">
         <table className="plain">
           <thead><tr><th>Kemampuan dasar</th><th>Isi</th><th>Status</th></tr></thead>
           <tbody>
             <tr>
               <td data-label="Kemampuan dasar" className="rich"><b>Pencarian katalog dan pengetahuan</b></td>
-              <td data-label="Isi" className="rich"><div>Server kami mencari {CATALOG_TOTAL.toLocaleString('id-ID')} produk katalog dan pengetahuan Colorbox sebelum agen menjawab, lalu mencatat sumbernya per tugas.</div></td>
+              <td data-label="Isi" className="rich"><div>Server mencari {CATALOG_TOTAL.toLocaleString('id-ID')} produk katalog dan pengetahuan Colorbox sebelum pegawai AI menjawab, lalu mencatat sumbernya per tugas.</div></td>
               <td className="st-col" data-label="Status"><CapChip cap="ok" label="Berfungsi" /></td>
             </tr>
           </tbody>
@@ -79,16 +76,16 @@ export function Tools() {
           <table className="plain">
             <thead>
               <tr>
-                <th>Alat</th>
+                <th>Kemampuan</th>
                 <th>Isi</th>
                 <th>Status</th>
-                <th>Dipakai agen</th>
+                <th>Dipakai pegawai</th>
               </tr>
             </thead>
             <tbody>
               {list.map((r) => (
                 <tr key={r.name}>
-                  <td data-label="Alat" className="rich">
+                  <td data-label="Kemampuan" className="rich">
                     <b>{r.label}</b>
                     <div className="quiet small">{r.name}</div>
                   </td>
@@ -105,7 +102,7 @@ export function Tools() {
                       <CapChip cap="none" label="Tidak dipakai" />
                     )}
                   </td>
-                  <td data-label="Dipakai agen">{!r.users.length ? '–' : r.users.length === answered.length && answered.length > 1 ? `Semua agen (${answered.length})` : r.users.join(', ')}</td>
+                  <td data-label="Dipakai pegawai">{!r.users.length ? '–' : r.users.length === answered.length && answered.length > 1 ? `Semua pegawai (${answered.length})` : r.users.join(', ')}</td>
                 </tr>
               ))}
             </tbody>
@@ -126,7 +123,7 @@ export function ComputerUse() {
         <ul className="plain">
           <li>Tugas: apa yang diminta dan oleh siapa.</li>
           <li>Status: menunggu, berjalan, selesai, atau dihentikan.</li>
-          <li>Aktivitas: langkah yang dilakukan agen.</li>
+          <li>Catatan: langkah yang dilakukan pegawai AI.</li>
         </ul>
       </div>
     </div>
@@ -135,8 +132,8 @@ export function ComputerUse() {
 
 // ---------- Kemampuan: one page, three tabs ----------
 const TABS = [
-  { name: 'tools', label: 'Alat', path: '/tools' },
-  { name: 'computer-use', label: 'Komputer', path: '/computer-use' },
+  { name: 'tools', label: 'Kemampuan', path: '/alat-admin/kemampuan' },
+  { name: 'computer-use', label: 'Komputer', path: '/alat-admin/komputer' },
 ] as const
 
 export function Kemampuan({ tab }: { tab: Extract<Route['name'], 'tools' | 'computer-use'> }) {
@@ -153,8 +150,11 @@ export function Kemampuan({ tab }: { tab: Extract<Route['name'], 'tools' | 'comp
   }
   return (
     <section className="page">
-      <PageHead title="Kemampuan" sub="Apa yang bisa dan belum bisa dipakai agen." />
-      <div className="tabs" role="tablist" aria-label="Kemampuan" onKeyDown={onKey}>
+      <a className="back" href="#/alat-admin">
+        Alat admin
+      </a>
+      <PageHead title="Alat & kemampuan" sub="Aplikasi dan kemampuan yang aktif untuk pegawai AI." />
+      <div className="tabs" role="tablist" aria-label="Alat dan kemampuan" onKeyDown={onKey}>
         {tabs.map((t) => (
           <a key={t.name} id={'tab-' + t.name} role="tab" href={'#' + t.path} aria-selected={t.name === tab} aria-controls="tabpanel" tabIndex={t.name === tab ? 0 : -1}>
             {t.label}

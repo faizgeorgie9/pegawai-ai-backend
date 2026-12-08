@@ -26,5 +26,17 @@ export function useIsAdmin(): boolean {
   return useSyncExternalStore(subscribe, () => isAdminRole(role), () => false)
 }
 
+/** The signed-in account's raw role, for the one place that names it (the sidebar footer). */
+export function useAuthRole(): string | null {
+  return useSyncExternalStore(subscribe, () => role, () => null)
+}
+
+/** Plain Indonesian name of a role, as Pengaturan and the sidebar show it. */
+export function roleName(value?: string | null): 'Pemilik' | 'Admin' | 'Karyawan' {
+  const v = (value ?? '').trim().toLowerCase()
+  if (v === 'owner') return 'Pemilik'
+  return isAdminRole(v) ? 'Admin' : 'Karyawan'
+}
+
 /** Whether admin-only screens and detail are shown; the same rule as `useIsAdmin`, named for its call sites. */
 export const useAdminMode = useIsAdmin

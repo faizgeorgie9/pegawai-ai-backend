@@ -86,6 +86,13 @@ table.plain th, table.plain td { text-align: left; padding: 12px 14px; vertical-
 table.plain th { font-size: 12px; font-weight: 500; color: var(--muted); border-bottom-color: var(--border); }
 table.plain tr:last-child td { border-bottom: 0; }
 table.plain .r { text-align: right; }
+/* Keamanan: the approval column keeps a fixed width so "Selalu minta izin" stays one line. */
+.perm-table th:nth-child(1), .perm-table td:nth-child(1) { width: 140px; }
+.perm-table th:nth-child(3), .perm-table td:nth-child(3) { width: 200px; }
+/* A read-only list is text with · separators, not a row of button-shaped pills. */
+.blocked-list { display: flex; flex-wrap: wrap; align-items: baseline; }
+.blocked-list > span { font-size: var(--t-small); }
+.blocked-list > span + span::before { content: "·"; margin: 0 6px; color: var(--muted); }
 
 @media (max-width: 1023px) { .actions { grid-template-columns: minmax(0, 1fr); } .two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
@@ -320,7 +327,7 @@ td.st-col { min-width: 170px; }
 
 /* Beranda: onboarding checklist and the "today" panels */
 .onboard { gap: var(--s-3); padding-bottom: var(--s-4); }
-.onboard-row { padding: var(--s-3) var(--s-4); gap: 0; }
+.onboard-row { padding: var(--s-3) var(--s-5); gap: 0; }
 .onb-bar { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; }
 .onb-ring { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); font-size: var(--t-small); font-weight: 600; }
 .onb-bar .onb-text { flex: 1; min-width: 0; }
@@ -471,7 +478,7 @@ button.kc-link { background: none; border: 0; width: 100%; text-align: left; fon
 .perm-locked .btn.link { align-self: flex-start; margin-top: 8px; }
 @media (min-width: 901px) {
   .perm-list li { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--s-4); }
-  .perm-list small { text-align: right; max-width: 62%; }
+  .perm-list small { text-align: left; max-width: 62%; margin-left: auto; }
 }
 @media (max-width: 640px) {
   .perm-head .btn.sm { height: 40px; }
@@ -518,7 +525,8 @@ input.tier-radio { width: 20px; height: 20px; flex: none; }
 .kb-grid[data-one] { grid-template-columns: minmax(0, 560px); }
 .kb-col { background: var(--raised); border-radius: var(--radius-card); padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; min-height: 0; overflow: hidden; }
 .kb-col > header { flex: none; }
-.kb-cards { list-style: none; margin: 0; padding: 2px 4px 2px 0; display: flex; flex-direction: column; gap: var(--s-2); flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.kb-cards { list-style: none; margin: 0; padding: 2px 0; display: flex; flex-direction: column; gap: var(--s-2); flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: auto; scrollbar-width: thin; }
+.kb-cards::-webkit-scrollbar { width: 8px; }
 .kb-col > .kb-note { flex: none; }
 .kb-load { flex: 1 1 0%; min-height: 160px; }
 /* The hover lift would make the fixed card menu position itself against the card (and get clipped by the list). */
@@ -688,3 +696,55 @@ input.tier-radio { width: 20px; height: 20px; flex: none; }
 @media (max-width: 640px) {
   .pkg-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Forced first-login password (a new member arrives with a temporary one). One card, one task. */
+.cp-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.cp-card {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.cp-brand {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.cp-card h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.cp-submit {
+  width: 100%;
+}
+
+/* Alat admin: one hub of quiet rows, each opening a working tool screen. */
+.alat-page { gap: var(--s-4); }
+.alat-group h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: var(--s-2); }
+.alat-row { padding: 10px 0; }
+.alat-row b { font-size: 15px; font-weight: 600; }
+.alat-row small { margin-top: 2px; }
+.alat-go { flex: none; color: var(--muted); font-size: 20px; line-height: 1; }
+.kb-empty-board { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.kb-empty-board h2 { font-size: 16px; font-weight: 600; }
+.kb-empty-board .btn { margin-top: var(--s-1); }
+
+/* Pengetahuan: one kebab per file row instead of a red Hapus link on every line. */
+.kb-menu { position: relative; flex: none; }
+.kb-menu > summary { list-style: none; cursor: pointer; }
+.kb-menu > summary::-webkit-details-marker { display: none; }
+.kb-menu .popmenu { top: calc(100% + 4px); }
+.kb-menu .popmenu button { color: var(--text); }
+.kb-menu .popmenu button:hover { background: var(--raised); }
+/* A short card keeps its own height instead of stretching to its taller neighbour (a blank band reads as unfinished). */
+.two--fit { align-items: start; }
+/* An empty board column is a short note, not a 650px empty panel; the board still keeps all four columns side by side. */
+.kb-col:has(> .kb-none) { align-self: start; background: transparent; border: 1px dashed var(--control); }

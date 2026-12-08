@@ -101,6 +101,8 @@ b, strong { font-weight: 600; }
 .btn.big { height: 44px; padding: 0 24px; font-size: 16px; }
 .btn.link { height: auto; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 .btn.link:hover { background: transparent; text-decoration-thickness: 2px; }
+/* A destructive action that stays a link (disconnect, remove) still reads as danger, never as the lightest control on the card. */
+.btn.link.danger-link { color: var(--bad-ink); }
 
 .pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; line-height: 1; font-weight: 500; white-space: nowrap; flex: none; background: var(--plain-bg); color: var(--plain-ink); }
 .pill.ok { background: var(--ok-bg); color: var(--ok-ink); }
@@ -206,7 +208,7 @@ fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
 .side-user { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-bottom: 4px; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; }
 .side-user-who { display: flex; flex-direction: column; min-width: 0; }
 .side-user-who b, .side-user-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.side-user-who b { font-size: 13px; font-weight: 600; color: var(--text); }
+.side-user-who b { font-size: 13px; font-weight: 600; color: var(--text); max-width: 176px; }
 .side-user-who small { font-size: 12px; color: var(--muted); }
 .side-user-out { flex: none; min-height: 32px; color: var(--bad-ink); }
 @media (max-width: 640px) {
@@ -239,6 +241,10 @@ fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
 .avatar-stack .bot-avatar:nth-child(2) { z-index: 2; }
 .avatar-stack .bot-avatar:nth-child(3) { z-index: 1; }
 .avatar-stack.big .bot-avatar + .bot-avatar { margin-left: -12px; }
+/* People in a team have no colour of their own: one quiet +N at the end of the stack says how many there are. */
+.avatar-more { display: inline-grid; place-items: center; align-self: center; flex: none; height: 24px; min-width: 24px; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Said on its own line above the box, so it is not read as part of the keyboard hint below it. */
+.mention-note { margin: 0 0 6px; font-size: var(--t-small); color: var(--muted); }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--st-idle); }
 .status-dot[data-s="working"] { background: var(--st-run); animation: pulse 1.4s ease-in-out infinite; }
 .status-dot[data-s="discussing"] { background: var(--st-run); animation: pulse 1.4s ease-in-out infinite; }
@@ -285,7 +291,7 @@ fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
 .page { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--s-5) var(--gutter) var(--s-7); display: flex; flex-direction: column; gap: var(--s-5); }
 .page h1 { font-size: var(--t-title); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .center-page { align-items: center; justify-content: center; text-align: center; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { margin: 0; }
 .page-head > div { min-width: 0; }
 .page-head p { margin-top: 4px; text-wrap: pretty; }
@@ -316,6 +322,7 @@ textarea ~ .counter { align-self: flex-end; }
 
 .empty { margin: auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; max-width: 44ch; color: var(--muted); }
 .empty h1, .empty h2 { font-size: 16px; font-weight: 600; color: var(--text); margin-top: 4px; }
+.empty p { text-wrap: balance; }
 .dots { width: 8px; height: 8px; border-radius: 50%; background: var(--st-run); animation: pulse 1.4s ease-in-out infinite; }
 
 /* thinking (folded reasoning) */
@@ -363,7 +370,13 @@ body:has(.composer-wrap) .toasts { bottom: 160px; }
 .dlg-head h2 { font-size: 18px; font-weight: 600; }
 .dlg-body { display: flex; flex-direction: column; gap: 16px; padding: 8px 24px 20px; overflow-y: auto; }
 .dlg form.dlg-body { max-height: calc(min(720px, 100svh - 32px) - 64px); }
+/* The actions stay on screen while the body scrolls: the footer is sticky inside the scroller (every dialog puts it
+   there). A body with a footer gives up its own bottom padding, so the bar's opaque background reaches the dialog
+   bottom and no scrolled content shows in a strip beneath it. */
+.dlg-body:has(.dlg-foot) { padding-bottom: 0; }
+.dlg .dlg-foot { position: sticky; bottom: 0; z-index: 1; flex: none; justify-content: flex-end; gap: 8px; margin: 0; padding: 12px 0 20px; border-top: 1px solid var(--rule); background: var(--surface); }
 .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.dlg-foot > .dlg-reason { margin: 0 auto 0 0; align-self: center; max-width: 60%; }
 .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .fields .field:first-child { grid-column: auto; }
 .dlg fieldset { display: flex; flex-direction: column; gap: 14px; }
@@ -382,7 +395,7 @@ body:has(.composer-wrap) .toasts { bottom: 160px; }
 .progress { display: flex; flex-direction: column; gap: 8px; font-weight: 500; }
 .bar-ind { position: relative; display: block; height: 6px; border-radius: 999px; background: var(--accent-track); overflow: hidden; }
 .bar-ind::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 999px; background: var(--st-run); animation: slide 1.4s ease-in-out infinite; }
-.picker { display: flex; flex-direction: column; gap: 12px; max-height: 320px; overflow-y: auto; padding: 4px; background: var(--raised); border-radius: var(--radius-control); }
+.picker { display: flex; flex-direction: column; gap: 12px; max-height: 320px; overflow-y: auto; padding: 4px 4px 12px; background: var(--raised); border-radius: var(--radius-control); scrollbar-gutter: stable; }
 .picker-team h3 { padding: 6px 8px 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .pick-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .pick-row:hover, .pick-row[data-on] { background: var(--surface); }
@@ -520,3 +533,8 @@ a.btn { text-decoration: none; }
   .back { display: inline-flex; }
   .side-user-out { min-height: 40px; }
 }
+
+/* A quiet sidebar row for the tools: same shape and keyboard behaviour, one tone down from the daily work. */
+.nav-link[data-quiet]:not([aria-current]) { color: var(--muted); }
+.nav-link[data-quiet]:not([aria-current]) svg { color: var(--muted); }
+.usd-note { margin-left: 6px; font-size: 12px; color: var(--muted); font-weight: 400; }

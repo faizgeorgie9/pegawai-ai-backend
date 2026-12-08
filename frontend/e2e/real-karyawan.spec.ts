@@ -113,10 +113,10 @@ test('real BFF: Profil Bisnis lalu pegawai paket CS-01 dengan keahlian bawaan', 
     createdId = await page.evaluate(() => location.hash.split('/')[2] ?? '')
 
     await expect(page.getByRole('heading', { name: /Ketentuan dari paket/ })).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('heading', { name: 'Perlu persetujuan Anda' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Menunggu persetujuan Anda' })).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Keahlian' }).click()
-    await expect(page.getByRole('heading', { name: 'Keahlian bawaan' })).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('tab', { name: 'Kemampuan' }).click()
+    await expect(page.getByRole('heading', { name: 'Kemampuan bawaan' })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('heading', { name: 'Cara kerja khusus' })).toBeVisible()
   } finally {
     if (profile && profileChanged) await restoreProfile(page, profile).catch(() => undefined)

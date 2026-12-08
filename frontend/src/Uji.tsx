@@ -65,7 +65,7 @@ function TurnBox({ id, label, value, onChange, disabled, invalid }: { id: string
   }, [value])
   return (
     <label className="field turn-box">
-      <span className={label ? undefined : 'sr-only'}>{label ?? 'Pesan yang dikirim ke agen'}</span>
+      <span className={label ? undefined : 'sr-only'}>{label ?? 'Pesan untuk pegawai AI'}</span>
       <textarea ref={el} id={id} rows={2} value={value} disabled={disabled} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
@@ -74,7 +74,23 @@ function TurnBox({ id, label, value, onChange, disabled, invalid }: { id: string
 type CmpState = { kind: 'repeat' | 'agents'; cols: Col[]; status: 'running' | 'done' | 'incomplete' }
 const emptyCol = (botId: string, botName: string): Col => ({ botId, botName, runId: '', sid: '', status: 'pending', text: '', error: '', tokens: 0, seconds: null, startedAt: 0, meta: {} })
 
+// The cases, rubrics and CS v2.1 data are the Colorbox example. Another workspace gets no dead controls: the page
+// says honestly why it is not available and points to the chat instead.
 export default function Uji() {
+  const { me } = useData()
+  if (me?.user.colorbox === true) return <UjiPage />
+  return (
+    <section className="page">
+      <PageHead title="Evaluasi mutu" sub="Mengukur mutu jawaban pegawai AI dengan skenario uji." />
+      <Empty title="Khusus contoh Colorbox">
+        Skenario di halaman ini memakai contoh usaha Colorbox (data layanan pelanggan v2.1 dan katalognya), jadi hanya
+        tersedia di ruang kerja contoh Colorbox. Anda tetap bisa mencoba pegawai AI lewat percakapan di halaman Chat.
+      </Empty>
+    </section>
+  )
+}
+
+function UjiPage() {
   const { bots } = useData()
   const [group, setGroup] = useState<'all' | 'marketing' | 'cs'>('all')
   const [sc, setSc] = useState<Scenario | null>(null)
@@ -197,7 +213,7 @@ export default function Uji() {
   // Each run goes in its own new session (no session id) and runs one after the other, so the concurrency cap is never hit.
   async function startCompare(s: Scenario, turnList: string[], bid: string) {
     if (kind === 'agents' && (!botB || botB === bid || teamOf(botB) !== teamOf(bid))) {
-      setProblem('Agen kedua harus agen lain dari tim yang sama.')
+      setProblem('Pegawai kedua harus pegawai lain dari bagian yang sama.')
       return
     }
     const ids = kind === 'repeat' ? Array<string>(times).fill(bid) : [bid, botB]
@@ -279,7 +295,10 @@ export default function Uji() {
 
   return (
     <section className="page ws">
-      <PageHead title="Evaluasi" sub={'Jalankan skenario uji, bandingkan hasil, dan beri\u00a0nilai\u00a01–5.'} />
+      <a className="back" href="#/alat-admin">
+        Alat admin
+      </a>
+      <PageHead title="Evaluasi mutu" sub="Jalankan skenario uji, bandingkan hasil, lalu beri nilai 1–5." />
 
       <div className="tabs" role="tablist" aria-label="Bagian Evaluasi">
         {([['uji', 'Uji'], ['bandingkan', 'Bandingkan'], ['ringkasan', 'Ringkasan']] as const).map(([k, l]) => (
@@ -359,7 +378,7 @@ export default function Uji() {
                   {chosen.turns.length > 1 && <span className="pill plain">{chosen.turns.length} giliran</span>}
                   {chosen.simulate && <span className="pill sim" title="Memakai data simulasi (SIM-*). Bukan data pelanggan nyata.">Simulasi</span>}
                 </div>
-                <div className="case-prompt" role="group" aria-label="Pesan yang dikirim ke agen">
+                <div className="case-prompt" role="group" aria-label="Pesan untuk pegawai AI">
                   {cur.map((t, i) => (
                     <TurnBox key={`${chosen.id}-${i}`} id={`turn-${i}`} label={chosen.turns.length > 1 ? `Giliran ${i + 1}` : undefined} value={t} disabled={busy} invalid={!t.trim()} onChange={(v) => setEdits((e) => ({ ...e, [chosen.id]: cur.map((x, j) => (j === i ? v : x)) }))} />
                   ))}
@@ -372,7 +391,7 @@ export default function Uji() {
                   {emptyTurn && <small className="err" role="alert">Pesan tidak boleh kosong. Isi teks pada setiap giliran sebelum menjalankan.</small>}
                 </div>
                 <label className="field">
-                  <span>Agen</span>
+                  <span>Pegawai</span>
                   <select value={override} disabled={busy} onChange={(e) => { setOverride(e.target.value); setBotB('') }}>
                     <option value="">Otomatis ({chosen.group === 'cs' ? 'Siti' : 'Rian'})</option>
                     {bots.map((b) => (
@@ -399,7 +418,7 @@ export default function Uji() {
                       </label>
                     ) : (
                       <label className="field">
-                        <span>Agen kedua</span>
+                        <span>Pegawai kedua</span>
                         <select value={botB} disabled={busy} onChange={(e) => setBotB(e.target.value)}>
                           <option value="">Pilih agen satu tim</option>
                           {peerOpts.map((b) => <option key={b.id} value={b.id}>{b.name} · {roleLabel(b.role)}</option>)}
@@ -423,7 +442,7 @@ export default function Uji() {
                 <header className="ws-form-head">
                   <h2>{sc.id}: {sc.title}</h2>
                   <span className="quiet small">
-                    {cmp ? (cmp.kind === 'repeat' ? `Ulang ${cmp.cols.length} kali · ${nameOf(botId)}` : `Dua agen: ${cmp.cols.map((c) => c.botName).join(' dan ')}`) : `Agen: ${nameOf(botId)}`} · {ROUTE}
+                    {cmp ? (cmp.kind === 'repeat' ? `Ulang ${cmp.cols.length} kali · ${nameOf(botId)}` : `Dua agen: ${cmp.cols.map((c) => c.botName).join(' dan ')}`) : `Pegawai: ${nameOf(botId)}`} · {ROUTE}
                   </span>
                   {!cmp && <OpenInChat botId={botId} sid={seq?.session_id ?? ''} />}
                 </header>
@@ -670,8 +689,8 @@ function LogTable({ rows }: { rows: Evaluation[] }) {
           <option value="">Semua hasil</option>
           {(Object.keys(VERDICT_LABEL) as Verdict[]).map((v) => <option key={v} value={v}>{VERDICT_LABEL[v]}</option>)}
         </select>
-        <select aria-label="Filter agen" value={agent} onChange={(e) => setAgent(e.target.value)}>
-          <option value="">Semua agen</option>
+        <select aria-label="Filter pegawai" value={agent} onChange={(e) => setAgent(e.target.value)}>
+          <option value="">Semua pegawai</option>
           {[...new Set(rows.map((r) => r.bot_id))].map((id) => <option key={id} value={id}>{name(id)}</option>)}
         </select>
         <button className="btn outline" onClick={csv} disabled={!list.length}>Unduh CSV</button>
@@ -679,13 +698,13 @@ function LogTable({ rows }: { rows: Evaluation[] }) {
       </div>
       <div className="table-wrap">
         <table className="plain">
-          <thead><tr><th>Kasus</th><th>Agen</th><th>Tanggal</th><th>Status</th><th className="r">Skor rata-rata</th><th>Rute</th><th>Penilai</th></tr></thead>
+          <thead><tr><th>Kasus</th><th>Pegawai</th><th>Tanggal</th><th>Status</th><th className="r">Skor rata-rata</th><th>Rute</th><th>Penilai</th></tr></thead>
           <tbody>
             {list.map((e) => (
               <Fragment key={e.id}>
               <tr className={VER_ROW}>
                 <td className="num" data-label="Kasus"><b>{e.case_id}</b>{promptChanged(e) && <span className="pill warn tag" title="Pesan berbeda dari teks asli skenario">Diubah</span>}{e.comparison && <span className="pill origin tag">Bandingkan</span>}</td>
-                <td data-label="Agen">{name(e.bot_id)}</td>
+                <td data-label="Pegawai">{name(e.bot_id)}</td>
                 <td className="num" data-label="Tanggal">{new Date(e.created_at * 1000).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                 <td data-label="Status"><span className={`pill ${e.verdict === 'pass' ? 'ok' : e.verdict === 'fail' ? 'bad' : 'warn'}`}>{VERDICT_LABEL[e.verdict]}</span></td>
                 <td className="num r" data-label="Skor rata-rata">{avgOf(e)?.toFixed(1) ?? '–'}</td>

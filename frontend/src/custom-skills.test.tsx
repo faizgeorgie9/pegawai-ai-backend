@@ -139,7 +139,7 @@ describe('CustomSkills package skills', () => {
 
     render(<CustomSkills slug="cs-01-mock" canEdit />)
 
-    expect(await screen.findByRole('heading', { name: 'Keahlian bawaan' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Kemampuan bawaan' })).toBeTruthy()
     // The plain title leads the row; the short plain description follows. Never the raw folder name or SKILL.md prose.
     expect(screen.getByText('Jawab pertanyaan pelanggan')).toBeTruthy()
     expect(screen.getByText('Menjawab pertanyaan pelanggan dari info usaha.')).toBeTruthy()

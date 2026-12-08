@@ -16,7 +16,7 @@ import './pages.css'
 type Filter = 'needs_human' | 'human' | 'all'
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'needs_human', label: 'Perlu manusia' },
-  { id: 'human', label: 'Diambil alih' },
+  { id: 'human', label: 'Ditangani staf' },
   { id: 'all', label: 'Semua' },
 ]
 interface Feed {
@@ -375,7 +375,7 @@ export default function Pelanggan({ id }: { id?: string }) {
         )}
         {current.state === 'human' && (
           <div className="hv-human" role="status">
-            <b>Diambil alih oleh {current.taken_by || 'staf'}.</b>
+            <b>Ditangani oleh {current.taken_by || 'staf'}.</b>
             <p>
               Balas pelanggan lewat WhatsApp Anda. {botName} tidak membalas sampai dikembalikan.
               {current.resume_at ? ` Kembali otomatis pukul ${clock(current.resume_at)}.` : ''}

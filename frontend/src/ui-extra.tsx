@@ -68,7 +68,7 @@ const TOOLSET_TEXT: Record<string, [string, string]> = {
   x_search: ['Pencarian X (Twitter)', 'Mencari kiriman di X.'],
   tts: ['Ubah teks jadi suara', 'Membacakan teks dengan suara.'],
   stt: ['Ubah suara jadi teks', 'Menulis ulang pesan suara.'],
-  skills: ['Keahlian tambahan', 'Panduan kerja khusus yang bisa dipakai pegawai.'],
+  skills: ['Kemampuan tambahan', 'Panduan kerja khusus yang bisa dipakai pegawai.'],
   todo: ['Rencana tugas', 'Menyusun langkah kerja sebelum mengerjakan.'],
   kanban: ['Papan tugas', 'Mengelola tugas di papan Kanban.'],
   memory: ['Ingatan', 'Mengizinkan pegawai mengingat hal penting antar percakapan. Saklar ini hanya menyalakan atau mematikan kemampuan itu; yang sudah diingat tidak dihapus.'],

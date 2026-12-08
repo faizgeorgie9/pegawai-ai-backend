@@ -59,7 +59,7 @@ export function CompareColumns({ cols, live }: { cols: Col[]; live: string }) {
                 <dd className="num">{c.status === 'done' ? c.tokens.toLocaleString('id-ID') : '–'}</dd>
               </dl>
               {c.status === 'pending' && <p className="quiet">Menunggu giliran.</p>}
-              {c.status === 'running' && <p className="draft-text quiet">{live || <ProgressLine label="Agen sedang bekerja" />}</p>}
+              {c.status === 'running' && <p className="draft-text quiet">{live || <ProgressLine label="Pegawai AI sedang bekerja" />}</p>}
               {c.status === 'done' &&
                 (diff && diffs[i] ? (
                   <p className="cmp-text">{diffs[i]!.map((x, j) => (x.k === 'ins' ? <mark key={j}>{x.t} </mark> : x.t + ' '))}</p>
@@ -68,7 +68,7 @@ export function CompareColumns({ cols, live }: { cols: Col[]; live: string }) {
                 ) : (
                   <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{c.text || '(kosong)'}</Markdown></div>
                 ))}
-              {(c.status === 'error' || c.status === 'stopped') && <p className="err-text">{c.status === 'stopped' ? 'Dihentikan.' : c.error || 'Agen belum berhasil menyelesaikan tugas ini.'}</p>}
+              {(c.status === 'error' || c.status === 'stopped') && <p className="err-text">{c.status === 'stopped' ? 'Dihentikan.' : c.error || 'Pegawai AI belum berhasil menyelesaikan tugas ini.'}</p>}
             </div>
           </article>
         ))}
@@ -79,10 +79,10 @@ export function CompareColumns({ cols, live }: { cols: Col[]; live: string }) {
 
 const MODE_LABEL: Record<string, string> = { plain: 'Biasa (plain)', terstruktur: 'Eksperimen terstruktur' }
 const ROWS: { key: keyof RunMeta; label: string }[] = [
-  { key: 'hermes_version', label: 'Versi mesin agen' },
+  { key: 'hermes_version', label: 'Versi mesin pegawai AI' },
   { key: 'model', label: 'Model' },
   { key: 'provider', label: 'Penyedia model' },
-  { key: 'bot_id', label: 'Agen' },
+  { key: 'bot_id', label: 'Pegawai' },
   { key: 'soul_hash', label: 'Hash persona' },
   { key: 'toolsets', label: 'Alat aktif' },
   { key: 'instructions_mode', label: 'Mode instruksi' },

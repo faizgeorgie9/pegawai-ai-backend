@@ -336,8 +336,20 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
     return (
       <section className="convo">
         <div className="page-state">
-          <h1 className="sr">Tim</h1>
-          {loadState === 'loading' ? <p className="quiet">Memuat tim...</p> : loadState === 'error' ? <ErrorLine text="Tim belum bisa dimuat." onRetry={reload} /> : <p className="quiet">Tim tidak ditemukan. Mungkin sudah dihapus.</p>}
+          <h2 className="sr">Grup</h2>
+          {loadState === 'loading' ? (
+            <p className="quiet">Memuat grup...</p>
+          ) : loadState === 'error' ? (
+            <ErrorLine text="Grup belum bisa dimuat." onRetry={reload} />
+          ) : (
+            <div className="empty">
+              <h2>Pilih grup di kiri untuk melihat obrolan.</h2>
+              <p>Kalau grup yang Anda cari sudah tidak ada, pilih grup lain dari daftar.</p>
+              <a className="btn soft" href="#/obrolan/grup">
+                Lihat daftar grup
+              </a>
+            </div>
+          )}
         </div>
       </section>
     )
@@ -345,10 +357,10 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
 
   return (
     <Split panel={<SidePanel scope={{ group_id: id }} version={pv} group={group} members={members} />}>
-    <section className="convo" aria-label={`Tim ${group.name}`}>
+    <section className="convo" aria-label={`Grup ${group.name}`}>
       <header className="convo-head convo-head-chat convo-head-group">
         <button className="btn soft sm rail-open" onClick={onRail}>
-          Daftar tim
+          Daftar grup
         </button>
         <div className="convo-title">
           {renaming !== null ? (
@@ -357,7 +369,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
               autoFocus
               value={renaming}
               maxLength={60}
-              aria-label="Nama tim"
+              aria-label="Nama grup"
               onChange={(e) => setRenaming(e.target.value)}
               onBlur={() => void rename(renaming)}
               onKeyDown={(e) => {
@@ -366,27 +378,31 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
               }}
             />
           ) : (
-            <h1>
-              <button className="title-btn" onClick={() => setRenaming(group.name)} aria-label={`Ubah nama tim ${group.name}`}>
+            <h2>
+              <button className="title-btn" onClick={() => setRenaming(group.name)} aria-label={`Ubah nama grup ${group.name}`}>
                 <span className="title-text">{group.name}</span>
                 <Icon d={PENCIL} size={14} />
               </button>
-            </h1>
+            </h2>
           )}
-          <p title={memberNames}>
+          <p title={`${memberNames || 'Belum ada anggota'}${group.humans.length ? ` + ${group.humans.length} orang` : ''}`}>
             {memberNames || 'Belum ada anggota'}
-            {running ? ' · diskusi berjalan' : ''}
+            {group.humans.length ? ` + ${group.humans.length} orang` : ''}
+            {running ? ' · obrolan grup sedang berjalan' : ''}
           </p>
         </div>
         <span className="avatar-stack" aria-hidden="true">
           {members.slice(0, 6).map((b) => (
             <BotAvatar key={b.id} bot={b} size={28} />
           ))}
+          {group.humans.length > 0 && <span className="avatar-more">+{group.humans.length}</span>}
         </span>
         <span className="convo-extras">
-          <button className="btn soft sm" onClick={() => setDialog({ kind: 'group', id })}>
-            Atur anggota
-          </button>
+          {admin && (
+            <button className="btn soft sm" onClick={() => setDialog({ kind: 'group', id })}>
+              Atur anggota
+            </button>
+          )}
           <PanelButtons />
         </span>
         <span
@@ -401,7 +417,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           <button
             ref={moreBtn}
             className="icon-btn"
-            aria-label={`Menu tim ${group.name}`}
+            aria-label={`Menu grup ${group.name}`}
             aria-haspopup="menu"
             aria-expanded={more}
             onClick={(e) => {
@@ -413,16 +429,18 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           </button>
           {more && (
             <div className="popmenu" role="menu" onClick={(e) => e.stopPropagation()}>
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setMore(false)
-                  setDialog({ kind: 'group', id })
-                }}
-              >
-                <Icon d={PENCIL} />
-                Atur anggota
-              </button>
+              {admin && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMore(false)
+                    setDialog({ kind: 'group', id })
+                  }}
+                >
+                  <Icon d={PENCIL} />
+                  Atur anggota
+                </button>
+              )}
               <div role="none" className="convo-menu-row" onClick={() => setMore(false)}>
                 <PanelButtons />
               </div>
@@ -458,7 +476,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
                 ))}
               </span>
               <h2>Belum ada pesan</h2>
-              <p>Tulis tugas untuk tim ini. Sebut @nama untuk bertanya ke satu anggota.</p>
+              <p>Tulis tugas untuk grup ini. Sebut @nama untuk bertanya ke satu anggota.</p>
             </div>
           )}
           {msgs.filter((m) => !pending.includes(m.id)).map((m) => (
@@ -501,11 +519,14 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           <p className="problem-bar" role="alert">
             {problem.text}
             {problem.upgrade && (
-              <button className="btn link" onClick={() => setDialog({ kind: 'plan' })}>
-                Lihat paket
-              </button>
+              <a className="btn link" href="#/pengaturan/paket">
+                Ajukan naik paket
+              </a>
             )}
           </p>
+        )}
+        {group.mention_only && !running && members.length > 0 && (
+          <p className="mention-note">Pegawai AI menjawab hanya jika disebut namanya, misalnya @{members[0].name.split(' ')[0]}.</p>
         )}
         <form
           className="composer"
@@ -515,7 +536,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           }}
         >
           {options.length > 0 && (
-            <ul className="mention" role="listbox" aria-label="Anggota tim">
+            <ul className="mention" role="listbox" aria-label="Anggota grup">
               {options.map((b, i) => (
                 <li key={b.id} role="option" aria-selected={i === pick}>
                   <button type="button" className="mention-row" data-on={i === pick || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(b)}>
@@ -530,14 +551,22 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           <KbTrayView kb={kb} />
           {kbBusy && <KbLines busy />}
           <label className="sr" htmlFor="gmsg">
-            Pesan untuk tim {group.name}
+            Pesan untuk Grup {group.name}
           </label>
           <textarea
             id="gmsg"
             ref={box}
             rows={1}
             value={draft}
-            placeholder={running ? RUNNING_PLACEHOLDER : phone ? 'Tulis tugas untuk tim, atau @nama' : 'Tulis pesan. Ketik @ untuk menyebut anggota.'}
+            placeholder={
+              running
+                ? RUNNING_PLACEHOLDER
+                : group?.mention_only
+                  ? 'Tulis pesan untuk rekan kerja, atau @nama pegawai AI agar ia ikut menjawab.'
+                  : phone
+                    ? 'Tulis tugas untuk grup, atau @nama'
+                    : 'Tulis pesan. Ketik @ untuk menyebut anggota.'
+            }
             onChange={(e) => {
               setDraft(e.target.value)
               track(e.target)
@@ -584,7 +613,9 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           </div>
         </form>
         <p className="composer-note">
-          {running ? RUNNING_HINT : 'Enter untuk kirim, Shift+Enter untuk baris baru.'} {admin && <a href="#/marketing">Pakai formulir brief</a>}
+          {running ? RUNNING_HINT : admin ? 'Enter untuk kirim, Shift+Enter untuk baris baru.' : ''}{' '}
+          {!admin && <>Percakapan ini dapat dilihat pemilik usaha. </>}
+          {admin && <a href="#/marketing">Pakai formulir brief</a>}
         </p>
       </div>
     </section>
@@ -598,6 +629,7 @@ function GroupBubble({ m, members, bot, queued, thought, onPlanState }: { m: Gro
     const clean = cleanTaskText(m.text)
     return (
       <div className="msg user">
+        {m.sender && <p className="gmsg-sender">{m.sender}</p>}
         <p>{clean}</p>
         {queued && <span className="pending-tag">Menunggu giliran, dikirim setelah semua anggota selesai menjawab</span>}
         {clean.trim() && !isTaskPrompt(m.text) && (
@@ -653,9 +685,15 @@ function GroupBubble({ m, members, bot, queued, thought, onPlanState }: { m: Gro
   )
 }
 
+// The group engine's "nothing to add" reply ([SILENT], see groups.SILENT): protocol, never words on screen.
+const SILENT_MARKER = '[SILENT]'
+
 function LiveBubble({ t, bot }: { t: Turn; bot?: Bot }) {
-  const sm = useSmoothText(t.text, true)
-  const waiting = !t.text
+  const raw = t.text.trim()
+  const text = SILENT_MARKER.startsWith(raw) ? '' : raw.split(SILENT_MARKER).join('').trim()
+  const sm = useSmoothText(text, true)
+  if (raw && !text) return null // this bot is deciding to stay silent: no bubble, no typing state
+  const waiting = !text
   return (
     <div className="msg bot gmsg" style={{ ['--bot' as string]: botColor(bot) }}>
       <BotAvatar bot={bot ?? { name: '?', color: '' }} size={32} />

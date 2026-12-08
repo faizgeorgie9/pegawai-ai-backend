@@ -184,7 +184,7 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
     {list && builtin.length > 0 && (
       <section className="cs-sec cs-builtin" aria-labelledby="cs-builtin-h">
         <header className="cs-head">
-          <h3 id="cs-builtin-h">Keahlian bawaan</h3>
+          <h3 id="cs-builtin-h">Kemampuan bawaan</h3>
           <span className="pill plain">Dari paket pegawai</span>
         </header>
         <p className="quiet cs-intro">Sudah terpasang dan langsung dipakai. Bisa dilihat, tidak bisa diubah.</p>
@@ -193,12 +193,13 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
             <li key={s.name} className="cs-row">
               <span className="pill ok">Aktif</span>
               <div className="cs-txt">
-                <p className="cs-title clamp2">{s.title || humanName(s.name)}</p>
+                <p className="cs-title clamp2" title={admin ? s.name : undefined}>
+                  {s.title || humanName(s.name)}
+                </p>
                 {s.description && <p className="cs-desc clamp2">{s.description}</p>}
                 <p className="cs-meta">
                   <span className="pill plain">Bawaan</span>
                   <span>Tidak bisa diubah</span>
-                  {admin && <span className="admin-tag">{s.name}</span>}
                 </p>
               </div>
               <div className="cs-acts">

@@ -3024,14 +3024,14 @@ export const PACKAGE_PROFILE_FIELDS = [
     "key": "industry",
     "label": "Bidang usaha",
     "help": "Jenis usaha Anda, misalnya fashion, kuliner, atau jasa.",
-    "required": true,
+    "required": false,
     "default": ""
   },
   {
     "key": "business_description",
     "label": "Tentang usaha",
     "help": "Jelaskan singkat produk atau jasa yang Anda jual.",
-    "required": true,
+    "required": false,
     "default": ""
   },
   {
@@ -3073,14 +3073,14 @@ export const PACKAGE_PROFILE_FIELDS = [
     "key": "jam_operasional",
     "label": "Jam operasional",
     "help": "Hari dan jam usaha Anda buka.",
-    "required": true,
+    "required": false,
     "default": ""
   },
   {
     "key": "kontak_eskalasi",
-    "label": "Kontak eskalasi",
-    "help": "Nomor atau email yang dihubungi saat butuh keputusan Anda.",
-    "required": true,
+    "label": "Nomor atau email yang boleh diberikan pegawai saat perlu keputusan Anda",
+    "help": "Kosongkan untuk memakai email akun Anda.",
+    "required": false,
     "default": ""
   },
   {

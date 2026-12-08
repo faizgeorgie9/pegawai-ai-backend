@@ -385,27 +385,29 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
 
   return (
     <Split panel={<SidePanel scope={sid ? { session_id: sid } : null} version={pv} bot={bot} />}>
-    <section className="convo" aria-label={`Percakapan dengan ${bot.name}`}>
+    <section className="convo" aria-label={`Obrolan dengan ${bot.name}`}>
       <header className="convo-head convo-head-chat" style={{ ['--bot' as string]: botColor(bot) }}>
         <button className="btn soft sm rail-open" onClick={onRail}>
           Riwayat
         </button>
         <BotAvatar bot={bot} size={36} />
         <div className="convo-title">
-          <h1>{bot.name}</h1>
+          <h2>{bot.name}</h2>
           <p title={statusText(bot)}>
             {roleLabel(bot.role)}
             {admin && active?.model && active.messageCount !== -1 ? ` · ${active.model}` : ''}
           </p>
         </div>
-        <span className="convo-extras">
-          <button className="btn soft sm" title="Atur pegawai" onClick={() => setDialog({ kind: 'edit', bot })}>
-            Atur
-          </button>
-        </span>
+        {admin && (
+          <span className="convo-extras">
+            <button className="btn soft sm" title="Atur pegawai" onClick={() => setDialog({ kind: 'edit', bot })}>
+              Atur
+            </button>
+          </span>
+        )}
         {!wide && (
           <button className="btn soft sm convo-new" title="Mulai percakapan baru, riwayat lama tetap ada" onClick={() => go(botPath(bot.id))}>
-            Percakapan baru
+            Obrolan baru
           </button>
         )}
         <span className="convo-extras">
@@ -439,16 +441,18 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
           </button>
           {more && (
             <div className="popmenu" role="menu" onClick={(e) => e.stopPropagation()}>
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setMore(false)
-                  setDialog({ kind: 'edit', bot })
-                }}
-              >
-                <Icon d={PENCIL} />
-                Atur pegawai
-              </button>
+              {admin && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMore(false)
+                    setDialog({ kind: 'edit', bot })
+                  }}
+                >
+                  <Icon d={PENCIL} />
+                  Atur pegawai
+                </button>
+              )}
               <button role="menuitemcheckbox" aria-checked={showThink} onClick={toggleThink}>
                 Lihat proses kerja{showThink ? ': nyala' : ': mati'}
               </button>
@@ -473,9 +477,9 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
           {!loading && messages.length === 0 && (
             <div className="empty">
               <BotAvatar bot={bot} size={56} />
-              <h2>{sid && !problem ? 'Percakapan kosong' : `Mulai percakapan baru dengan ${bot.name}`}</h2>
+              <h2>{sid && !problem ? 'Obrolan kosong' : `Mulai obrolan baru dengan ${bot.name}`}</h2>
               <p>
-                {roleLabel(bot.role)}. Tulis pesan di bawah; {bot.name} melanjutkan percakapan ini sampai Anda memilih Percakapan baru.
+                {roleLabel(bot.role)}. Tulis pesan di bawah; {bot.name} melanjutkan obrolan ini sampai Anda memilih Obrolan baru.
               </p>
               {sessions.length > 0 && (
                 <p className="quiet small">
@@ -485,14 +489,14 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
                   </button>
                 </p>
               )}
-              {admin && bot.team === 'marketing' && (
+              {sessions.length === 0 && admin && bot.team === 'marketing' && (
                 <a className="empty-link" href="#/marketing">
-                  Butuh alur brief → konten? Buka Marketing
+                  Perlu dibuatkan konten? Minta konten
                 </a>
               )}
-              {admin && bot.team === 'customer_support' && (
-                <a className="empty-link" href="#/cs">
-                  Butuh simulasi pelanggan? Buka Customer Service
+              {sessions.length === 0 && admin && bot.team === 'customer_support' && (
+                <a className="empty-link" href="#/alat-admin/cs">
+                  Coba jawaban pelanggan
                 </a>
               )}
             </div>
@@ -544,9 +548,9 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
           <p className="problem-bar" role="alert">
             {problem.text}
             {problem.upgrade && (
-              <button className="btn link" onClick={() => setDialog({ kind: 'plan' })}>
-                Lihat paket
-              </button>
+              <a className="btn link" href="#/pengaturan/paket">
+                Ajukan naik paket
+              </a>
             )}
           </p>
         )}
@@ -559,6 +563,11 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
           onSteer={steerText}
           onStop={() => void stopRun()}
         />
+        {!admin && (
+          <p className="composer-note privacy-note" role="note">
+            Percakapan ini dapat dilihat pemilik usaha.
+          </p>
+        )}
       </div>
     </section>
     </Split>

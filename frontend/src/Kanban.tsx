@@ -5,8 +5,9 @@ import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
 import TaskPanel from './TaskPanel'
 import type { Ask } from './TaskPanel'
-import { BotAvatar, DOTS, Dialog, ErrorLine, Icon } from './ui'
+import { BotAvatar, DOTS, Dialog, ErrorLine, Icon, taskLine } from './ui'
 import { Empty, Loading } from './ui-basic'
+import { useRp } from './rupiah'
 import './pages.css'
 import './workspace.css'
 // No AI employee yet: one sentence and the way forward instead of an empty picker (P1-06).
@@ -29,11 +30,19 @@ function NoBots() {
 
 
 const COLUMN_EMPTY: Record<string, string> = {
-  queue: 'Belum ada yang antre.',
+  queue: 'Belum ada yang menunggu.',
   running: 'Tidak ada yang sedang dikerjakan.',
-  needs_you: 'Tidak ada yang perlu Anda putuskan.',
+  needs_you: 'Tidak ada yang menunggu Anda.',
   done: 'Belum ada pekerjaan yang selesai.',
   archived: 'Arsip masih kosong.',
+}
+// The board's own words, whatever label the BFF sent (it still says "Antre"/"Dikerjakan").
+const COLUMN_LABEL: Record<string, string> = {
+  queue: 'Menunggu',
+  running: 'Sedang dikerjakan',
+  needs_you: 'Menunggu Anda',
+  done: 'Selesai',
+  archived: 'Arsip',
 }
 // The BFF's hint text still says "Agen"; the board speaks about pegawai.
 const COLUMN_HINT: Record<string, string> = {
@@ -60,13 +69,14 @@ const STATUS_ID: Record<string, string> = {
   todo: 'Belum mulai',
   scheduled: 'Terjadwal',
   queued: 'Menunggu',
-  running: 'Berjalan',
-  needs_you: 'Perlu Anda',
+  running: 'Sedang dikerjakan',
+  needs_you: 'Menunggu Anda',
+  review: 'Perlu disetujui',
   done: 'Selesai',
   failed: 'Gagal',
   cancelled: 'Dibatalkan',
   paused: 'Dijeda',
-  blocked: 'Terhambat',
+  blocked: 'Butuh jawaban Anda',
 }
 
 const DRAGGABLE = ['needs_you', 'done'] // a plan is never dragged: it is approved, revised or cancelled
@@ -86,6 +96,7 @@ function useNarrow() {
 }
 
 function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Promise<unknown>) => Promise<void>; open: Open }) {
+  const rp = useRp()
   const admin = useAdminMode()
   const [menu, setMenu] = useState(false)
   const [pos, setPos] = useState<{ top?: number | 'auto'; bottom?: number | 'auto'; right: number } | null>(null)
@@ -109,7 +120,8 @@ function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Pro
     else void act(() => api.taskVerb(c.id, a.id))
   }
   const tone = c.outcome === 'failed' ? 'bad' : 'plain'
-  const drag = DRAGGABLE.includes(c.column) && c.kind !== 'plan'
+  // Moving a task (drag, "Kerjakan sekarang", "Setujui") changes it: the owner's call. Employees read the card.
+  const drag = admin && DRAGGABLE.includes(c.column) && c.kind !== 'plan'
   // One stripe, one meaning: only a task marked important gets it (failed cases already carry the "Gagal" pill).
   return (
     <li
@@ -134,22 +146,22 @@ function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Pro
             </span>
           )}
         </span>
-        <span className={`kc-note ${c.column === 'needs_you' ? 'wait' : ''}`}>{c.line.replace(/\bAgen\b/g, 'Pegawai')}</span>
+        <span className={`kc-note ${c.column === 'needs_you' ? 'wait' : ''}`}>{taskLine(c.line).replace(/\bAgen\b/g, 'Pegawai')}</span>
         {(c.priority > 0 || c.outcome === 'failed' || c.outcome === 'cancelled' || admin) && (
           <span className="kc-foot">
             {c.priority > 0 && <span className="pill warn cls">Penting</span>}
             {c.outcome && c.outcome !== 'ok' && <span className={`pill ${tone} cls`}>{c.outcome === 'failed' ? 'Gagal' : 'Dibatalkan'}</span>}
-            {admin && <span className="pill plain cls">{STATUS_ID[c.status] ?? c.status}</span>}
+            {admin && c.status !== 'scheduled' && <span className="pill plain cls">{STATUS_ID[c.status] ?? 'Menunggu'}</span>}
             {admin && c.cost && (
               <span className="kc-cost num">
-                {c.cost.label}
+                {rp(c.cost.usd)}
                 {c.estimated ? ' (perkiraan)' : ''}
               </span>
             )}
           </span>
         )}
       </button>
-      {(c.primary || c.more.length > 0) && (
+      {admin && (c.primary || c.more.length > 0) && (
         <div className="kc-act">
           {c.primary && (
             <button type="button" className="btn soft sm" onClick={() => go(c.primary!)}>
@@ -257,7 +269,7 @@ function QuickAdd({ agent, onAdded }: { agent: string; onAdded: () => void }) {
         disabled={!title.trim() || !target || busy}
         title={!title.trim() ? 'Tulis tugasnya dulu' : !target ? 'Pilih pegawai dulu' : undefined}
       >
-        {busy ? 'Menambah...' : 'Tambah'}
+        {busy ? 'Menambah...' : 'Tambah tugas'}
       </button>
       <button type="button" className="btn link sm tq-toggle" aria-expanded={opts} aria-controls="tq-opts" onClick={() => setOpts((v) => !v)}>
         {toggle}
@@ -273,7 +285,7 @@ function QuickAdd({ agent, onAdded }: { agent: string; onAdded: () => void }) {
             ))}
           </optgroup>
           {groups.length > 0 && (
-            <optgroup label="Tim">
+            <optgroup label="Grup">
               {groups.map((g) => (
                 <option key={g.id} value={`group:${g.id}`}>
                   {g.name}
@@ -311,7 +323,7 @@ function QuickAdd({ agent, onAdded }: { agent: string; onAdded: () => void }) {
               setAt(nextHour())
             }}
           >
-            Jadwalkan
+            Atur jadwal
           </button>
         )}
       </div>
@@ -399,7 +411,7 @@ function NewSchedule({ onClose }: { onClose: (created: boolean) => void }) {
               ))}
             </optgroup>
             {groups.length > 0 && (
-              <optgroup label="Tim">
+              <optgroup label="Grup">
                 {groups.map((g) => (
                   <option key={g.id} value={`group:${g.id}`}>
                     {g.name}
@@ -501,6 +513,7 @@ function RecurringList({ list, ask, act }: { list: Schedule[]; ask: Ask; act: (f
 }
 
 export default function Kanban() {
+  const admin = useIsAdmin()
   const { bots, groups, runs, loadState } = useData()
   const [agent, setAgent] = useState('')
   const [group, setGroup] = useState('')
@@ -592,11 +605,11 @@ export default function Kanban() {
     <section className="page kanban" aria-labelledby="kb-h">
       <header className="page-head head-inline">
         <div>
-          <h1 id="kb-h">Jadwal &amp; tugas</h1>
-          <p className="quiet">Beri tugas ke pegawai AI Anda dan pantau sampai selesai.</p>
+          <h1 id="kb-h">Tugas</h1>
+          <p className="quiet">Beri tugas, atur jadwal, dan pantau sampai selesai.</p>
         </div>
         <div className="filters">
-          {canAssign && (
+          {canAssign && admin && (
             <button
               type="button"
               className="btn outline"
@@ -626,9 +639,9 @@ export default function Kanban() {
             </select>
           </label>
           <label className="field inline">
-            <span>Tim</span>
+            <span>Grup</span>
             <select value={group} onChange={(e) => setGroup(e.target.value)}>
-              <option value="">Semua tim</option>
+              <option value="">Semua grup</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -651,13 +664,20 @@ export default function Kanban() {
         </p>
       )}
       {problem && <ErrorLine text={problem} />}
-      {!archived && <QuickAdd agent={agent} onAdded={() => load(true)} />}
+      {!archived &&
+        (admin ? (
+          <QuickAdd agent={agent} onAdded={() => load(true)} />
+        ) : (
+          <p className="quiet small ro-note" role="note">
+            Hanya pemilik atau admin usaha yang dapat menambah tugas dan jadwal. Anda dapat membuka tugas untuk membaca hasilnya dan menulis catatan.
+          </p>
+        ))}
       {creating && (
         <NewSchedule
           onClose={(created) => {
             setCreating(false)
             if (created) {
-              setNotice('Tugas berulang dibuat. Tugas untuk beberapa hari ke depan muncul di Antre.')
+              setNotice('Tugas berulang dibuat. Tugas untuk beberapa hari ke depan muncul di Menunggu.')
               load(true)
             }
           }}
@@ -700,6 +720,23 @@ export default function Kanban() {
       )}
       {state === 'error' && <ErrorLine text={error} onRetry={() => load()} />}
       {state === 'ok' && archived && total === 0 && <Empty title="Arsip kosong">Tugas yang diarsipkan atau dibatalkan muncul di sini.</Empty>}
+      {state === 'ok' && !archived && total === 0 && (
+        <div className="empty-box kb-empty-board">
+          <h2>{admin ? 'Belum ada tugas' : 'Belum ada pekerjaan untuk Anda.'}</h2>
+          <p className="quiet">
+            {admin ? 'Tulis tugas pertama di kolom atas, atau minta pegawai AI mengerjakan sesuatu dari Beranda.' : 'Obrolan terakhir ada di bawah. Pemilik atau admin yang menambah tugas.'}
+          </p>
+          {admin ? (
+            <button type="button" className="btn primary" onClick={() => document.querySelector<HTMLInputElement>('.tq-title')?.focus()}>
+              Tambah tugas
+            </button>
+          ) : (
+            <a className="btn soft" href="#/obrolan">
+              Buka Obrolan
+            </a>
+          )}
+        </div>
+      )}
       {state === 'ok' && narrow && !archived && (
         <div
           className="tabs kb-tabs"
@@ -731,12 +768,12 @@ export default function Kanban() {
                 setTabCol(c.id)
               }}
             >
-              {c.label} <b className={'num' + (c.id === 'needs_you' && c.total > 0 ? ' pill warn' : '')}>{c.total}</b>
+              {COLUMN_LABEL[c.id] ?? c.label} <b className={'num' + (c.id === 'needs_you' && c.total > 0 ? ' pill warn' : '')}>{c.total}</b>
             </button>
           ))}
         </div>
       )}
-      {state === 'ok' && !(archived && total === 0) && (
+      {state === 'ok' && total > 0 && (
         <div className="kb-grid" data-one={archived || undefined}>
           {columns.map((c) => (
             <section
@@ -764,7 +801,7 @@ export default function Kanban() {
             >
               <header>
                 <h2 id={`kb-${c.id}`} title={COLUMN_HINT[c.id] ?? c.hint} style={{ color: 'var(--text)' }}>
-                  {c.label} <b className="num">{c.total}</b>
+                  {COLUMN_LABEL[c.id] ?? c.label} <b className="num">{c.total}</b>
                   <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: COLUMN_DOT[c.id], flex: 'none' }} />
                 </h2>
                 <p className="sr kb-hint">{COLUMN_HINT[c.id] ?? c.hint}</p>

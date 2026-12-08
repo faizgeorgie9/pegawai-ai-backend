@@ -69,7 +69,7 @@ test('Escape di pratinjau gambar hanya menutup pratinjau, panel tugas dan catata
   await page.route(`**/bff/api/tasks/${ID}`, (route) => route.fulfill({ json: detail }))
 
   await open(page, '/#/kanban')
-  await expect(page.getByRole('heading', { name: 'Jadwal & tugas' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Tugas' })).toBeVisible({ timeout: 20_000 })
 
   await page.locator('.kcard').filter({ hasText: 'Buat poster promo' }).locator('.kc-link').click()
   const panel = page.locator('dialog.dlg')

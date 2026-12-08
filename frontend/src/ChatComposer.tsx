@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { Ref } from 'react'
+import { useAdminMode } from './adminMode'
 import { KbAttach, KbTrayView, useKbTray } from './kb-ui'
 import { RUNNING_HINT, RUNNING_PLACEHOLDER, STEER_KEY, STEER_TIP, isSteerKey } from './composerKeys'
 
@@ -31,6 +32,8 @@ export function ChatComposer({
   const [draft, setDraft] = useState('')
   const kb = useKbTray(draft)
   const box = useRef<HTMLTextAreaElement>(null)
+  // The keyboard hint is agent-mode detail; an employee's screen keeps only the box and the privacy line.
+  const admin = useAdminMode()
 
   useEffect(() => {
     const el = box.current
@@ -110,7 +113,7 @@ export function ChatComposer({
           </button>
         </div>
       </form>
-      <p className="composer-note">{running ? RUNNING_HINT : 'Enter untuk kirim, Shift+Enter untuk baris baru.'}</p>
+      {(running || admin) && <p className="composer-note">{running ? RUNNING_HINT : 'Enter untuk kirim, Shift+Enter untuk baris baru.'}</p>}
     </>
   )
 }

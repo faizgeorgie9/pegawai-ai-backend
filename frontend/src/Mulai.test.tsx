@@ -37,6 +37,7 @@ vi.mock('./data', () => ({
   useData: () => ({
     bots: [] as Bot[],
     me: { limits: { max_bots: 10 } } as unknown as Me,
+    settings: { company_name: 'Colorbox', language: 'id', timezone: 'Asia/Jakarta', notify: { done: true, failed: true, input: true } },
     setDialog: h.setDialog,
     flash: h.flash,
     refreshBots: h.refreshBots,
@@ -95,8 +96,28 @@ const bot = (id: string, name: string, role: string, team: string): Bot => ({
   template_code: '',
 })
 
+// Node 26's global shadows jsdom's storage; the components read the bare global, so give it a real one.
+function memoryStorage() {
+  const m = new Map<string, string>()
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+    clear: () => m.clear(),
+    key: (i: number) => [...m.keys()][i] ?? null,
+    get length() {
+      return m.size
+    },
+  }
+}
+
+// The auto-start flag is keyed by the session token's subject; a throwaway JWT is enough for a UI preference.
+const tokenFor = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.s`
+
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubGlobal('localStorage', memoryStorage())
+  history.replaceState(null, '', '/')
   h.businessProfile.mockResolvedValue({ values: {}, fields: [], complete: true })
   h.templates.mockResolvedValue([
     template('rian', 'Rian', 'Copywriting Specialist', 'marketing'),
@@ -168,5 +189,49 @@ describe('Mulai onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buat 1 pegawai' }))
     expect(await screen.findByRole('heading', { name: 'Tim Anda siap' })).toBeTruthy()
     expect((h.createBot.mock.calls[0][0] as { values?: Record<string, string> }).values).toEqual({ kanal_pelanggan: 'Instagram' })
+  })
+
+  it('creates only the ticked employees, with the renamed one', async () => {
+    render(<Mulai />)
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: /Fashion dan pakaian/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }))
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^Penulis naskah dan caption/ }))
+    fireEvent.change(screen.getByLabelText('Nama untuk Perancang visual'), { target: { value: 'Rina Visual' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Buat 2 pegawai' }))
+
+    expect(await screen.findByRole('heading', { name: 'Tim Anda siap' })).toBeTruthy()
+    expect(h.createBot.mock.calls.map((call) => (call[0] as { name: string }).name)).toEqual(['Rina Visual', 'Siti'])
+  })
+
+  it('refuses a name without letters or longer than 40 and sends nothing', async () => {
+    render(<Mulai />)
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: /Fashion dan pakaian/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }))
+    const name = await screen.findByLabelText('Nama untuk Penulis naskah dan caption')
+
+    fireEvent.change(name, { target: { value: '123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Buat 3 pegawai' }))
+    expect(await screen.findByText('Nama harus memuat huruf.')).toBeTruthy()
+
+    fireEvent.change(name, { target: { value: 'A'.repeat(41) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Buat 3 pegawai' }))
+    expect(await screen.findByText('Nama maksimal 40 karakter.')).toBeTruthy()
+    expect(h.createBot).not.toHaveBeenCalled()
+  })
+
+  it('remembers "Lewati, saya tambah sendiri" for this account', async () => {
+    localStorage.setItem('pegawai_ai_token', tokenFor('u7'))
+    render(<Mulai />)
+    await flush()
+
+    const skip = screen.getByRole('link', { name: 'Lewati, saya tambah sendiri' })
+    expect(skip.getAttribute('href')).toBe('#/')
+    fireEvent.click(skip)
+    expect(localStorage.getItem('pegawai.mulai.selesai.u7')).toBe('1')
   })
 })

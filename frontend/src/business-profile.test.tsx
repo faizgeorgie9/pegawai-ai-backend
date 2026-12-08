@@ -67,4 +67,27 @@ describe('BusinessProfileForm', () => {
     expect(h.saveBusinessProfile).toHaveBeenCalledWith({ brand_name: 'Colorbox', industry: 'Fashion', tone_preference: 'Sopan' })
     expect(screen.getByText('Tersimpan')).toBeTruthy()
   })
+
+  it('asks only Nama usaha and the optional contact in onboarding, with the company name prefilled', async () => {
+    const longContact = 'Nomor atau email yang boleh diberikan pegawai saat perlu keputusan Anda'
+    h.businessProfile.mockResolvedValue({
+      values: { brand_name: '', kontak_eskalasi: 'pemilik@toko.id', tone_preference: 'Sopan' },
+      fields: [
+        { key: 'brand_name', label: 'Nama usaha', help: '', required: true, default: '' },
+        { key: 'industry', label: 'Bidang usaha', help: '', required: false, default: '' },
+        { key: 'kontak_eskalasi', label: longContact, help: '', required: false, default: '' },
+      ],
+      complete: false,
+    })
+
+    render(<BusinessProfileForm light brandPrefill="Toko Laras" submitLabel="Simpan dan lanjut" />)
+    expect(await screen.findByDisplayValue('Toko Laras')).toBeTruthy()
+    expect(screen.getByLabelText(new RegExp(longContact))).toBeTruthy()
+    expect(screen.queryByLabelText(/Bidang usaha/)).toBeNull()
+    expect(screen.queryByText('Isian tambahan (opsional)')).toBeNull()
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Simpan dan lanjut' }).closest('form')!)
+    await flush()
+    expect(h.saveBusinessProfile).toHaveBeenCalledWith(expect.objectContaining({ brand_name: 'Toko Laras' }))
+  })
 })

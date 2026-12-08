@@ -113,8 +113,9 @@ async function realCall<T>(method: string, path: string, body?: unknown, signal?
     }
     const msg = typeof j.error === 'string' && j.error ? j.error : fallbackMessage(res.status)
     if (res.status === 401 && !AUTH_ENTRY[path]) endSession(token)
-    // 402 = plan limit reached. The BFF message says which limit; the plan UI is hidden, so never offer an upgrade button.
-    throw new ApiError(msg, res.status, res.status !== 402 && j.upgrade === true)
+    // 402 = a plan limit reached (allowance spent, or seats full). The message says which; the app
+    // offers "Ajukan naik paket" to Pengaturan > Paket & pemakaian.
+    throw new ApiError(msg, res.status, j.upgrade === true)
   }
   if (res.status === 204) return undefined as T
   try {
@@ -195,10 +196,6 @@ export interface ModelCatalog {
     own?: boolean // true when the provider comes from the user's own key (contract gap G7)
     models_info?: { id: string; label?: string; tier?: 'hemat' | 'seimbang' | 'teliti' }[]
   }[]
-}
-export interface Security {
-  deny: string[]
-  bots: { bot_id: string; name: string; ok: boolean; blocked: string[]; approvals: string | null }[]
 }
 export interface KnowledgeInfo {
   retention_days: number
@@ -414,16 +411,132 @@ export interface Plan extends Limits {
   id: string
   name: string
   price: string
+  max_members: number
 }
 export interface Me {
   plan: { id: string; name: string }
-  limits: Limits
-  usage: { tokens_month: number; bots: number; groups: number; active_runs: number } & LimitInfo
+  limits: Limits & { max_members: number }
+  usage: { tokens_month: number; bots: number; groups: number; active_runs: number; members: number; period_end: string } & LimitInfo
+  user: { id: string; name: string; email: string; role: string; can_manage: boolean; workspace_id: string | null; workspace_name: string; colorbox: boolean; platform_admin: boolean }
+  seats: Seats
+}
+// Plans have seats: a workspace may hold `max` active people. `contact` is shown when it is full.
+export interface Seats {
+  used: number
+  max: number
+  plan: string
+  contact: string
+  full: boolean
+}
+// ---- package requests ("Permintaan paket") ----
+// An owner asks for a package; the platform team (config.PLATFORM_ADMIN_EMAILS) approves or rejects it.
+// A downgrade carries the release it first made room with, applied only on approval.
+export type PlanRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+export interface PlanRef {
+  id: string
+  name: string
+}
+export interface ReleasedItem {
+  id: string
+  name: string
+}
+export interface PlanRelease {
+  bots: ReleasedItem[]
+  groups: ReleasedItem[]
+  members: ReleasedItem[]
+}
+export interface PlanRequest {
+  id: string
+  status: PlanRequestStatus
+  status_label: string
+  from: PlanRef
+  to: PlanRef
+  created_at: string | null
+  decided_at: string | null
+  note: string
+  release: PlanRelease
+  business: string
+}
+export interface PlanNeed {
+  used: number
+  limit: number
+  release: number
+}
+export interface PlanChoice {
+  id: string
+  name: string
+  role?: string
+  email?: string
+}
+export interface PlanOptions {
+  plan: PlanRef
+  plans: Plan[]
+  usage: { bots: number; groups: number; members: number }
+  items: { bots: PlanChoice[]; groups: PlanChoice[]; members: PlanChoice[] }
+  pending: PlanRequest | null
+  requests: PlanRequest[]
+  contact: string
+}
+export interface ArchivedView {
+  plan: PlanRef
+  usage: { bots: number; groups: number; members: number }
+  limits: { bots: number; groups: number; members: number }
+  can: { bots: boolean; groups: boolean; members: boolean }
+  bots: (ReleasedItem & { role: string; archived_at: string | null })[]
+  groups: (ReleasedItem & { archived_at: string | null })[]
+  members: (ReleasedItem & { email: string })[]
+}
+export interface WorkspaceMember {
+  id: string
+  name: string
+  email: string
+  role: string
+  role_label: 'Pemilik' | 'Admin' | 'Karyawan'
+  is_owner: boolean
+  is_active: boolean
+  must_change_password: boolean
+  created_at: string | null
+}
+export interface WorkspaceInfo {
+  workspace: { id: string | null; name: string }
+  members: WorkspaceMember[]
+  seats: Seats
+}
+// An invite link: one email, one role, single use, seven days. Pending invites hold a seat.
+export type InviteStatus = 'waiting' | 'joined' | 'expired' | 'cancelled'
+export interface WorkspaceInvite {
+  id: string
+  email: string
+  role: string
+  role_label: 'Pemilik' | 'Admin' | 'Karyawan'
+  status: InviteStatus
+  status_label: string
+  created_at: string | null
+  expires_at: string | null
+  joined_name: string
+  joined_email: string
+  joined_at: string | null
+}
+// What #/undangan/<token> asks the public endpoint before signing in.
+export interface InvitePreview {
+  ok: boolean
+  reason?: string
+  message?: string
+  invitation?: {
+    business: string
+    email: string
+    role: string
+    role_label: string
+    expires_at: string | null
+    email_taken: boolean
+  }
 }
 export interface Group {
   id: string
   name: string
   members: string[]
+  humans: { id: string; name: string; role_label: string }[]
+  mention_only: boolean
   running: boolean
 }
 export interface GroupMsg {
@@ -434,6 +547,7 @@ export interface GroupMsg {
   text: string
   run_id: string
   created_at: number
+  sender?: string // the person who wrote a human message (groups can hold colleagues, not only the owner)
   plan?: ContentPlan // the message ends with a valid content plan (the BFF validated it): shown as an approval card
   task?: { id: string; title: string } // the agent's run made or worked on this task (chip "Tugas: ..." to the board)
   to_bot_ids?: string[] // K4; undefined = BFF belum mengirim (layar menebak dari @nama seperti sekarang), [] = tidak ada tujuan
@@ -1058,20 +1172,130 @@ const toPlan = (r: Raw): Plan => ({
   name: asStr(r.name, asStr(r.id)),
   price: asStr(r.price_label ?? r.price),
   ...toLimits(r.limits ?? r),
+  max_members: asNum(r.max_members, asNum((r.limits as Raw)?.max_members ?? r.max_bots)),
 })
+const toSeats = (r: Raw | undefined): Seats => ({
+  used: asNum(r?.used),
+  max: asNum(r?.max),
+  plan: asStr(r?.plan),
+  contact: asStr(r?.contact, 'admin@pegawai.ai'),
+  full: r?.full === true,
+})
+const toPlanRef = (r: Raw | undefined): PlanRef => ({ id: asStr(r?.id), name: asStr(r?.name, asStr(r?.id)) })
+const toReleased = (x: unknown): ReleasedItem => ({ id: asStr((x as Raw)?.id), name: asStr((x as Raw)?.name) })
+const toRelease = (r: Raw | undefined): PlanRelease => ({
+  bots: list(r?.bots).map(toReleased),
+  groups: list(r?.groups).map(toReleased),
+  members: list(r?.members).map(toReleased),
+})
+const PLAN_REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const
+const toPlanRequest = (r: Raw): PlanRequest => {
+  const status = PLAN_REQUEST_STATUSES.find((x) => x === r.status) ?? 'pending'
+  return {
+    id: asStr(r.id),
+    status,
+    status_label: asStr(r.status_label),
+    from: toPlanRef(r.from),
+    to: toPlanRef(r.to),
+    created_at: r.created_at ? asStr(r.created_at) : null,
+    decided_at: r.decided_at ? asStr(r.decided_at) : null,
+    note: asStr(r.note),
+    release: toRelease(r.release as Raw | undefined),
+    business: asStr(r.business),
+  }
+}
+const toPlanOptions = (r: Raw): PlanOptions => {
+  const items = (r.items as Raw) ?? {}
+  const usage = (r.usage as Raw) ?? {}
+  return {
+    plan: toPlanRef(r.plan),
+    plans: list(r.plans).map(toPlan),
+    usage: { bots: asNum(usage.bots), groups: asNum(usage.groups), members: asNum(usage.members) },
+    items: {
+      bots: list(items.bots).map((b) => ({ id: asStr(b.id), name: asStr(b.name), role: asStr(b.role) })),
+      groups: list(items.groups).map((g) => ({ id: asStr(g.id), name: asStr(g.name) })),
+      members: list(items.members).map((m) => ({ id: asStr(m.id), name: asStr(m.name), email: asStr(m.email) })),
+    },
+    pending: r.pending ? toPlanRequest(r.pending as Raw) : null,
+    requests: list(r.requests).map(toPlanRequest),
+    contact: asStr(r.contact),
+  }
+}
+const toArchived = (r: Raw): ArchivedView => {
+  const usage = (r.usage as Raw) ?? {}
+  const limits = (r.limits as Raw) ?? {}
+  const can = (r.can as Raw) ?? {}
+  return {
+    plan: toPlanRef(r.plan),
+    usage: { bots: asNum(usage.bots), groups: asNum(usage.groups), members: asNum(usage.members) },
+    limits: { bots: asNum(limits.bots), groups: asNum(limits.groups), members: asNum(limits.members) },
+    can: { bots: can.bots === true, groups: can.groups === true, members: can.members === true },
+    bots: list(r.bots).map((b) => ({ id: asStr(b.id), name: asStr(b.name), role: asStr(b.role), archived_at: b.archived_at ? asStr(b.archived_at) : null })),
+    groups: list(r.groups).map((g) => ({ id: asStr(g.id), name: asStr(g.name), archived_at: g.archived_at ? asStr(g.archived_at) : null })),
+    members: list(r.members).map((m) => ({ id: asStr(m.id), name: asStr(m.name), email: asStr(m.email) })),
+  }
+}
+const toMember = (r: Raw): WorkspaceMember => ({
+  id: asStr(r.id),
+  name: asStr(r.name),
+  email: asStr(r.email),
+  role: asStr(r.role),
+  role_label: (['Pemilik', 'Admin', 'Karyawan'] as const).find((x) => x === r.role_label) ?? 'Karyawan',
+  is_owner: r.is_owner === true,
+  is_active: r.is_active !== false,
+  must_change_password: r.must_change_password === true,
+  created_at: r.created_at ? asStr(r.created_at) : null,
+})
+const toWorkspace = (r: Raw): WorkspaceInfo => ({
+  workspace: { id: asStr((r.workspace as Raw)?.id) || null, name: asStr((r.workspace as Raw)?.name) },
+  members: list(r.members).map(toMember),
+  seats: toSeats(r.seats as Raw | undefined),
+})
+const INVITE_STATUSES = ['waiting', 'joined', 'expired', 'cancelled'] as const
+const toInvite = (r: Raw): WorkspaceInvite => {
+  const status = INVITE_STATUSES.find((x) => x === r.status) ?? 'waiting'
+  return {
+    id: asStr(r.id),
+    email: asStr(r.email),
+    role: asStr(r.role),
+    role_label: (['Pemilik', 'Admin', 'Karyawan'] as const).find((x) => x === r.role_label) ?? 'Karyawan',
+    status,
+    status_label: asStr(r.status_label) || (status === 'waiting' ? 'Menunggu' : status === 'joined' ? 'Sudah bergabung' : status === 'expired' ? 'Kedaluwarsa' : 'Dibatalkan'),
+    created_at: r.created_at ? asStr(r.created_at) : null,
+    expires_at: r.expires_at ? asStr(r.expires_at) : null,
+    joined_name: asStr(r.joined_name),
+    joined_email: asStr(r.joined_email),
+    joined_at: r.joined_at ? asStr(r.joined_at) : null,
+  }
+}
 const toMe = (r: Raw): Me => {
   const p = typeof r.plan === 'string' ? { id: r.plan, name: r.plan } : { id: asStr(r.plan?.id), name: asStr(r.plan?.name, asStr(r.plan?.id)) }
   const u = r.usage ?? {}
+  const user = (r.user as Raw) ?? {}
   return {
     plan: p,
-    limits: toLimits(r.limits ?? r.plan),
+    limits: { ...toLimits(r.limits ?? r.plan), max_members: asNum((r.limits as Raw)?.max_members) },
     usage: {
       tokens_month: asNum(u.tokens_month),
       bots: asNum(u.bots),
       groups: asNum(u.groups),
       active_runs: asNum(u.active_runs),
+      members: asNum(u.members),
+      period_end: asStr(u.period_end),
       ...toLimitInfo(u),
     },
+    user: {
+      id: asStr(user.id),
+      name: asStr(user.name),
+      email: asStr(user.email),
+      role: asStr(user.role),
+      can_manage: user.can_manage === true,
+      workspace_id: asStr(user.workspace_id) || null,
+      workspace_name: asStr(user.workspace_name),
+      colorbox: user.colorbox === true,
+      platform_admin: user.platform_admin === true,
+    },
+    seats: toSeats(r.seats as Raw | undefined),
   }
 }
 const toGroup = (r: Raw): Group => {
@@ -1080,6 +1304,8 @@ const toGroup = (r: Raw): Group => {
     id: asStr(r.id),
     name: asStr(r.name),
     members: m.map((x) => (typeof x === 'string' ? x : asStr((x as Raw).bot_id ?? (x as Raw).id))),
+    humans: list(r.humans).map((h) => ({ id: asStr((h as Raw).id), name: asStr((h as Raw).name), role_label: asStr((h as Raw).role_label) })),
+    mention_only: r.mention_only === true,
     running: r.running === true || r.status === 'running',
   }
 }
@@ -1093,6 +1319,7 @@ export const toGroupMsg = (r: Raw): GroupMsg => {
     text: asStr(r.text ?? r.content),
     run_id: asStr(r.run_id),
     created_at: epoch(r.created_at ?? r.time),
+    sender: asStr(r.sender_name) || undefined,
     plan: r.plan ? toContentPlan(r.plan) : undefined,
     task: r.task ? { id: asStr((r.task as Raw).id), title: asStr((r.task as Raw).title) } : undefined,
     to_bot_ids: Array.isArray(r.to_bot_ids) ? r.to_bot_ids.map((x: unknown) => asStr(x)) : undefined,
@@ -1421,24 +1648,44 @@ export interface AuthUser {
   role: string
   company: string
   plan_id?: string
+  workspace_id?: string | null
+  workspace_name?: string
+  must_change_password?: boolean
 }
 
 export const api = {
   auth: {
     login: (email: string, password: string) =>
       call<{ token: string; user: AuthUser }>('POST', '/auth/login', { email, password }),
-    register: (name: string, email: string, password: string, company = 'Colorbox') =>
-      call<{ token: string; user: AuthUser }>('POST', '/auth/register', { name, email, password, company }),
+    register: (name: string, email: string, password: string, company: string, planId: string) =>
+      call<{ token: string; user: AuthUser }>('POST', '/auth/register', { name, email, password, company, plan_id: planId }),
     me: () => call<{ ok: boolean; user: AuthUser }>('GET', '/auth/me'),
     logout: () => call<{ ok: boolean }>('POST', '/auth/logout'),
+    changePassword: (current: string, next: string) =>
+      call<{ ok: boolean; message: string }>('POST', '/auth/password', { current_password: current, new_password: next }),
   },
+  // The business: who works here and how many seats the plan includes (owner/admin only).
+  workspace: async (): Promise<WorkspaceInfo> => toWorkspace(await call<Raw>('GET', '/workspace')),
+  // Invite links: the primary way to add a person. The token is returned once, for the owner to share.
+  invites: async (): Promise<WorkspaceInvite[]> =>
+    list((await call<Raw>('GET', '/workspace/invites')).invites).map(toInvite),
+  createInvite: async (m: { email: string; role: 'admin' | 'member' }) => {
+    const r = await call<Raw>('POST', '/workspace/invites', m)
+    return { invite: toInvite(r.invite as Raw), token: asStr(r.token), seats: toSeats(r.seats as Raw | undefined) }
+  },
+  cancelInvite: async (id: string) =>
+    toInvite((await call<Raw>('POST', `/workspace/invites/${enc(id)}/cancel`)).invite as Raw),
+  invitePreview: (token: string) => call<InvitePreview>('GET', `/invites/${enc(token)}`),
+  acceptInvite: (token: string, name: string, password: string) =>
+    call<{ token: string; user: AuthUser }>('POST', `/invites/${enc(token)}`, { name, password }),
+  setMemberActive: async (id: string, isActive: boolean) =>
+    toMember((await call<Raw>('PATCH', `/workspace/members/${enc(id)}`, { is_active: isActive })).member as Raw),
   // Catalog search used by the Marketing brief (ProductPicker): the route that exists on the BFF.
   productsSearch: (q: string, signal?: AbortSignal) =>
     call<{ data: CatalogProduct[]; count: number }>('GET', `/products/search?q=${encodeURIComponent(q)}&limit=20`, undefined, signal),
   settings: () => call<Settings>('GET', '/settings'),
   saveSettings: (p: Partial<Settings>) => call<Settings>('PATCH', '/settings', p),
   models: (bot?: string) => call<ModelCatalog>('GET', `/models${q({ bot })}`), // bot: optional (gap G7)
-  security: () => call<Security>('GET', '/settings/security'),
   knowledge: () => call<KnowledgeInfo>('GET', '/settings/knowledge'),
   kbItems: () => call<KbItem[]>('GET', '/kb/items'),
   kbUpload: (file: File) => {
@@ -1482,7 +1729,20 @@ export const api = {
   exportHistory: (): Promise<Blob> => blobFetch('/export/history', 'Riwayat belum tersedia.'),
   me: async () => toMe(await call<Raw>('GET', '/me')),
   plans: async () => list(await call('GET', '/plans')).map(toPlan),
-  setPlan: (plan_id: string) => call<unknown>('PUT', '/me/plan', { plan_id }),
+  planOptions: async (): Promise<PlanOptions> => toPlanOptions(await call<Raw>('GET', '/plan/options')),
+  createPlanRequest: async (plan_id: string, release?: Record<'bots' | 'groups' | 'members', string[]>): Promise<PlanRequest> =>
+    toPlanRequest(await call<Raw>('POST', '/plan/requests', { plan_id, release: release ?? {} })),
+  cancelPlanRequest: async (id: string): Promise<PlanRequest> =>
+    toPlanRequest(await call<Raw>('POST', `/plan/requests/${enc(id)}/cancel`)),
+  platformPlanRequests: async (): Promise<{ requests: PlanRequest[]; pending: number }> => {
+    const r = await call<Raw>('GET', '/platform/plan-requests')
+    return { requests: list(r.requests).map(toPlanRequest), pending: asNum(r.pending) }
+  },
+  decidePlanRequest: async (id: string, approve: boolean, note = ''): Promise<PlanRequest> =>
+    toPlanRequest(await call<Raw>('POST', `/platform/plan-requests/${enc(id)}/${approve ? 'approve' : 'reject'}`, { note })),
+  archive: async (): Promise<ArchivedView> => toArchived(await call<Raw>('GET', '/workspace/archive')),
+  reactivateArchived: (kind: 'bots' | 'groups' | 'members', id: string) =>
+    call<Raw>('POST', `/workspace/archive/${kind}/${enc(id)}/reactivate`),
   templates: async (): Promise<Template[]> => list(await call('GET', '/templates')).map(toTemplate),
   template: async (code: string): Promise<Template> => toTemplate(await call<Raw>('GET', `/templates/${enc(code)}`)),
   businessProfile: async (): Promise<BusinessProfile> => toBusinessProfile(await call<Raw>('GET', '/business-profile')),
@@ -1560,8 +1820,9 @@ export const api = {
   approve: (id: string, choice: string) => call<void>('POST', `/runs/${enc(id)}/approval`, { choice }),
   clarify: (id: string, answer: string) => call<void>('POST', `/runs/${enc(id)}/clarify`, { answer }),
   groups: async () => list(await call('GET', '/groups')).map(toGroup),
-  createGroup: async (name: string, bot_ids: string[]) => toGroup(await call<Raw>('POST', '/groups', { name, bot_ids })),
-  patchGroup: async (id: string, p: { name?: string; bot_ids?: string[] }) => toGroup(await call<Raw>('PATCH', `/groups/${enc(id)}`, p)),
+  createGroup: async (name: string, bot_ids: string[], human_ids?: string[]) =>
+    toGroup(await call<Raw>('POST', '/groups', { name, bot_ids, ...(human_ids ? { human_ids } : {}) })),
+  patchGroup: async (id: string, p: { name?: string; bot_ids?: string[]; human_ids?: string[] }) => toGroup(await call<Raw>('PATCH', `/groups/${enc(id)}`, p)),
   groupMessages: async (id: string, before?: string) => list(await call('GET', `/groups/${enc(id)}/messages${q({ before, limit: 50 })}`)).map(toGroupMsg),
   groupLive: async (id: string) => {
     const t = (await call<Raw>('GET', `/groups/${enc(id)}/live`)).turn as Raw | null // the bot turn on screen, if any

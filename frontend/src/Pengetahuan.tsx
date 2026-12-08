@@ -4,7 +4,7 @@ import type { KbItem } from './bff'
 import { useAdminMode } from './adminMode'
 import { SourcePicker } from './pick-ui'
 import { DriveLink, KB_ACCEPT, KB_KIND, KB_TYPES_TEXT, KbPreview, bytes, needsDrive } from './kb-ui'
-import { ErrorLine } from './ui'
+import { DOTS, ErrorLine, Icon } from './ui'
 import { Loading, PageHead, useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
@@ -88,17 +88,19 @@ export function MySources() {
   return (
     <>
       <PageHead
-        title="Pengetahuan"
-        sub="Ajari pegawai AI tentang bisnis Anda lewat berkas dan link."
+        title="Pengetahuan bisnis"
+        sub="Bahan yang dibaca pegawai AI: profil bisnis, produk, dan kebijakan."
         actions={
-          <>
-            <button className="btn primary" disabled={!!busy} onClick={() => file.current?.click()}>
-              Unggah berkas
-            </button>
-            <button className="btn outline" disabled={!!busy} onClick={() => setPicker('gdrive')}>
-              Pilih dari Drive
-            </button>
-          </>
+          admin ? (
+            <>
+              <button className="btn primary" disabled={!!busy} onClick={() => file.current?.click()}>
+                Unggah berkas
+              </button>
+              <button className="btn outline" disabled={!!busy} onClick={() => setPicker('gdrive')}>
+                Pilih dari Google Drive
+              </button>
+            </>
+          ) : undefined
         }
       />
       <div className="kb-sec kb-fit">
@@ -116,22 +118,29 @@ export function MySources() {
           }}
         />
         <p className="quiet small kb-intro">Semua pegawai AI membaca ini dan menyebut sumbernya.</p>
-        <form
-          className="set-inline kb-link-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (url.trim()) void add(url.trim(), () => api.kbAddLink(url.trim()))
-          }}
-        >
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Tempel link website atau Drive" aria-label="Alamat web atau link Google Drive" inputMode="url" />
-          <button className="btn outline" type="submit" disabled={!!busy || !url.trim()}>
-            Tambah link
-          </button>
-        </form>
+        {!admin && (
+          <p className="quiet small ro-note" role="note">
+            Hanya pemilik atau admin usaha yang dapat menambah, memperbarui, atau menghapus pengetahuan.
+          </p>
+        )}
+        {admin && (
+          <form
+            className="set-inline kb-link-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (url.trim()) void add(url.trim(), () => api.kbAddLink(url.trim()))
+            }}
+          >
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Tempel link website atau Drive" aria-label="Alamat web atau link Google Drive" inputMode="url" />
+            <button className="btn outline" type="submit" disabled={!!busy || !url.trim()}>
+              Tambah link
+            </button>
+          </form>
+        )}
         <p className="quiet small">{KB_TYPES_TEXT}.</p>
         {conn.state === 'ok' && !conn.data?.some((c) => c.provider === 'gdrive' && (c.status === 'connected' || c.status === 'needs_scope')) && (
           <p className="quiet small">
-            Drive pribadi perlu disambungkan dulu di{' '}
+            Hubungkan Google Drive di menu{' '}
             <a className="kb-link" href="#/aplikasi">
               Aplikasi
             </a>
@@ -163,13 +172,13 @@ export function MySources() {
           )}
           {items.data?.length === 0 && !busy && (
             <div className="kb-empty">
-              <b>Belum ada pengetahuan.</b>
-              <p className="quiet">Unggah berkas atau tempel link di atas.</p>
+              <b>Belum ada materi.</b>
+              <p className="quiet">Unggah dokumen usaha Anda agar pegawai lebih paham usaha Anda.</p>
             </div>
           )}
           {all.length > 0 && shown.length === 0 && (
             <p className="quiet kb-empty">
-              Tidak ada dokumen yang cocok.{' '}
+              Tidak ada yang cocok. Coba kata lain.{' '}
               <button type="button" className="btn link small" onClick={() => setFind('')}>
                 Hapus pencarian
               </button>
@@ -195,7 +204,7 @@ export function MySources() {
                   )}
                   <span className="meta">
                     {[i.size_bytes != null && bytes(i.size_bytes), dayOf(i.created_at)].filter(Boolean).join(' · ')}
-                    {i.refreshable && (
+                    {admin && i.refreshable && (
                       <button type="button" className="btn link small kb-refresh-inline" disabled={refreshing === i.id} onClick={() => void refresh(i.id as string)}>
                         {refreshing === i.id ? 'Memperbarui...' : 'Perbarui'}
                       </button>
@@ -209,12 +218,7 @@ export function MySources() {
                     Lihat
                   </button>
                 )}
-                {i.refreshable && asking !== i.id && (
-                  <button className="btn quiet-btn sm kb-refresh" disabled={refreshing === i.id} aria-label={`Perbarui ${i.name} dari ${KB_KIND[i.kind]}`} onClick={() => void refresh(i.id as string)}>
-                    {refreshing === i.id ? 'Memperbarui...' : 'Perbarui'}
-                  </button>
-                )}
-                {asking === i.id ? (
+                {!admin ? null : asking === i.id ? (
                   <span className="confirm-actions" role="alert">
                     <button className="btn danger sm" onClick={() => void remove(i.id as string)}>
                       Hapus
@@ -224,9 +228,23 @@ export function MySources() {
                     </button>
                   </span>
                 ) : (
-                  <button className="btn quiet-btn danger-text sm" aria-label={`Hapus ${i.name}`} onClick={() => setAsking(i.id)}>
-                    Hapus
-                  </button>
+                  asking === null && (
+                    <details className="kb-menu">
+                      <summary className="icon-btn" aria-label={`Pilihan untuk ${i.name}`}>
+                        <Icon d={DOTS} />
+                      </summary>
+                      <div className="popmenu" role="menu">
+                        {i.refreshable && (
+                          <button type="button" role="menuitem" disabled={refreshing === i.id} onClick={() => void refresh(i.id as string)}>
+                            {refreshing === i.id ? 'Memperbarui...' : 'Perbarui'}
+                          </button>
+                        )}
+                        <button type="button" role="menuitem" onClick={() => setAsking(i.id as string)}>
+                          Hapus
+                        </button>
+                      </div>
+                    </details>
+                  )
                 )}
               </li>
             ))}
@@ -240,18 +258,21 @@ export function MySources() {
   )
 }
 
-// Built-in documents of the Marketing and CS workflows: setup detail, admin mode only.
+// Built-in documents of the Colorbox example workflows: admin mode only. Another workspace has no builtin material,
+// so the section (and its heading) is not shown at all — only its own documents are listed above.
 function BuiltinDocs() {
   const fn = useCallback(() => api.knowledge(), [])
   const k = useLoad(fn)
+  const docs = k.data?.docs ?? []
+  if (k.state === 'loading') return null
+  if (k.state === 'ok' && docs.length === 0) return null
   return (
     <div className="set-sec">
-      <h2>Dokumen bawaan</h2>
-      <p className="quiet">Dimuat ke tugas Marketing dan layanan pelanggan.</p>
-      {k.state === 'loading' && <Loading text="Memuat dokumen..." shape="lines" />}
+      <h2>Materi bawaan</h2>
+      <p className="quiet">Sudah tersedia untuk tugas membuat konten dan melayani pelanggan.</p>
       {k.state === 'error' && <ErrorLine text={k.error} onRetry={k.retry} />}
       {k.state === 'ok' &&
-        k.data?.docs.map((d) => (
+        docs.map((d) => (
           <div key={d.id} className="set-doc">
             <div className="set-doc-head">
               <b>{d.title}</b>

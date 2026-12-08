@@ -40,22 +40,28 @@ const BASE = '/bff/api'
 const CACHE_KEY = 'pa.features'
 const TOKEN_KEY = 'pegawai_ai_token'
 const PROBE_TIMEOUT = 4000 // ms; a probe must never hold the menu hostage
+// Rupiah per US dollar until /features answers. The BFF owns the real value (config.USD_TO_IDR); this is only
+// the first frame's placeholder, so a cost never flashes a dollar figure.
+export const RATE_IDR = 16500
 
 type State = Record<FeatureKey, FeatureState>
 interface Snapshot {
   ready: boolean // the shared checks are settled, so the menu can paint its final shape
   scope: string // hash of the token the answer belongs to
   state: State
+  rate: number // rupiah per US dollar
   full: boolean // the answer came from /features, not from the fallback probes
 }
 interface Cached {
   scope: string
   full: boolean
   state: Partial<Record<FeatureKey, boolean>>
+  rate?: number
 }
 
 const BLANK: State = { output: 'unknown', pelanggan: 'unknown', aiAccounts: 'unknown', telegram: 'unknown', skillFiles: 'unknown', social: 'unknown' }
-const EMPTY: Snapshot = { ready: false, scope: '', state: BLANK, full: false }
+const rateOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : RATE_IDR)
+const EMPTY: Snapshot = { ready: false, scope: '', state: BLANK, rate: RATE_IDR, full: false }
 
 // ---- session cache (per tab, per account) ----
 function token(): string {
@@ -104,7 +110,7 @@ function initial(): Snapshot {
   const c = readCache(scope)
   if (!c) return EMPTY
   const state = cachedState(c)
-  return { ready: c.full || fixedSettled(state), scope, state, full: c.full }
+  return { ready: c.full || fixedSettled(state), scope, state, rate: rateOf(c.rate), full: c.full }
 }
 
 let snap: Snapshot = initial()
@@ -122,7 +128,7 @@ function save() {
   const state: Partial<Record<FeatureKey, boolean>> = {}
   for (const k of KEYS) if (snap.state[k] !== 'unknown') state[k] = snap.state[k] === 'on'
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ scope: snap.scope, full: snap.full, state } satisfies Cached))
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ scope: snap.scope, full: snap.full, state, rate: snap.rate } satisfies Cached))
   } catch {
     /* private mode: this tab probes once and keeps the answer in memory */
   }
@@ -193,7 +199,7 @@ async function load(mine: number): Promise<void> {
     if (mine !== attempt) return
     const state = { ...BLANK }
     for (const k of KEYS) state[k] = raw[WIRE[k]] === true ? 'on' : 'off'
-    snap = { ...snap, state, ready: true, full: true }
+    snap = { ...snap, state, rate: rateOf(raw.usd_to_idr), ready: true, full: true }
     save()
     notify()
     return
@@ -225,7 +231,7 @@ function startMock() {
       const values = mockFeatures()
       const state = { ...BLANK }
       for (const k of KEYS) state[k] = values[WIRE[k]] === true ? 'on' : 'off'
-      snap = { ready: true, scope, state, full: true }
+      snap = { ready: true, scope, state, rate: rateOf(values.usd_to_idr), full: true }
       notify()
     })
     .catch(() => {
@@ -233,7 +239,7 @@ function startMock() {
       // The dev mock failed to load: show the sample screens rather than an empty menu.
       const state = { ...BLANK }
       for (const k of KEYS) state[k] = 'on'
-      snap = { ready: true, scope, state, full: false }
+      snap = { ready: true, scope, state, rate: RATE_IDR, full: false }
       notify()
     })
 }
@@ -251,8 +257,8 @@ function start() {
   const cached = readCache(scope)
   if (snap.scope !== scope) {
     snap = cached
-      ? { ready: cached.full || fixedSettled(cachedState(cached)), scope, state: cachedState(cached), full: cached.full }
-      : { ready: false, scope, state: { ...BLANK }, full: false }
+      ? { ready: cached.full || fixedSettled(cachedState(cached)), scope, state: cachedState(cached), rate: rateOf(cached.rate), full: cached.full }
+      : { ready: false, scope, state: { ...BLANK }, rate: RATE_IDR, full: false }
     notify()
   }
   if (snap.full || fixedSettled(snap.state)) {
@@ -306,6 +312,15 @@ export function useFeatures(): { ready: boolean } & Record<FeatureKey, boolean> 
       social: s.state.social === 'on',
     }),
     [s],
+  )
+}
+
+/** Rupiah per US dollar, from the same /features answer the menu reads. */
+export function useUsdToIdr(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => snap.rate,
+    () => RATE_IDR,
   )
 }
 
