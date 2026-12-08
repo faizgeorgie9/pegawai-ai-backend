@@ -2,6 +2,7 @@
 import logging
 import asyncio
 import json
+import re
 import time
 from typing import Optional
 import uuid
@@ -16,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, stt, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -127,6 +128,18 @@ def current_user() -> str:
 def current_role() -> str | None:
     """Role of the authenticated user for this request (populated from DB session by require_user)."""
     return _current_role_var.get()
+
+
+_ADMIN_ROLE_RE = re.compile(r"^(owner|admin|super_?admin)$", re.I)
+
+
+def require_admin() -> str:
+    """Least-privilege RBAC guard: only Owner/Admin/Super Admin may mutate bots, skills, or plan settings."""
+    uid = current_user()
+    role = (current_role() or "").strip()
+    if not _ADMIN_ROLE_RE.match(role):
+        raise ApiError(403, "Hanya pemilik atau admin yang dapat mengubah pengaturan atau agen ini.")
+    return uid
 
 
 # Public endpoints, by design: health, login, register (403 unless ALLOW_REGISTER), logout (best effort),
@@ -259,10 +272,24 @@ async def me():
     nb = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null", uid))["n"]
     ng = (await db.q1("select count(*)::int as n from groups where user_id = %s and deleted_at is null", uid))["n"]
     month = await costs.month(uid, plan["monthly_usd"])
-    return {"user": user, "plan": {"id": plan["id"], "name": plan["name"]}, "limits": plan_view(plan),
-            "usage": {"tokens_month": await engine.tokens_month(uid), "bots": nb, "groups": ng,
+    tokens = await engine.tokens_month(uid)
+    sub_limits = subscription.plan_limits(plan)
+    credit_pct = subscription.compute_credit_percent(tokens, sub_limits["monthly_tokens"], month.get("percent"))
+    storage = await subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"])
+    return {"user": user, "plan": {"id": plan["id"], "name": plan["name"]},
+            "limits": {**plan_view(plan), "max_seats": sub_limits["max_seats"],
+                       "allowed_model_tiers": sub_limits["allowed_model_tiers"],
+                       "storage_quota_bytes": sub_limits["storage_quota_bytes"]},
+            "usage": {"tokens_month": tokens, "bots": nb, "groups": ng,
                       "active_runs": await engine.active_runs(uid),
+                      "credit_percent": credit_pct,
+                      "storage": storage,
                       **{k: month[k] for k in ("cost", "limit", "remaining", "percent", "state", "basis")}}}
+
+
+@api.get("/subscription/status")
+async def get_subscription_status():
+    return await subscription.subscription_status(current_user())
 
 
 def plan_view(plan: dict) -> dict:
@@ -277,10 +304,11 @@ async def plans():
 
 @api.put("/me/plan")
 async def set_plan(request: Request):
+    uid = require_admin()
     pid = (await body_of(request)).get("plan_id")
     if not isinstance(pid, str) or not await db.q1("select 1 as x from plans where id = %s", pid):
         raise ApiError(400, "Paket tidak dikenal")
-    await db.ex("update users set plan_id = %s where id = %s", pid, current_user())
+    await db.ex("update users set plan_id = %s where id = %s", pid, uid)
     return await me()
 
 
@@ -309,7 +337,7 @@ async def list_bots():
 
 @api.post("/bots", status_code=201)
 async def create_bot(request: Request):
-    return await bots.create_bot(current_user(), await body_of(request))
+    return await bots.create_bot(require_admin(), await body_of(request))
 
 
 @api.get("/bots/{bot_id}")
@@ -319,7 +347,7 @@ async def get_bot(bot_id: str):
 
 @api.patch("/bots/{bot_id}")
 async def update_bot(bot_id: str, request: Request):
-    return await bots.update_bot(current_user(), bot_id, await body_of(request))
+    return await bots.update_bot(require_admin(), bot_id, await body_of(request))
 
 
 @api.get("/tools")
@@ -378,7 +406,7 @@ async def agent_skills(slug: str):
 @api.put("/agents/{slug}/skills")
 async def agent_skill_set(slug: str, request: Request):
     b = await body_of(request)
-    return {"skills": await apps.set_skill(current_user(), slug, b.get("name"), b.get("enabled") is True)}
+    return {"skills": await apps.set_skill(require_admin(), slug, b.get("name"), b.get("enabled") is True)}
 
 
 # ---- R5: Custom SKILL.md files per agent (Hermes profile skills/<cat>/<name>/SKILL.md) ----
@@ -463,7 +491,7 @@ async def agent_telegram_delete(slug: str):
 
 @api.delete("/bots/{bot_id}", status_code=204)
 async def delete_bot(bot_id: str):
-    await bots.delete_bot(current_user(), bot_id)
+    await bots.delete_bot(require_admin(), bot_id)
 
 
 async def _owned_session(bot_id: str, sid: str) -> None:
