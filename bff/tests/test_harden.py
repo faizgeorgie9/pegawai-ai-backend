@@ -18,5 +18,7 @@ def test_composite_cli_toolset_is_expanded_and_stripped(tmp_path, monkeypatch):
     monkeypatch.setattr(harden, "ensure_telegram_start_hook", lambda slug: False)
 
     assert harden.harden("baru") is True
-    cli = YAML().load((profile / "config.yaml").read_text(encoding="utf-8"))["platform_toolsets"]["cli"]
-    assert list(cli) == ["web", "clarify"]
+    cfg = YAML().load((profile / "config.yaml").read_text(encoding="utf-8"))
+    assert list(cfg["platform_toolsets"]["cli"]) == ["web", "clarify"]
+    assert "tts" in cfg["platform_toolsets"]["api_server"]
+    assert cfg["tts"]["provider"] == "edge"

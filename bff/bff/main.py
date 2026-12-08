@@ -10,13 +10,13 @@ from contextvars import ContextVar
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Header, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, stt, tasks, telegram, usage, whatsapp
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -726,6 +726,20 @@ async def get_artifact(aid: str, request: Request, download: bool = False):
 @api.post("/artifacts/{aid}/link")
 async def link_artifact(aid: str):
     return await artifacts.mint_stream_link(aid, current_user())
+
+
+@api.post("/stt/transcribe")
+async def transcribe_voice(
+    file: UploadFile = File(...),
+    language: str = Form(""),
+):
+    data = await file.read()
+    return await stt.transcribe_audio(
+        data,
+        content_type=file.content_type,
+        filename=file.filename,
+        language=language,
+    )
 
 
 @public.get("/artifacts/{aid}/stream")
