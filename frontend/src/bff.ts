@@ -416,9 +416,15 @@ export interface Plan extends Limits {
 export interface Me {
   plan: { id: string; name: string }
   limits: Limits & { max_seats: number; allowed_model_tiers?: string[]; storage_quota_bytes?: number }
-  usage: { tokens_month: number; bots: number; groups: number; active_runs: number; members: number; period_end: string } & LimitInfo
+  usage: { tokens_month: number; bots: number; groups: number; active_runs: number; members: number; period_end: string; storage: Storage | null } & LimitInfo
   user: { id: string; name: string; email: string; role: string; can_manage: boolean; workspace_id: string | null; workspace_name: string; colorbox: boolean; platform_admin: boolean }
   seats: Seats
+}
+// Files a workspace keeps on the server (knowledge documents + work results) against the plan's allowance.
+export interface Storage {
+  used_bytes: number
+  quota_bytes: number
+  percent: number
 }
 // Plans have seats: a workspace may hold `max` active people. `contact` is shown when it is full.
 export interface Seats {
@@ -1282,6 +1288,9 @@ const toMe = (r: Raw): Me => {
       active_runs: asNum(u.active_runs),
       members: asNum(u.members),
       period_end: asStr(u.period_end),
+      storage: u.storage && typeof u.storage === 'object'
+        ? { used_bytes: asNum(u.storage.used_bytes), quota_bytes: asNum(u.storage.quota_bytes), percent: asNum(u.storage.percent) }
+        : null,
       ...toLimitInfo(u),
     },
     user: {
