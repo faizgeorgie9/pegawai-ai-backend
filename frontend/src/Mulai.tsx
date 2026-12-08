@@ -5,6 +5,7 @@ import { BusinessProfileForm } from './business-profile'
 import { useData } from './data'
 import { agenPath } from './router'
 import { INDUSTRIES, industryById } from './industry-catalog'
+import { settleStart } from './onboarding-start'
 import type { CatalogDivision, CatalogEmployee } from './industry-catalog'
 import { BotAvatar, ErrorLine, roleLabel } from './ui'
 import { Empty, Loading, PageHead, useLoad } from './ui-basic'
@@ -58,7 +59,7 @@ const STATUS_PILL: Record<RunStatus, string> = { wait: 'idle', doing: 'run', don
 const STATUS_TEXT: Record<RunStatus, string> = { wait: 'Menunggu', doing: 'Membuat…', done: 'Selesai', error: 'Gagal' }
 
 export default function Mulai() {
-  const { bots, me, setDialog, flash, refreshBots, refreshGroups, refreshMe } = useData()
+  const { bots, me, settings, setDialog, flash, refreshBots, refreshGroups, refreshMe } = useData()
   const [step, setStep] = useState<Step>('profil')
   const [industryId, setIndustryId] = useState('')
   const [picked, setPicked] = useState<Record<string, PickState>>({})
@@ -81,14 +82,19 @@ export default function Mulai() {
   const profileFn = useCallback(() => api.businessProfile(), [])
   const profile = useLoad(profileFn)
   const profileChecked = useRef(false)
+  const skipFocus = useRef(false)
   const [profileFilled, setProfileFilled] = useState(false)
   const hasProfile = profileFilled || (profile.state === 'ok' && profile.data?.complete === true)
   // First load: a complete Profil Bisnis skips straight to the kind of business; a missing one is filled first.
+  // That move is the data answering, not the owner clicking "Lanjut": the heading must not take focus (a page-wide
+  // focus ring around a heading nobody asked for).
   useEffect(() => {
     if (profileChecked.current || profile.state === 'loading') return
     profileChecked.current = true
-    setStep(profile.state === 'ok' && profile.data?.complete ? 'usaha' : 'profil')
-  }, [profile.state, profile.data])
+    const next: Step = profile.state === 'ok' && profile.data?.complete ? 'usaha' : 'profil'
+    if (next !== step) skipFocus.current = true
+    setStep(next)
+  }, [profile.state, profile.data, step])
   const byId = new Map((tpls.data ?? []).map((t) => [t.id, t]))
   const industry = industryById(industryId)
 
@@ -150,6 +156,8 @@ export default function Mulai() {
       const name = entry(c.div, c.emp).name.trim()
       const low = name.toLowerCase()
       if (!name) errs[c.key] = 'Nama wajib diisi.'
+      else if (name.length > 40) errs[c.key] = 'Nama maksimal 40 karakter.'
+      else if (!/\p{L}/u.test(name)) errs[c.key] = 'Nama harus memuat huruf.'
       else if (existing.has(low) || (seen.get(low) ?? 0) > 1) errs[c.key] = 'Nama ini dipakai dua pegawai.'
     }
     setFieldErr(errs)
@@ -247,6 +255,11 @@ export default function Mulai() {
     setStep('selesai')
   }
 
+  // Reaching the result (all made, partly made, or none) counts as finishing: no forced trip back here.
+  useEffect(() => {
+    if (step === 'selesai') settleStart()
+  }, [step])
+
   // StrictMode runs the effect twice in development; the guard keeps one pass (each pass creates employees).
   useEffect(() => {
     if (step !== 'proses' || started.current) return
@@ -261,6 +274,10 @@ export default function Mulai() {
   useEffect(() => {
     if (prevStep.current === step) return
     prevStep.current = step
+    if (skipFocus.current) {
+      skipFocus.current = false
+      return
+    }
     headRef.current?.focus()
   }, [step])
 
@@ -285,7 +302,7 @@ export default function Mulai() {
 
   const sub =
     step === 'profil'
-      ? 'Langkah 1 dari 3: isi Profil Bisnis dulu.'
+      ? 'Langkah 1 dari 3: isi nama usaha dulu.'
       : step === 'usaha'
         ? hasProfile
           ? 'Langkah 1 dari 2: pilih jenis usaha.'
@@ -307,15 +324,27 @@ export default function Mulai() {
         ← Beranda
       </a>
       <PageHead title="Siapkan pegawai AI Anda" sub={sub} />
+      {step !== 'proses' && step !== 'selesai' && (
+        <p className="start-skip">
+          <a className="btn link" href="#/" onClick={settleStart}>
+            Lewati, saya tambah sendiri
+          </a>
+        </p>
+      )}
 
       {step === 'profil' && (
         <div className="start-step">
           <h2 ref={headRef} tabIndex={-1}>
             Kenali usaha Anda dulu
           </h2>
-          <p className="quiet">Pegawai siap pakai memakai isian ini untuk menjawab pelanggan. Cukup sekali untuk semua pegawai.</p>
+          <p className="quiet">
+            Cukup nama usaha. Kontak hanya dipakai saat pegawai perlu keputusan Anda, dan isian lain bisa dilengkapi nanti di
+            Pengaturan.
+          </p>
           <div className="panel-card">
             <BusinessProfileForm
+              light
+              brandPrefill={settings.company_name}
               submitLabel="Simpan dan lanjut"
               onSaved={() => {
                 setProfileFilled(true)
@@ -364,7 +393,7 @@ export default function Mulai() {
             ))}
           </ul>
           <div className="start-foot start-foot-sticky">
-            <a className="btn quiet-btn" href="#/">
+            <a className="btn quiet-btn" href="#/" onClick={settleStart}>
               Batal
             </a>
             <button type="button" className="btn primary" disabled={!industryId} onClick={() => setStep('pilih')}>
@@ -433,7 +462,7 @@ export default function Mulai() {
                             {e.on && (
                               <div className="start-emp-fields">
                                 <label className="field start-name">
-                                  <span className="sr">Nama untuk {emp.title}</span>
+                                  <span>Nama pegawai</span>
                                   <input
                                     ref={(el) => {
                                       fieldRefs.current[key] = el

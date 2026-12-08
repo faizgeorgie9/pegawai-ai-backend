@@ -128,11 +128,11 @@ function Tile({ item, botName, onOpen }: { item: OutputItem; botName: string; on
 // ---- preview for everything that is not an image (the Lightbox handles those) ----
 function Preview({ item, botName, onClose }: { item: OutputItem; botName: string; onClose: () => void }): ReactElement {
   const source = item.session_id
-    ? { href: `#/chat/${encodeURIComponent(item.bot_id)}/${encodeURIComponent(item.session_id)}`, label: 'Buka percakapan' }
+    ? { href: '#/obrolan/pegawai/' + encodeURIComponent(item.bot_id) + '/' + encodeURIComponent(item.session_id), label: 'Buka obrolan' }
     : item.group_id
-      ? { href: `#/grup/${encodeURIComponent(item.group_id)}`, label: 'Buka tim' }
+      ? { href: '#/obrolan/grup/' + encodeURIComponent(item.group_id), label: 'Buka grup' }
       : item.task_id
-        ? { href: '#/kanban', label: 'Lihat di Jadwal & tugas' }
+        ? { href: '#/kanban', label: 'Lihat di Tugas' }
         : null
   return (
     <Dialog title={item.name} wide onClose={onClose}>
@@ -387,10 +387,10 @@ export default function Output(): ReactElement {
               </Empty>
             ) : (
               <Empty title="Belum ada hasil">
-                <p>Hasil muncul di sini saat pegawai membuat gambar, video, suara, dokumen, atau tabel. Coba minta lewat Percakapan.</p>
+                <p>Hasil muncul di sini saat pegawai membuat gambar, video, suara, dokumen, atau tabel. Coba minta lewat Obrolan.</p>
                 <p className="out-empty-act">
-                  <a className="btn primary" href="#/chat">
-                    Buka Percakapan
+                  <a className="btn primary" href="#/obrolan">
+                    Buka Obrolan
                   </a>
                 </p>
               </Empty>

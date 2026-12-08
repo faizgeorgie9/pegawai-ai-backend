@@ -84,7 +84,7 @@ export function AgentSkills({ slug, packageCode = '' }: { slug: string; packageC
   if (r.state === 'loading') {
     return (
       <>
-        <Loading text="Memuat keahlian..." shape="lines" />
+        <Loading text="Memuat kemampuan..." shape="lines" />
         {custom}
       </>
     )
@@ -92,7 +92,7 @@ export function AgentSkills({ slug, packageCode = '' }: { slug: string; packageC
   if (r.state === 'error' || !r.data) {
     return (
       <>
-        <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
+        <ErrorLine text="Daftar kemampuan belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />
         {custom}
       </>
     )
@@ -109,7 +109,7 @@ export function AgentSkills({ slug, packageCode = '' }: { slug: string; packageC
 function SkillsSkeleton() {
   return (
     <div className="skel skel-skills" role="status" aria-busy="true">
-      <span className="sr">Memuat keahlian pegawai…</span>
+      <span className="sr">Memuat kemampuan pegawai…</span>
       <div className="skel-body" aria-hidden="true">
         <ul className="app-grid app-mini-grid">
           {Array.from({ length: 12 }, (_, i) => (
@@ -157,13 +157,13 @@ export function SkillsSection({ q = '' }: { q?: string }) {
           {r.state === 'loading' && !r.data && (
             <span className="slow-note" aria-hidden="true">
               {' '}
-              Sedang memuat daftar keahlian…
+              Sedang memuat daftar kemampuan…
             </span>
           )}
         </p>
       </header>
       {r.state === 'loading' && !r.data && <SkillsSkeleton />}
-      {r.state === 'error' && !r.data && <ErrorLine text="Daftar keahlian belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />}
+      {r.state === 'error' && !r.data && <ErrorLine text="Daftar kemampuan belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />}
       {names.size > 0 && (
         <ul className="app-grid app-mini-grid">
           {[...names.values()].map((s) => {
@@ -192,10 +192,10 @@ export function SkillsSection({ q = '' }: { q?: string }) {
       )}
       {r.data && names.size === 0 &&
         (q.trim() ? (
-          <p className="quiet">Tidak ada keahlian yang cocok dengan pencarian Anda.</p>
+          <p className="quiet">Tidak ada kemampuan yang cocok dengan pencarian Anda.</p>
         ) : (
           <div className="empty-box">
-            <h2>Belum ada keahlian</h2>
+            <h2>Belum ada kemampuan</h2>
             <p>Keahlian bawaan muncul di sini setelah bisa dipakai pegawai.</p>
           </div>
         ))}

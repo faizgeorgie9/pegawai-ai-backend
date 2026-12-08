@@ -10,7 +10,7 @@ import subprocess
 import time
 import unicodedata
 
-from . import ai_accounts, config, db, engine, groups, harden, hermes, package_data, packages, settings, subscription
+from . import ai_accounts, config, db, engine, groups, harden, hermes, package_data, packages, settings, subscription, tenancy
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -28,6 +28,21 @@ TEMPLATES = {
     "diana": "Menilai mutu naskah dan memberi skor serta catatan perbaikan.",
     "budi": "Merancang arah visual dan menyusun deskripsi aset gambar.",
 }
+HOUSE_SOUL_PLAIN = """# {name} — {role}, {business}
+
+Kamu {name}, {role} di tim {team} {business}.
+
+## Kepribadian dan peran dari pengguna
+{persona}
+
+## Aturan bersama
+- Sebut nama usaha pengguna apa adanya: {business}.
+- Balasan singkat dan langsung ke inti; di luar naskah panjang, usahakan di bawah 60 kata.
+- Di grup, kalau tidak ada yang perlu kamu tambahkan, balas hanya [SILENT], tanpa kata lain.
+- Paling banyak 2 putaran revisi, lalu rangkum dalam 3 poin dan serahkan ke @user.
+- Jangan mengarang fakta, angka, atau fitur yang tidak disebut di permintaan atau materi usaha pengguna. Bila ragu, tanya satu baris.
+- Naskah selalu draf; jangan bilang sudah dipublikasikan atau disetujui.
+"""
 HOUSE_SOUL = """# {name} — {role}, Colorbox
 
 Kamu {name}, {role} di tim {team} Colorbox (studi kasus brand fashion Colorbox Indonesia untuk proyek Pegawai AI).
@@ -64,36 +79,45 @@ def view(b: dict) -> dict:
 
 
 async def list_bots(user_id: str) -> list[dict]:
-    rows = await db.q("select * from bots where user_id = %s and deleted_at is null order by builtin desc, created_at, id",
-                      user_id)
+    """The workspace's AI employees. Archived ones are kept but not working, and the five builtin employees belong
+    only to the Colorbox example: neither appears in another workspace's list."""
+    rows = await db.q("select * from bots where user_id = %s and deleted_at is null and archived_at is null "
+                      "and (%s or not builtin) order by builtin desc, created_at, id",
+                      user_id, tenancy.is_colorbox(user_id))
     return [view(b) for b in rows]
 
 
-async def get_bot(user_id: str, bot_id: str) -> dict:
+async def get_bot(user_id: str, bot_id: str, *, include_archived: bool = False) -> dict:
+    """One bot of this workspace. A builtin employee exists only in the Colorbox example (404 elsewhere); an
+    archived bot is kept for history but refuses to work (409) unless the caller explicitly reads it."""
     b = await db.q1("select * from bots where id = %s and user_id = %s and deleted_at is null", bot_id, user_id)
-    if not b:
+    if not b or (b.get("builtin") and not tenancy.is_colorbox(user_id)):
         raise ApiError(404, "Bot tidak ditemukan")
+    if b.get("archived_at") and not include_archived:
+        raise ApiError(409, engine.ARCHIVED_BOT)
     return b
 
 
 async def get_bot_view(user_id: str, bot_id: str) -> dict:
     """One bot for the detail and edit pages: the list view plus the full persona text and the template id."""
-    b = await get_bot(user_id, bot_id)
+    b = await get_bot(user_id, bot_id, include_archived=True)
     persona = (b.get("persona") or "").strip() or TEMPLATES.get(b.get("template") or "", "")
     return {**view(b), "persona": persona, "template": b.get("template")}
 
 
-async def templates() -> list[dict]:
-    rows = await db.q("select * from bots where builtin order by created_at, id")
+async def templates(user_id: str) -> list[dict]:
+    """Hireable templates: the package employees for every workspace, plus the five builtin employees only in the
+    Colorbox example (elsewhere they do not exist)."""
+    rows = await db.q("select * from bots where builtin order by created_at, id") if tenancy.is_colorbox(user_id) else []
     builtin = [packages.builtin_template_view(r, TEMPLATES.get(r["id"], "")) for r in rows]
     return builtin + packages.list_templates()
 
 
-async def template_detail(code: str) -> dict:
-    """One template: a Karyawan-AI package code or one of the five builtin employees."""
+async def template_detail(code: str, user_id: str) -> dict:
+    """One template: a Karyawan-AI package code, or one of the five builtin employees (Colorbox example only)."""
     if packages.exists(code):
         return packages.template_view(packages.get(code))
-    row = await db.q1("select * from bots where builtin and id = %s", code)
+    row = await db.q1("select * from bots where builtin and id = %s", code) if tenancy.is_colorbox(user_id) else None
     if not row:
         raise ApiError(404, "Template tidak ditemukan")
     return packages.builtin_template_view(row, TEMPLATES.get(row["id"], ""))
@@ -171,7 +195,14 @@ def _soul_file(template: str):
     return None
 
 
-def _soul(name: str, role: str, team: str, template: str | None, persona: str | None) -> str:
+async def _business_name(user_id: str) -> str:
+    """The workspace's own name, used in a generated persona instead of the Colorbox example."""
+    row = await db.q1("select name from workspaces where tenant_user_id = %s", user_id)
+    return ((row or {}).get("name") or "").strip()
+
+
+def _soul(name: str, role: str, team: str, template: str | None, persona: str | None,
+          business: str = "", colorbox: bool = True) -> str:
     if template:
         path = _soul_file(template)
         if path is None:
@@ -185,6 +216,8 @@ def _soul(name: str, role: str, team: str, template: str | None, persona: str | 
             body = re.sub(rf"\b{tpl_name}\b", name, body)
             return f"# {name} — {role}, Colorbox\n\nPeran kamu: {role} (tim {team}).\n{body}"
     text = (persona or TEMPLATES.get(template or "", "")).strip() or "Menjalankan perannya sesuai arahan pemilik usaha."
+    if not colorbox:
+        return HOUSE_SOUL_PLAIN.format(name=name, role=role, team=team, business=business or "usaha Anda", persona=text)
     return HOUSE_SOUL.format(name=name, role=role, team=team, persona=text)
 
 
@@ -194,11 +227,14 @@ CLONE_FROM = {"Customer-Service": "siti"}  # a close builtin profile; harden rew
 
 
 async def _capacity(user_id: str) -> None:
-    """Same plan limit as every other hire: counted before any profile is created."""
+    """Same plan limit as every other hire: counted per workspace, before any profile is created."""
     plan = await engine.get_plan(user_id)
-    n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null", user_id))["n"]
+    n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null "
+                     "and archived_at is null", user_id))["n"]
     if n >= plan["max_bots"]:
-        raise ApiError(402, "Batas jumlah agen di paket Anda tercapai. Hapus agen yang tidak dipakai, atau hubungi tim AITopTrends untuk menaikkan paket.", upgrade=True)
+        raise ApiError(402, (f"Pegawai AI di paket {plan['name']} sudah penuh ({n} dari {plan['max_bots']}). "
+                             f"Butuh lebih? Hubungi tim Pegawai AI di {config.CONTACT_EMAIL}."),
+                       upgrade=True, contact=config.CONTACT_EMAIL, plan=plan["name"], used=n, limit=plan["max_bots"])
 
 
 async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
@@ -284,22 +320,29 @@ async def create_bot(user_id: str, body: dict) -> dict:
         raise ApiError(400, "Pilih salah satu: template atau persona")
     if template and template not in TEMPLATES:
         raise ApiError(400, "Template tidak dikenal")
+    if template and not tenancy.is_colorbox(user_id):
+        raise ApiError(404, "Template tidak ditemukan")  # the five builtin employees are Colorbox's own
     if persona and (not isinstance(persona, str) or len(persona) > 2000 or not persona.strip()):
         raise ApiError(400, "Persona wajib diisi (maksimal 2000 karakter)")
     base = make_slug(name)
     if not base:
         raise ApiError(400, "Nama harus memuat huruf atau angka")
     plan = await engine.get_plan(user_id)
-    n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null", user_id))["n"]
+    n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null "
+                     "and archived_at is null", user_id))["n"]
     if n >= plan["max_bots"]:
-        raise ApiError(402, "Batas jumlah agen di paket Anda tercapai. Hapus agen yang tidak dipakai, atau hubungi tim AITopTrends untuk menaikkan paket.", upgrade=True)
+        raise ApiError(402, (f"Pegawai AI di paket {plan['name']} sudah penuh ({n} dari {plan['max_bots']}). "
+                             f"Butuh lebih? Hubungi tim Pegawai AI di {config.CONTACT_EMAIL}."),
+                       upgrade=True, contact=config.CONTACT_EMAIL, plan=plan["name"], used=n, limit=plan["max_bots"])
     slug = await _free_slug(base)
     try:
         await asyncio.to_thread(_hermes_cli, "profile", "create", slug, "--clone-from", template or "rian", "--no-alias")
         await asyncio.to_thread(_rewrite_key, slug)
         await asyncio.to_thread(_register_bridge, slug)
         await ai_accounts.sync_profile_credentials(user_id, slug)
-        (hermes.profile_dir(slug) / "SOUL.md").write_text(_soul(name, role, team, template, persona), encoding="utf-8")
+        soul = _soul(name, role, team, template, persona, business=await _business_name(user_id),
+                     colorbox=tenancy.is_colorbox(user_id))
+        (hermes.profile_dir(slug) / "SOUL.md").write_text(soul, encoding="utf-8")
         await asyncio.to_thread(harden.harden, slug)
         await _wait_served(slug)
         left = await asyncio.to_thread(harden.verify, slug, 20)
@@ -396,7 +439,8 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
         new["template"] = None  # a custom persona replaces the template text
     if not b["builtin"] and not b.get("template_code") and set(ch) & {"name", "role", "team", "persona"}:
         try:
-            soul = _soul(new["name"], new["role"], new["team"], new["template"], new["persona"])
+            soul = _soul(new["name"], new["role"], new["team"], new["template"], new["persona"],
+                         business=await _business_name(user_id), colorbox=tenancy.is_colorbox(user_id))
             await asyncio.to_thread((hermes.profile_dir(bot_id) / "SOUL.md").write_text, soul, "utf-8")
         except OSError:
             raise ApiError(500, "Gagal menyimpan persona bot")
@@ -416,17 +460,20 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
 _ADOPT_SOURCES = frozenset({"api_server", "telegram"})
 
 
-async def adopt_bot_sessions(user_id: str, bot_id: str, session_rows: list[dict]) -> list[str]:
+async def adopt_bot_sessions(user_id: str, bot_id: str, session_rows: list[dict],
+                             created_by: str | None = None) -> list[str]:
     """Ensure Hermes sessions belonging to web chat (`api_server`) or this bot's Telegram adapter (`telegram`)
-    are recorded in `chat_sessions` for `user_id` so they appear in web Riwayat. Group sessions stay excluded."""
+    are recorded in `chat_sessions` for `user_id` so they appear in web Riwayat. Group sessions stay excluded.
+    `created_by` is the person who started the conversation (the workspace owner when unknown)."""
     adopted: list[str] = []
     for s in session_rows:
         sid = s.get("id") if isinstance(s, dict) else None
         src = s.get("source") if isinstance(s, dict) else None
         if isinstance(sid, str) and sid and src in _ADOPT_SOURCES and not sid.startswith("grup-"):
             await db.ex(
-                "insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s) on conflict do nothing",
-                sid, user_id, bot_id,
+                "insert into chat_sessions (session_id, user_id, bot_id, created_by) values (%s, %s, %s, %s) "
+                "on conflict do nothing",
+                sid, user_id, bot_id, created_by or user_id,
             )
             adopted.append(sid)
     return adopted
@@ -435,7 +482,7 @@ async def adopt_bot_sessions(user_id: str, bot_id: str, session_rows: list[dict]
 async def adopt_sessions() -> None:
     """Startup: register Hermes api_server and telegram sessions made on any active bot so they show in web history.
     Group sessions (grup-*) are excluded. Idempotent. A bot that does not answer is skipped; it is retried next start."""
-    for b in await db.q("select id, user_id from bots where deleted_at is null"):
+    for b in await db.q("select id, user_id from bots where deleted_at is null and archived_at is null"):
         try:
             r = await hermes.call(b["id"], "GET", "/api/sessions?limit=200")
             if r.status_code != 200:
@@ -454,7 +501,7 @@ _BG: set[asyncio.Task] = set()  # strong references: the loop only keeps weak on
 async def delete_bot(user_id: str, bot_id: str) -> None:
     """Soft delete: the bot disappears for the user at once; the slow Hermes profile removal (about 10 s) runs in the background.
     A failed removal is logged and puts the bot back with `delete_error`, so the user sees it on the bot and can delete again."""
-    b = await get_bot(user_id, bot_id)
+    b = await get_bot(user_id, bot_id, include_archived=True)
     if b["builtin"]:
         raise ApiError(403, "Agen sistem tidak bisa dihapus")
     busy = await db.q1("select 1 as x from runs where bot_id = %s and status = any(%s) limit 1", bot_id, list(engine.ACTIVE))

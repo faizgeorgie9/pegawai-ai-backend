@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from . import artifacts, catalog, costs, cs_schema, db, hermes, kb, knowledge, settings, versions
+from . import artifacts, catalog, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, tenancy, versions
 from .errors import ApiError
 from .redact import redact
 
@@ -14,6 +14,8 @@ TERMINAL = {"run.completed": "completed", "run.failed": "failed",
             "run.cancelled": "cancelled", "run.interrupted": "interrupted"}
 ACTIVE = ("queued", "running")
 RECONNECT_WAIT = (1, 2, 4, 4, 4)
+# An archived AI employee is kept (memory, history, settings) but must not work until the workspace activates it again.
+ARCHIVED_BOT = "Pegawai AI ini sedang diarsipkan. Aktifkan lagi dari Pengaturan > Paket."
 
 
 class Hub:
@@ -113,7 +115,10 @@ def run_view(row: dict) -> dict:
 # ---------- quota ----------
 
 async def get_plan(user_id: str) -> dict:
-    row = await db.q1("select p.* from users u join plans p on p.id = u.plan_id where u.id = %s", user_id)
+    """The plan that applies here: the workspace's plan for the workspace's tenant account, else the account's own.
+    Callers pass the request's tenant id (see main.require_user), so every member is measured against one plan."""
+    row = await db.q1("select p.* from users u left join workspaces w on w.id = u.workspace_id "
+                      "join plans p on p.id = coalesce(w.plan_id, u.plan_id) where u.id = %s", user_id)
     if not row:
         raise ApiError(404, "Pengguna tidak ditemukan")
     return row
@@ -134,7 +139,7 @@ async def check_quota(user_id: str) -> None:
     # shortcut: check-then-insert is not atomic; fine for one local user, add a per-user lock when real login lands.
     plan = await get_plan(user_id)
     if plan["monthly_usd"] is not None and (await costs.month(user_id, plan["monthly_usd"]))["state"] == "exceeded":  # NULL = no limit
-        raise ApiError(402, "Batas biaya bulan ini tercapai. Hubungi tim AITopTrends untuk menaikkan paket.", upgrade=True)
+        raise ApiError(402, await plan_requests.exhausted_message(user_id), upgrade=True)
     if await active_runs(user_id) >= plan["max_concurrent_runs"]:
         raise ApiError(402, "Batas tugas bersamaan di paket Anda tercapai. Tunggu tugas selesai, atau hubungi tim AITopTrends untuk menaikkan paket.",
                        upgrade=True)
@@ -147,6 +152,9 @@ async def start_run(user_id: str, bot: str, session_id: str, input_: str, kind: 
                     origin: dict | None = None) -> dict:
     """`context` (set when the run has a workflow): {workflow, stage, test_mode, context_refs, ...extra meta}.
     `origin` is stored in meta.origin: where the run came from (see clean_origin / infer_origin)."""
+    row = await db.q1("select archived_at from bots where id = %s", bot)
+    if row and row.get("archived_at"):
+        raise ApiError(409, ARCHIVED_BOT)
     await check_quota(user_id)
     rid = str(uuid.uuid4())
     meta = await versions.snapshot(bot, instructions)  # version and config at the moment the run starts
@@ -211,11 +219,19 @@ def infer_origin(group_id: str | None, workflow: str | None) -> dict:
 
 
 async def workflow_context(bot: dict, workflow: str, stage: str | None, test_mode: bool, text: str,
-                           ins: str | None) -> tuple[str, dict]:
-    """The BFF retrieves before the run: knowledge bundle of the bot's team plus up to 5 catalog products.
-    Returns (instructions, context for start_run)."""
-    products = await catalog.search_products(text, limit=5)
-    ins, refs, meta = knowledge.build_context(bot["team"], workflow, ins, products, test_mode and workflow == "cs")
+                           ins: str | None, tenant_id: str) -> tuple[str, dict]:
+    """The BFF retrieves before the run. The Colorbox workspace gets its bundle plus up to 5 catalog products; every
+    other workspace gets no Colorbox material: Buat konten is grounded on its own Profil Bisnis, and the knowledge
+    base is appended by chat_turn. Returns (instructions, context for start_run)."""
+    products: list[dict] = []
+    profile = None
+    if tenancy.is_colorbox(tenant_id):
+        products = await catalog.search_products(text, limit=5)
+    elif workflow == "marketing":
+        from . import packages  # local: packages imports workspace, which loads this module lazily
+        profile = (await packages.business_profile(tenant_id))["values"]
+    ins, refs, meta = knowledge.build_context(bot["team"], workflow, ins, products,
+                                              test_mode and workflow == "cs", tenant_id=tenant_id, profile=profile)
     return ins, {**meta, "stage": stage.strip() if stage else None, "test_mode": test_mode, "context_refs": refs}
 
 
@@ -228,7 +244,7 @@ async def chat_turn(user_id: str, bot: dict, session_id: str, text: str, *, inst
     ins = instructions
     context = None
     if workflow:
-        ins, context = await workflow_context(bot, workflow, stage, test_mode, text, ins)
+        ins, context = await workflow_context(bot, workflow, stage, test_mode, text, ins, user_id)
     saved: list[dict] = []
     if workflow != "cs":
         saved = await kb.save_links(user_id, text)
@@ -285,9 +301,11 @@ async def _handle(lv: Live, seq: int, ev: dict) -> str | None:
     if name == "message.delta":
         text = ev.get("delta") or ""
         if lv.kind == "group" and not lv.delta_seen:
-            lv.delta_seen = True  # first words: the typing row switches from "berpikir" to "mengetik"
+            lv.delta_seen = True  # first words: the typing row switches from "berpikir" to "menulis jawaban"
+            # The run id lets a group bubble open on the first words and follow this run (a bot the group did not
+            # address by name has no earlier frame: see groups._turn).
             hub.publish(f"user:{lv.user_id}", "group_typing",
-                        {"group_id": lv.group_id, "bot_id": lv.bot, "on": True, "phase": "writing"})
+                        {"group_id": lv.group_id, "bot_id": lv.bot, "on": True, "phase": "writing", "run_id": lv.id})
         lv.out.append(text)
         hub.publish(lv.id, "delta", {"text": text, "end": sum(len(p) for p in lv.out)})
         await _flush(lv)

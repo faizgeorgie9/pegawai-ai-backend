@@ -1,50 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, errText } from './bff'
-import type { Money, MonthUsage, Security as SecurityData } from './bff'
+import type { Money, MonthUsage } from './bff'
 import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
-import { markNamed } from './Onboarding'
-import { toolsetText } from './ui-extra'
 import { ErrorLine, nf } from './ui'
 import { CostMeter, Loading, PageHead, Perkiraan, useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
-import { cachedRead, onLinkIntent } from './session-cache'
 import { Switch } from './ws-common'
-import { AiAccounts } from './ai-accounts'
-import { useFeatures } from './features'
 import { BusinessProfileSection } from './business-profile'
+import MembersSection from './members'
+import { useRp } from './rupiah'
+import { ArchivedPanel, PaketChoices, QuotaWarning } from './plan'
 
 // #/pengaturan/<bagian>. Left: the sections (a scrolling row on small screens). Right: the section, one sentence per option.
 const SECTIONS = [
-  { id: 'umum', label: 'Umum' },
-  { id: 'profil-bisnis', label: 'Profil Bisnis' },
-  { id: 'notifikasi', label: 'Notifikasi' },
-  { id: 'akun-ai', label: 'Akun AI' },
-  { id: 'keamanan', label: 'Keamanan' },
-  { id: 'paket', label: 'Paket dan biaya' },
-  { id: 'data', label: 'Data' },
+  { id: 'bisnis', label: 'Bisnis', admin: true },
+  { id: 'anggota', label: 'Anggota tim', admin: true },
+  { id: 'akun', label: 'Akun', admin: false },
+  { id: 'notifikasi', label: 'Notifikasi', admin: false },
+  { id: 'paket', label: 'Paket & pemakaian', admin: true },
+  { id: 'data', label: 'Data & ekspor', admin: true },
 ] as const
+// Old addresses of the merged sections still open the section that now holds them.
+const ALIAS: Record<string, string> = { umum: 'bisnis', 'profil-bisnis': 'bisnis' }
 
 const ZONES: [string, string][] = [['Asia/Jakarta', 'WIB (Asia/Jakarta)'], ['Asia/Makassar', 'WITA (Asia/Makassar)'], ['Asia/Jayapura', 'WIT (Asia/Jayapura)']]
 
 export default function Settings({ section }: { section?: string }) {
-  const features = useFeatures()
   const isAdmin = useIsAdmin()
-  // Akun AI appears once the backend serves /ai-accounts, for admins; Profil Bisnis is owner/admin-only
-  // (the BFF refuses a staff save). A deep link still opens every section; the filter only decides the tab row.
-  const sections = SECTIONS.filter(
-    (s) => (s.id !== 'akun-ai' || (features.aiAccounts && isAdmin)) && (s.id !== 'profil-bisnis' || isAdmin),
-  )
-  const requested = SECTIONS.find((s) => s.id === section)?.id
-  // A hidden section is not reachable by a typed or restored deep link either: gate before rendering, not only
-  // in the tab row. Staff get Umum, the same as Profil Bisnis.
-  const offered =
-    !!requested &&
-    (requested !== 'profil-bisnis' || isAdmin) &&
-    (requested !== 'akun-ai' || (features.aiAccounts && isAdmin))
-  const cur = offered ? requested : 'umum'
+  const { me } = useData()
+  // Bisnis, Anggota tim, Paket and Data are owner/admin-only (the BFF refuses a staff save);
+  // an employee gets their own account and notifications. A hidden section is not reachable by a deep link either.
+  // Six for the owner: Akun is the employee's own page and is not listed beside Bisnis for an admin.
+  const sections = SECTIONS.filter((s) => (!s.admin || isAdmin) && (s.id !== 'akun' || !isAdmin))
+  const target = SECTIONS.find((s) => s.id === (ALIAS[section ?? ''] ?? section))
+  const cur = target && (!target.admin || isAdmin) && (target.id !== 'akun' || !isAdmin) ? target.id : isAdmin ? 'bisnis' : 'akun'
   const nav = useRef<HTMLElement>(null)
   // On a phone the tab row scrolls sideways; keep the open section's tab out from under the edge fade.
   useEffect(() => {
@@ -56,29 +48,27 @@ export default function Settings({ section }: { section?: string }) {
   }, [cur])
   return (
     <section className="page set-page">
-      <PageHead title="Pengaturan" sub="Atur ruang kerja Anda." />
+      <PageHead title="Pengaturan" sub={isAdmin ? 'Atur bisnis, anggota tim, dan tagihan.' : 'Atur akun dan notifikasi Anda.'} />
       <div className="set-layout">
         <nav ref={nav} className="set-nav" aria-label="Bagian pengaturan">
           {sections.map((s) => (
             <a key={s.id} href={`#/pengaturan/${s.id}`} aria-current={s.id === cur ? 'page' : undefined} aria-label={s.label}>
-              {s.id === 'paket' ? (
-                <>
-                  Paket<span className="hide-sm"> dan biaya</span>
-                </>
-              ) : (
-                s.label
-              )}
+              {s.label}
             </a>
           ))}
         </nav>
         <div className="set-body">
-          {cur === 'umum' && <General />}
-          {cur === 'profil-bisnis' && isAdmin && <BusinessProfileSection />}
+          {cur === 'bisnis' && isAdmin && (
+            <>
+              <General admin />
+              <BusinessProfileSection />
+            </>
+          )}
+          {cur === 'akun' && <General />}
+          {cur === 'anggota' && isAdmin && <MembersSection me={me?.user.id ?? null} />}
           {cur === 'notifikasi' && <Notifications />}
-          {cur === 'akun-ai' && <AiAccounts />}
-          {cur === 'keamanan' && <Security />}
-          {cur === 'paket' && <Plan />}
-          {cur === 'data' && <DataSection />}
+          {cur === 'paket' && isAdmin && <Plan />}
+          {cur === 'data' && isAdmin && <DataSection />}
         </div>
       </div>
     </section>
@@ -113,11 +103,10 @@ function useSave() {
   return { save, problem: problem && <p className="problem-bar" role="alert">{problem}</p> }
 }
 
-// ---------- Umum ----------
-function General() {
+// ---------- Bisnis / Akun ----------
+function General({ admin }: { admin?: boolean }) {
   const { settings } = useData()
   const { save, problem } = useSave()
-  const [name, setName] = useState(settings.company_name)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const setTheme = (v: boolean) => {
     setDark(v)
@@ -129,27 +118,9 @@ function General() {
       /* not remembered */
     }
   }
-  const dirty = name.trim() !== settings.company_name
   return (
     <div className="set-sec">
-      <h2 className="set-h">Umum</h2>
-      <Row title="Nama bisnis" hint="Tampil di menu samping." stack>
-        <form
-          className="set-inline"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (dirty) {
-              markNamed()
-              void save({ company_name: name.trim() })
-            }
-          }}
-        >
-          <input value={name} maxLength={40} aria-label="Nama bisnis" onChange={(e) => setName(e.target.value)} />
-          <button type="submit" className="btn primary" disabled={!dirty || !name.trim()}>
-            Simpan
-          </button>
-        </form>
-      </Row>
+      <h2 className="set-h">{admin ? 'Bisnis' : 'Akun'}</h2>
       <Row title="Bahasa" hint="Bahasa lain belum tersedia.">
         <select value="id" disabled aria-label="Bahasa">
           <option value="id">Bahasa Indonesia</option>
@@ -218,126 +189,12 @@ function Notifications() {
   )
 }
 
-// ---------- Keamanan dan izin (hanya baca) ----------
-type SecBot = SecurityData['bots'][number]
-
-function BlockedChips({ bot }: { bot: SecBot }) {
-  if (!bot.ok) return <span className="quiet">Belum terbaca</span>
-  if (bot.blocked.length === 0) return <span className="pill warn">Tidak ada</span>
-  return (
-    <div className="chip-row">
-      {bot.blocked.map((t) => (
-        <span key={t} className="pill">
-          {toolsetText(t, t, '')[0]}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-// The real table head plus one placeholder row: the common "same policy for everyone" result has this
-// exact shape, so only the row's text changes when the answer arrives.
-function SecuritySkeleton() {
-  const chips = [148, 128, 114, 106, 172, 144, 132]
-  return (
-    <div className="table-wrap skel skel-sec" role="status" aria-busy="true">
-      <span className="sr">Memuat pengaturan keamanan…</span>
-      <table className="plain" aria-hidden="true">
-        <thead>
-          <tr>
-            <th>Pegawai</th>
-            <th>Dimatikan</th>
-            <th>Persetujuan</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td data-label="Pegawai">
-              <div className="skel-body">
-                <span className="slow-note skel-sec-note">Memuat…</span>
-                <i className="skel-bar w60" />
-              </div>
-            </td>
-            <td data-label="Dimatikan">
-              <div className="skel-body">
-                <span className="skel-chips">
-                  {chips.map((w, i) => (
-                    <i key={i} className="skel-chip" style={{ width: w }} />
-                  ))}
-                </span>
-              </div>
-            </td>
-            <td data-label="Persetujuan">
-              <div className="skel-body">
-                <i className="skel-bar w70" />
-                <i className="skel-bar w40 thin" />
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-function Security() {
-  const fn = useCallback(() => cachedRead('security', () => api.security()), [])
-  const s = useLoad(fn)
-  const bots = s.data?.bots ?? []
-  // One shared policy reads as one row; per-employee rows only when a rule actually differs.
-  const first = bots[0]
-  const same =
-    bots.length > 0 &&
-    bots.every(
-      (b) =>
-        (b.ok ? b.blocked.slice().sort().join('|') : '!') === (first.ok ? first.blocked.slice().sort().join('|') : '!') &&
-        b.approvals === first.approvals,
-    )
-  const rows = same ? [{ key: 'all', name: 'Semua pegawai', bot: first }] : bots.map((b) => ({ key: b.bot_id, name: b.name, bot: b }))
-  return (
-    <div className="set-sec">
-      <h2 className="set-h">Keamanan dan izin</h2>
-      <p className="quiet">Demi keamanan, kemampuan di bawah ini dimatikan untuk semua pegawai, dan tindakan berisiko seperti menghapus berkas atau mengirim email selalu menunggu izin Anda.</p>
-      {s.state === 'loading' && !s.data && <SecuritySkeleton />}
-      {s.state === 'error' && <ErrorLine text={s.error} onRetry={s.retry} />}
-      {s.state === 'ok' && s.data && (
-        <div className="table-wrap">
-          <table className="plain">
-            <thead>
-              <tr>
-                <th>Pegawai</th>
-                <th>Dimatikan</th>
-                <th>Persetujuan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.key}>
-                  <td data-label="Pegawai">{r.name}</td>
-                  <td data-label="Dimatikan">
-                    <BlockedChips bot={r.bot} />
-                  </td>
-                  <td data-label="Persetujuan">{r.bot.approvals === 'manual' ? 'Selalu menunggu izin Anda' : r.bot.approvals ?? 'Tidak diketahui'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// Starts the per-employee toolset read while the pointer or focus is still on "Keamanan" in the section nav.
-onLinkIntent('a[href="#/pengaturan/keamanan"]', () => {
-  void cachedRead('security', () => api.security()).catch(() => {})
-})
-
 // ---------- Paket dan pemakaian ----------
 const dayText = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
 
 function Split({ title, rows, tokens }: { title: string; tokens: boolean; rows: { key: string; name: ReactNode; cost: Money; tokens: number; unpriced: boolean }[] }) {
   const top = Math.max(...rows.map((r) => Number(r.cost.usd)), 0)
+  const rp = useRp()
   const [all, setAll] = useState(false)
   return (
     <div>
@@ -349,7 +206,7 @@ function Split({ title, rows, tokens }: { title: string; tokens: boolean; rows: 
               <span>
                 {r.name} {r.unpriced && <Perkiraan />}
               </span>
-              <b className="num">{r.cost.label}</b>
+              <b className="num">{rp(r.cost.usd)}</b>
             </span>
             <span className="bar-sm" aria-hidden="true">
               <span style={{ width: `${top > 0 ? Math.max(2, (Number(r.cost.usd) / top) * 100) : 2}%` }} />
@@ -368,6 +225,7 @@ function Split({ title, rows, tokens }: { title: string; tokens: boolean; rows: 
 }
 
 function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
+  const rp = useRp()
   const [wide] = useState(() => window.matchMedia('(min-width: 641px)').matches)
   if (u.tokens.runs === 0) return <p className="quiet">Belum ada pemakaian bulan ini. Biaya muncul di sini setelah pegawai mengerjakan tugas.</p>
   const days = Math.max(...u.by_day.map((d) => Number(d.cost.usd)), 0)
@@ -383,7 +241,7 @@ function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
             <span className="bar-sm" aria-hidden="true">
               <span style={{ width: `${days > 0 ? Math.max(2, (Number(d.cost.usd) / days) * 100) : 2}%` }} />
             </span>
-            <b className="amt num">{d.cost.label}</b>
+            <b className="amt num">{rp(d.cost.usd)}</b>
           </li>
         ))}
       </ul>
@@ -420,23 +278,18 @@ function Plan() {
   const d = m.data
   return (
     <div className="set-sec">
-      <h2 className="set-h">Paket dan pemakaian</h2>
-      <p className="quiet small">Biaya ditampilkan dalam dolar AS (USD), bukan rupiah.</p>
+      <h2 className="set-h">Paket &amp; pemakaian</h2>
+      <QuotaWarning u={u} plan={me.plan.name} />
+      <PaketChoices me={me} />
+      <p className="quiet">Pegawai AI tidak bisa melakukan tindakan berisiko tanpa izin Anda.</p>
+      <h2>Pemakaian bulan ini</h2>
       <dl className="kv kv-wide plan-sum">
         <dt>Paket aktif</dt>
         <dd>{me.plan.name}</dd>
-        <dt>Biaya bulan ini</dt>
+        <dt>Pemakaian paket</dt>
         <dd>
           <CostMeter u={u} reasons={d?.estimate_reasons} />
         </dd>
-        {admin && (
-          <>
-            <dt>Pemakaian bulan ini (token)</dt>
-            <dd>
-              <span className="num">{nf.format(u.tokens_month)}</span>
-            </dd>
-          </>
-        )}
         <dt>Pegawai</dt>
         <dd>
           <span className="num">{u.bots}</span> dari <span className="num">{me.limits.max_bots}</span>
@@ -449,7 +302,17 @@ function Plan() {
         <dd>
           <span className="num">{u.active_runs}</span> dari <span className="num">{me.limits.max_concurrent_runs}</span>
         </dd>
+        <dt>Anggota tim</dt>
+        <dd>
+          <span className="num">{u.members}</span> dari <span className="num">{me.limits.max_seats}</span>
+        </dd>
       </dl>
+      {me.seats.full && (
+        <p className="problem-bar" role="alert">
+          Kursi paket {me.seats.plan} sudah penuh ({me.seats.used} dari {me.seats.max}). Butuh lebih?{' '}
+          <a href={`mailto:${me.seats.contact}?subject=${encodeURIComponent(`Tambah kursi paket ${me.seats.plan}`)}`}>Hubungi tim Pegawai AI</a>
+        </p>
+      )}
       <h2>Rincian biaya</h2>
       {d && !admin && <p className="quiet small">Dihitung dari pekerjaan pegawai AI bulan ini.</p>}
       {d && admin && (
@@ -466,6 +329,7 @@ function Plan() {
           <UsageDetail u={d} admin={admin} />
         </>
       )}
+      <ArchivedPanel />
     </div>
   )
 }
@@ -497,7 +361,7 @@ function DataSection() {
   }
   return (
     <div className="set-sec">
-      <h2 className="set-h">Data</h2>
+      <h2 className="set-h">Data &amp; ekspor</h2>
       <Row title="Lama simpan catatan aktivitas" hint="Catatan aktivitas dihapus otomatis setelah masa ini.">
         <span className="num">{k.data ? `${k.data.retention_days} hari` : '90 hari'}</span>
         <br />

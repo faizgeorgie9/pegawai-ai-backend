@@ -75,7 +75,7 @@ async def _run_task(seq_id: str, uid: str, bot: dict, session_id: str, v: dict) 
     async def start(i: int, text: str) -> dict:
         ins, ctx = None, None
         if v["workflow"]:
-            ins, ctx = await engine.workflow_context(bot, v["workflow"], v["stage"], v["test_mode"], text, None)
+            ins, ctx = await engine.workflow_context(bot, v["workflow"], v["stage"], v["test_mode"], text, None, uid)
         origin = {**v["origin"], "sequence_id": seq_id, "turn": i + 1, "of": len(v["turns"])}
         return await engine.start_run(uid, bot["id"], session_id, text, "chat", instructions=ins, context=ctx, origin=origin)
 
@@ -93,7 +93,7 @@ async def create(uid: str, bot_id: str, body: dict) -> dict:
     bot = await bots.get_bot(uid, bot_id)
     v = clean(body)
     if v["workflow"]:  # same team/workflow rule as the run endpoint (raises 400 on a mismatch)
-        knowledge.build_context(bot["team"], v["workflow"], None, [], False)
+        knowledge.build_context(bot["team"], v["workflow"], None, [], False, tenant_id=uid)
     await engine.check_quota(uid)  # fail now (402) instead of inside the background task
     sid, seq_id = f"web-{uuid.uuid4().hex[:12]}", str(uuid.uuid4())
     await db.ex("insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s)", sid, uid, bot_id)

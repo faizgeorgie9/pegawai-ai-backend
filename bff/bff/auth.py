@@ -6,6 +6,7 @@ token issued before the logout stops working without keeping a denylist.
 """
 import hashlib
 import hmac
+import re
 import secrets
 import time
 import uuid
@@ -18,6 +19,14 @@ from .errors import ApiError
 ALGORITHM = "HS256"
 TOKEN_EXPIRY_SECONDS = 7 * 86400  # 7 days
 MIN_SECRET_CHARS = 32
+
+# Basic abuse guard shared by login and register. An in-memory sliding window per client address is enough
+# for one BFF process; a deployment behind several workers can move this to its reverse proxy without
+# changing the screens. A normal person never comes close to the limit.
+AUTH_RATE_WINDOW = 300.0
+AUTH_RATE_MAX = 60
+_auth_hits: dict[str, list[float]] = {}
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 _MISSING_SECRET = ("JWT_SECRET belum diatur. Isi bff/.env dengan JWT_SECRET=<acak 32+ karakter, "
                    "berbeda dari BFF_API_KEY>, lalu nyalakan ulang BFF.")
@@ -36,6 +45,20 @@ def validate_config() -> None:
 def _get_secret() -> str:
     validate_config()
     return config.JWT_SECRET
+
+
+def check_auth_rate(client: str | None, now: float | None = None) -> None:
+    """Refuse login or signup after too many attempts from one address in the window (shared by both)."""
+    key = (client or "").strip() or "unknown"
+    t = time.monotonic() if now is None else now
+    hits = [x for x in _auth_hits.get(key, []) if t - x < AUTH_RATE_WINDOW]
+    if len(hits) >= AUTH_RATE_MAX:
+        _auth_hits[key] = hits
+        raise ApiError(429, "Terlalu banyak percobaan masuk. Coba lagi beberapa menit lagi.")
+    hits.append(t)
+    _auth_hits[key] = hits
+    if len(_auth_hits) > 10000:  # a flood of addresses must not grow this process without limit
+        _auth_hits.clear()
 
 
 def bearer_token(authorization: str | None) -> str | None:
@@ -98,8 +121,14 @@ def _public_user(row: dict) -> dict:
 
 
 async def get_user_by_id(user_id: str) -> dict | None:
-    """Fetches user record by ID (sanitizing password hash and salt)."""
-    row = await db.q1("SELECT id, name, email, role, company, plan_id, created_at, is_active FROM users WHERE id = %s", user_id)
+    """Fetches user record by ID (sanitizing password hash and salt), with the workspace they belong to."""
+    row = await db.q1(
+        "SELECT id, name, email, role, company, plan_id, created_at, is_active, must_change_password, workspace_id, "
+        "(SELECT w.name FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_name, "
+        "(SELECT w.owner_user_id FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_owner_id, "
+        "(SELECT w.plan_id FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_plan_id, "
+        "(SELECT p.name FROM workspaces w JOIN plans p ON p.id = w.plan_id WHERE w.id = users.workspace_id) AS workspace_plan_name "
+        "FROM users WHERE id = %s", user_id)
     return _public_user(row) if row else None
 
 
@@ -107,12 +136,19 @@ async def load_user_for_token(payload: dict) -> dict:
     """The account behind a signed token, after checking it still exists, is active, and its version matches.
 
     Raises ApiError(401) for every case: an old token after logout must behave like no session at all.
+    The row carries the workspace (`workspace_id`) and its tenant (`tenant_id`, the account that holds the
+    workspace's data); `main.require_user` scopes the request by that tenant. An account with no workspace row
+    (tests, a fresh installation) is its own tenant, which is the pre-workspace behaviour.
     """
     user_id = payload.get("sub")
     if not isinstance(user_id, str) or not user_id:
         raise ApiError(401, "Token autentikasi tidak valid atau rusak. Silakan login kembali.")
     row = await db.q1(
-        "SELECT id, name, email, role, company, plan_id, created_at, is_active, token_version FROM users WHERE id = %s",
+        "SELECT id, name, email, role, company, plan_id, created_at, is_active, token_version, must_change_password, "
+        "workspace_id, "
+        "(SELECT w.tenant_user_id FROM workspaces w WHERE w.id = users.workspace_id) AS tenant_id, "
+        "(SELECT w.plan_id FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_plan_id "
+        "FROM users WHERE id = %s",
         user_id)
     if not row:
         raise ApiError(401, "Akun Anda tidak ditemukan. Silakan login kembali.")
@@ -120,6 +156,10 @@ async def load_user_for_token(payload: dict) -> dict:
         raise ApiError(401, "Akun ini telah dinonaktifkan. Hubungi administrator perusahaan Anda.")
     if int(payload.get("tv", 0)) != int(row.get("token_version") or 0):
         raise ApiError(401, "Sesi Anda sudah berakhir. Silakan login kembali.")
+    if row.get("workspace_plan_id"):
+        row["plan_id"] = row["workspace_plan_id"]  # the plan belongs to the workspace, not to the login account
+    row.pop("workspace_plan_id", None)
+    row["tenant_id"] = row.get("tenant_id") or row["id"]
     return _public_user(row)
 
 
@@ -184,7 +224,12 @@ async def authenticate(email: str, password: str) -> dict:
         raise ApiError(400, "Email dan kata sandi wajib diisi")
 
     email = email.strip().lower()
-    user = await db.q1("SELECT id, name, email, salt, password_hash, role, company, plan_id, is_active, token_version FROM users WHERE LOWER(email) = %s", email)
+    user = await db.q1(
+        "SELECT id, name, email, salt, password_hash, role, company, plan_id, is_active, token_version, "
+        "must_change_password, workspace_id, "
+        "(SELECT w.name FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_name, "
+        "(SELECT w.plan_id FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_plan_id "
+        "FROM users WHERE LOWER(email) = %s", email)
     if not user:
         raise ApiError(401, "Email atau kata sandi tidak cocok")
 
@@ -204,44 +249,89 @@ async def authenticate(email: str, password: str) -> dict:
         "email": user["email"],
         "role": user["role"],
         "company": user.get("company") or "Colorbox",
-        "plan_id": user["plan_id"]
+        "plan_id": user.get("workspace_plan_id") or user["plan_id"],
+        "workspace_id": user.get("workspace_id"),
+        "workspace_name": user.get("workspace_name") or "",
+        "must_change_password": bool(user.get("must_change_password")),
     }
     return {"token": token, "user": user_data}
 
 
-async def register(name: str, email: str, password: str, company: str = "Colorbox") -> dict:
-    """Registers a new user account with hashed password and generates an initial JWT token."""
+async def change_password(user_id: str, current: str, new: str) -> dict:
+    """A signed-in account replaces its own password (also the forced first change of a new member)."""
+    if not isinstance(current, str) or not current:
+        raise ApiError(400, "Kata sandi saat ini wajib diisi")
+    if not isinstance(new, str) or len(new) < 8:
+        raise ApiError(400, "Kata sandi baru minimal 8 karakter")
+    if new == current:
+        raise ApiError(400, "Kata sandi baru harus berbeda dari kata sandi saat ini")
+    row = await db.q1("SELECT id, salt, password_hash FROM users WHERE id = %s", user_id)
+    if not row or not row.get("salt") or not row.get("password_hash"):
+        raise ApiError(400, "Akun ini belum bisa mengganti kata sandi. Hubungi admin usaha Anda.")
+    if not verify_password(current, row["salt"], row["password_hash"]):
+        raise ApiError(403, "Kata sandi saat ini tidak cocok")
+    pw_hash, salt = hash_password(new)
+    await db.ex("UPDATE users SET salt = %s, password_hash = %s, must_change_password = false WHERE id = %s",
+                salt, pw_hash, user_id)
+    return {"ok": True, "message": "Kata sandi berhasil diganti"}
+
+
+async def register(name: str, email: str, password: str, company: str = "", plan_id: str = "") -> dict:
+    """Self-registration: a new business workspace, owned by this account, on the chosen plan.
+
+    Enabled by ALLOW_REGISTER only. The plan is a real row in `plans` (never a name the frontend invented), so a
+    request cannot create a workspace on a plan that does not exist. The account is always the owner of its own
+    new workspace; accepting an invite is the other way in (see workspace.accept_invite).
+    """
     if not config.ALLOW_REGISTER:
         raise ApiError(403, "Pendaftaran akun baru belum dibuka. Hubungi administrator perusahaan Anda untuk dibuatkan akun.")
 
-    if not email or not password or not name:
-        raise ApiError(400, "Nama, email, dan kata sandi wajib diisi")
+    name = " ".join(name.split()) if isinstance(name, str) else ""
+    company = " ".join(company.split()) if isinstance(company, str) else ""
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if not 1 <= len(name) <= 60:
+        raise ApiError(400, "Nama Anda wajib diisi (maksimal 60 karakter).")
+    if not 1 <= len(company) <= 60:
+        raise ApiError(400, "Nama usaha wajib diisi (maksimal 60 karakter).")
+    if not _EMAIL_RE.match(email) or len(email) > 120:
+        raise ApiError(400, "Email belum benar. Contoh: nama@perusahaan.com.")
+    if not isinstance(password, str) or len(password) < 8:
+        raise ApiError(400, "Kata sandi minimal 8 karakter.")
+    plan = await db.q1("select * from plans where id = %s", plan_id) if isinstance(plan_id, str) and plan_id else None
+    if not plan:
+        raise ApiError(400, "Pilih paket Starter, Pro, atau Bisnis.")
 
-    if len(password) < 6:
-        raise ApiError(400, "Kata sandi minimal 6 karakter")
-
-    email = email.strip().lower()
-    name = name.strip()
-
-    existing = await db.q1("SELECT id FROM users WHERE LOWER(email) = %s", email)
-    if existing:
-        raise ApiError(400, "Email sudah terdaftar. Silakan gunakan email lain atau login.")
+    if await db.q1("select id from users where lower(email) = %s", email):
+        raise ApiError(400, "Email ini sudah punya akun. Silakan masuk, atau pakai email lain.")
 
     user_id = f"user_{uuid.uuid4().hex[:10]}"
+    workspace_id = f"ws_{uuid.uuid4().hex[:10]}"
     pw_hash, salt = hash_password(password)
 
+    # A new business is its own workspace, owned by the account that registered it. The two rows reference each
+    # other (users.workspace_id <-> workspaces.owner_user_id), so the account exists first with no workspace,
+    # then the workspace points at it, then the account joins it.
     await db.ex(
-        "INSERT INTO users (id, name, email, salt, password_hash, role, company, plan_id) VALUES (%s, %s, %s, %s, %s, 'member', %s, 'pro')",
-        user_id, name, email, salt, pw_hash, company
+        "INSERT INTO users (id, name, email, salt, password_hash, role, company, plan_id) "
+        "VALUES (%s, %s, %s, %s, %s, 'owner', %s, %s)",
+        user_id, name, email, salt, pw_hash, company, plan["id"]
     )
+    await db.ex(
+        "INSERT INTO workspaces (id, name, owner_user_id, tenant_user_id, plan_id) VALUES (%s, %s, %s, %s, %s)",
+        workspace_id, company, user_id, user_id, plan["id"]
+    )
+    await db.ex("UPDATE users SET workspace_id = %s WHERE id = %s", workspace_id, user_id)
 
-    token = create_token(user_id, email, "member", name, 0)
+    token = create_token(user_id, email, "owner", name, 0)
     user_data = {
         "id": user_id,
         "name": name,
         "email": email,
-        "role": "member",
+        "role": "owner",
         "company": company,
-        "plan_id": "pro"
+        "plan_id": plan["id"],
+        "workspace_id": workspace_id,
+        "workspace_name": company,
+        "must_change_password": False,
     }
     return {"token": token, "user": user_data}

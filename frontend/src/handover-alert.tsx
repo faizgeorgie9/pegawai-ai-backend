@@ -14,7 +14,7 @@ export function HandoverAlert(): ReactElement | null {
   return (
     <section className="panel-card hv-alert" aria-labelledby="hv-alert-h" aria-live="polite">
       <h2 id="hv-alert-h">
-        Pelanggan butuh manusia
+        Pelanggan menunggu Anda
         <span className="pill wait count-pill">{n}</span>
       </h2>
       <ul className="ledger">

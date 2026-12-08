@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import type { Attachment, Bot } from './bff'
 import { AttachmentList } from './attachments'
@@ -26,7 +25,7 @@ const STAGES = [
 ] as const
 
 // The stepper shows short, everyday words; STAGES stays as the agent's stage id.
-const STAGE_LABELS = ['Strategi', 'Naskah', 'Desain grafis', 'Video & UGC', 'Persetujuan'] as const
+const STAGE_LABELS = ['Strategi', 'Naskah', 'Desain', 'Video', 'Persetujuan'] as const
 
 const KIND: MarketingKind[] = ['brief', 'plan', 'content', 'review', 'revision']
 const CHANNELS = ['Instagram', 'TikTok', 'WhatsApp', 'Website / marketplace']
@@ -39,7 +38,7 @@ const CONTENT_TYPES = [
   'Skrip Reels',
 ]
 const CONTENT_TYPE_LABELS: Record<string, string> = {
-  'Feed Carousel (4:5 Portrait)': 'Carousel Instagram (4:5)',
+  'Feed Carousel (4:5 Portrait)': 'Postingan geser Instagram (4:5)',
   'Caption Instagram': 'Caption Instagram',
   'Copy promosi': 'Teks promosi',
   Headline: 'Judul',
@@ -57,10 +56,10 @@ interface AgentInfo {
 }
 
 const AGENTS: AgentInfo[] = [
-  { id: 'cre-01', name: 'Content Strategist (CRE-01)', role: 'Penyusun strategi & distribusi', tagline: 'Merumuskan pilar konten, audiens Gen Z, dan matriks distribusi omnichannel', badgeColor: 'var(--c-amber)', modelInfo: 'DeepSeek V4.1 Flash' },
-  { id: 'cre-02', name: 'Content & Copywriter (CRE-02)', role: 'Penulis naskah & hook', tagline: 'Menulis naskah storytelling, hook 3 detik, dan caption #NeverJustOneThing', badgeColor: 'var(--c-rose)', modelInfo: 'DeepSeek V4.1 Flash' },
-  { id: 'cre-03', name: 'Graphic & Motion Designer (CRE-03)', role: 'Arsitek visual & motion', tagline: 'Merancang layout 4:5 Feed Portrait, motion typography, dan master AI visual prompt', badgeColor: 'var(--c-teal)', modelInfo: 'openai/gpt-image-2' },
-  { id: 'cre-04', name: 'Video & UGC Creator (CRE-04)', role: 'Kreator video & UGC', tagline: 'Merancang storyboard 9:16 vertikal, script talent try-on, dan kurasi audio viral', badgeColor: 'var(--c-indigo)', modelInfo: 'DeepSeek V4.1 Flash' },
+  { id: 'cre-01', name: 'Penyusun strategi', role: 'Strategi konten', tagline: 'Menentukan tema konten, siapa yang dituju, dan rencana tayang di tiap kanal', badgeColor: 'var(--c-amber)', modelInfo: '' },
+  { id: 'cre-02', name: 'Penulis naskah', role: 'Naskah & caption', tagline: 'Menulis naskah, pembuka singkat, dan caption untuk setiap kanal', badgeColor: 'var(--c-rose)', modelInfo: '' },
+  { id: 'cre-03', name: 'Perancang visual', role: 'Desain', tagline: 'Menyusun tata letak dan gambar untuk postingan', badgeColor: 'var(--c-teal)', modelInfo: '' },
+  { id: 'cre-04', name: 'Pembuat video', role: 'Video', tagline: 'Menyusun alur video pendek dan panduan pengambilan gambar', badgeColor: 'var(--c-indigo)', modelInfo: '' },
   { id: 'human', name: 'Anda', role: 'Pemeriksa akhir', tagline: 'Memeriksa kepatuhan katalog resmi dan memberi persetujuan', badgeColor: 'var(--c-green)', modelInfo: 'Diperiksa manusia' },
 ]
 
@@ -151,7 +150,7 @@ function attachmentsOf(outs: Output[], stage: number): Attachment[] {
 function validate(f: Form): Partial<Record<keyof Form, string>> {
   const e: Partial<Record<keyof Form, string>> = {}
   if (!f.objective.trim()) e.objective = 'Tujuan kampanye wajib diisi.'
-  if (!f.product.trim()) e.product = 'Produk acuan wajib diisi. Pilih dari katalog atau tulis sendiri.'
+  if (!f.product.trim()) e.product = 'Produk acuan wajib diisi.'
   if (!f.channel) e.channel = 'Pilih kanal media sosial.'
   if (!f.contentType) e.contentType = 'Pilih tipe format konten.'
   const n = Number(f.count)
@@ -160,18 +159,45 @@ function validate(f: Form): Partial<Record<keyof Form, string>> {
   return e
 }
 
-function briefPrompt(f: Form): string {
+// The Colorbox workspace keeps its campaign brief; every other workspace is briefed with its own facts only.
+function briefPrompt(f: Form, brand: string, colorbox: boolean): string {
   const row = (k: string, v: string) => (v.trim() ? `${k}: ${v.trim()}\n` : '')
+  const head = colorbox ? 'Ini brief kampanye resmi dari tim marketing Colorbox Indonesia:\n\n' : `Ini brief kampanye ${brand}:\n\n`
+  const tail = colorbox
+    ? '\nContent Strategist (@contentstrategist / CRE-01), tolong periksa brief ini, tentukan pilar gaya (Urban/Romantic/Chic), rumuskan 3 opsi konsep konten (Opsi A/B/C) dari katalog resmi Colorbox (product-catalog.md), siapkan matriks distribusi omnichannel, lalu delegasikan langsung ke @copywriter (CRE-02).'
+    : `\nSusun strategi konten dari brief ini: tentukan gaya pesan, rumuskan 3 opsi konsep, dan siapkan rencana tayang di tiap kanal. Pakai hanya fakta dari Profil Bisnis dan materi pengetahuan ${brand}; jangan mengarang produk, harga, atau promo.`
   return (
-    'Ini brief kampanye resmi dari tim marketing Colorbox Indonesia:\n\n' +
+    head +
     row('Tujuan Kampanye', f.objective) +
-    row('Produk Acuan (Katalog Resmi)', f.product) +
+    row(colorbox ? 'Produk Acuan (Katalog Resmi)' : 'Produk Acuan', f.product) +
     row('Kanal Media Sosial', f.channel) +
     row('Format Konten', f.contentType) +
     row('Jumlah Output/Slide', f.count) +
-    FIELDS.map(([k, l]) => row(l, f[k])).join('') +
-    '\nContent Strategist (@contentstrategist / CRE-01), tolong periksa brief ini, tentukan pilar gaya (Urban/Romantic/Chic), rumuskan 3 opsi konsep konten (Opsi A/B/C) dari katalog resmi Colorbox (product-catalog.md), siapkan matriks distribusi omnichannel, lalu delegasikan langsung ke @copywriter (CRE-02).'
+    FIELDS.map(([k, l]) => row(fieldLabel(k, l, colorbox), f[k])).join('') +
+    tail
   )
+}
+
+// The same buyer words everywhere; only the catalog wording is the Colorbox example's.
+const fieldLabel = (k: keyof Form, fallback: string, colorbox: boolean) =>
+  k === 'promoFacts' && !colorbox ? 'Fakta promo / harga' : FIELD_LABELS[k] ?? fallback
+
+function copyPrompt(brand: string, colorbox: boolean): string {
+  return colorbox
+    ? 'Content & Copywriter (@copywriter / CRE-02), berdasarkan strategi dari CRE-01, susun storytelling kreatif kampanye #NeverJustOneThing. Buat hook 3 detik pembuka yang memikat, on-screen microcopy minimalis (1-2 kata, tanpa harga pada kanvas), caption Instagram lengkap dengan harga resmi katalog dan hashtag resmi, serta narasi spoken script natural untuk video/UGC. Lalu delegasikan ke @motiondesigner (CRE-03) dan @videougc (CRE-04).'
+    : `Penulis naskah, berdasarkan strategi di atas, susun naskah kampanye ${brand}. Buat pembuka 3 detik, teks pendek untuk gambar (1-2 kata, tanpa harga), caption lengkap, dan naskah video. Pakai hanya fakta dari Profil Bisnis dan materi pengetahuan ${brand}; jangan mengarang harga atau promo.`
+}
+
+function motionPrompt(brand: string, colorbox: boolean): string {
+  return colorbox
+    ? 'Graphic & Motion Designer (@motiondesigner / CRE-03), rancang arsitektur visual 5 slide Instagram Feed Carousel format 4:5 Portrait (1080x1350 px PNG) dan kinetic typography secara bespoke tanpa template baku (ZERO CANNED TEMPLATES). Jaga foto produk asli Colorbox dari folder images/ dengan rasio alami terkunci (contain mode, tidak gepeng) dan bebas noise wireframe/dots. Susun Master AI Visual Prompts fotorealistik untuk model openai/gpt-image-2 (OpenCode Zen) dan render gambar final. Lalu serahkan ke Video & UGC Creator (@videougc / CRE-04).'
+    : `Perancang visual, rancang tata letak slide Instagram format 4:5 Portrait (1080x1350 px) dan arah tipografinya. Susun panduan visual dan render gambar final untuk ${brand}. Jangan memakai foto atau logo merek lain.`
+}
+
+function videoPrompt(brand: string, colorbox: boolean): string {
+  return colorbox
+    ? 'Video & UGC Creator (@videougc / CRE-04), kembangkan konsep video vertikal 9:16 (durasi 15-30 detik) untuk Reels/TikTok/Shorts. Susun storyboard visual dinamis, panduan talent kreator UGC (try-on shot list produk Colorbox resmi, ekspresi natural, framing vertikal), narasi percakapan santai, dan kurasi audio trending serta audio pacing/SFX. Serahkan seluruh materi lengkap ke @contentstrategist (CRE-01) dan Tim Reviewer Manusia.'
+    : `Pembuat video, kembangkan konsep video vertikal 9:16 (15-30 detik) untuk Reels/TikTok/Shorts. Susun storyboard, panduan pengambilan gambar, narasi santai, dan pacing audio untuk ${brand}.`
 }
 
 export default function Marketing() {
@@ -185,17 +211,17 @@ export default function Marketing() {
   return (
     <section className="page ws" data-team="marketing">
       <PageHead
-        title="Alur kerja konten & kreatif"
-        sub="Empat pegawai AI bekerja berurutan. Periksa hasilnya, lalu setujui sebelum tayang."
+        title="Buat konten"
+        sub="Isi formulir singkat; pegawai AI menyusun strategi, naskah, desain, dan video." 
         actions={cur ? <span className="pill ok">Alur 4 pegawai AI aktif</span> : undefined}
       />
       {!cur ? (
         loadState === 'error' ? (
           <ErrorLine text={error} onRetry={reload} />
         ) : loadState === 'ok' ? (
-          <Empty title="Belum ada agen marketing">Alur ini butuh agen di tim marketing. Buat agennya di halaman Agen.</Empty>
+          <Empty title="Belum ada pegawai untuk membuat konten">Alur ini butuh pegawai di bagian pemasaran. Buat pegawainya di halaman Pegawai AI.</Empty>
         ) : (
-          <Loading text="Memuat data marketing Colorbox..." />
+          <Loading text="Memuat data pemasaran..." />
         )
       ) : (
         <Workspace key={cur.id} leadBot={cur} onDirty={(v) => (dirty.current = v)} />
@@ -215,8 +241,14 @@ export default function Marketing() {
 }
 
 function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) => void }) {
+  const { me, bots } = useData()
+  const colorbox = me?.user.colorbox === true // the Colorbox example keeps its campaign brief and catalog
+  const brand = me?.user.workspace_name || 'usaha Anda'
+  // The Colorbox example runs its four named employees; every other workspace runs its own marketing team (the same
+  // employee when it has only one).
+  const team = teamBots(bots, 'marketing')
+  const botFor = (stage: number) => (colorbox ? `cre-0${stage + 1}` : team[stage]?.id ?? team[0]?.id ?? leadBot.id)
   const run = useRun(leadBot.id)
-  const admin = useAdminMode()
   const [structured, setStructured] = useState(false)
   const [stage, setStage] = useState(0)
   const [form, setForm] = useState<Form>(blankForm)
@@ -314,25 +346,19 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
       return
     }
     if (run.busy) return
-    void executeAgent(0, 'cre-01', briefPrompt(form), 'Strategi & Konsep')
+    void executeAgent(0, botFor(0), briefPrompt(form, brand, colorbox), 'Strategi & Konsep')
   }
 
   function callCopywriter() {
-    const prompt =
-      'Content & Copywriter (@copywriter / CRE-02), berdasarkan strategi dari CRE-01, susun storytelling kreatif kampanye #NeverJustOneThing. Buat hook 3 detik pembuka yang memikat, on-screen microcopy minimalis (1-2 kata, tanpa harga pada kanvas), caption Instagram lengkap dengan harga resmi katalog dan hashtag resmi, serta narasi spoken script natural untuk video/UGC. Lalu delegasikan ke @motiondesigner (CRE-03) dan @videougc (CRE-04).'
-    void executeAgent(1, 'cre-02', prompt, 'Naskah & Copywriting')
+    void executeAgent(1, botFor(1), copyPrompt(brand, colorbox), 'Naskah & Copywriting')
   }
 
   function callMotionDesigner() {
-    const prompt =
-      'Graphic & Motion Designer (@motiondesigner / CRE-03), rancang arsitektur visual 5 slide Instagram Feed Carousel format 4:5 Portrait (1080x1350 px PNG) dan kinetic typography secara bespoke tanpa template baku (ZERO CANNED TEMPLATES). Jaga foto produk asli Colorbox dari folder images/ dengan rasio alami terkunci (contain mode, tidak gepeng) dan bebas noise wireframe/dots. Susun Master AI Visual Prompts fotorealistik untuk model openai/gpt-image-2 (OpenCode Zen) dan render gambar final. Lalu serahkan ke Video & UGC Creator (@videougc / CRE-04).'
-    void executeAgent(2, 'cre-03', prompt, 'Desain Grafis & Motion')
+    void executeAgent(2, botFor(2), motionPrompt(brand, colorbox), 'Desain Grafis & Motion')
   }
 
   function callVideoUgc() {
-    const prompt =
-      'Video & UGC Creator (@videougc / CRE-04), kembangkan konsep video vertikal 9:16 (durasi 15-30 detik) untuk Reels/TikTok/Shorts. Susun storyboard visual dinamis, panduan talent kreator UGC (try-on shot list produk Colorbox resmi, ekspresi natural, framing vertikal), narasi percakapan santai, dan kurasi audio trending serta audio pacing/SFX. Serahkan seluruh materi lengkap ke @contentstrategist (CRE-01) dan Tim Reviewer Manusia.'
-    void executeAgent(3, 'cre-04', prompt, 'Video Vertikal & UGC')
+    void executeAgent(3, botFor(3), videoPrompt(brand, colorbox), 'Video Vertikal & UGC')
   }
 
   // Four paid agent runs start from one click: ask first.
@@ -353,34 +379,28 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
     setCascading(true)
     try {
       // Step 1: Content Strategist (CRE-01)
-      setCascadeMsg('Langkah 1 dari 4: CRE-01 (Content Strategist) merumuskan strategi, pilar gaya, dan opsi konsep katalog...')
+      setCascadeMsg('Langkah 1 dari 4: menyusun strategi konten...')
       setStage(0)
-      const stratOut = await executeAgent(0, 'cre-01', briefPrompt(form), 'Strategi & Distribusi')
-      if (!stratOut) throw new Error('Content Strategist gagal memproses brief.')
+      const stratOut = await executeAgent(0, botFor(0), briefPrompt(form, brand, colorbox), 'Strategi & Distribusi')
+      if (!stratOut) throw new Error('Penyusun strategi belum selesai. Coba lagi.')
 
       // Step 2: Content & Copywriter (CRE-02)
-      setCascadeMsg('Langkah 2 dari 4: CRE-02 (Content & Copywriter) menyusun storytelling, hook 3 detik, dan caption...')
+      setCascadeMsg('Langkah 2 dari 4: menulis naskah dan caption...')
       setStage(1)
-      const copyPrompt =
-        'Content & Copywriter (@copywriter / CRE-02), berdasarkan strategi dari CRE-01, susun storytelling kreatif kampanye #NeverJustOneThing. Buat hook 3 detik pembuka yang memikat, on-screen microcopy minimalis (1-2 kata, tanpa harga pada kanvas), caption Instagram lengkap dengan harga resmi katalog dan hashtag resmi, serta narasi spoken script natural untuk video/UGC. Lalu delegasikan ke @motiondesigner (CRE-03) dan @videougc (CRE-04).'
-      const copyOut = await executeAgent(1, 'cre-02', copyPrompt, 'Naskah & Copywriting')
-      if (!copyOut) throw new Error('Content & Copywriter gagal merumuskan naskah.')
+      const copyOut = await executeAgent(1, botFor(1), copyPrompt(brand, colorbox), 'Naskah & Copywriting')
+      if (!copyOut) throw new Error('Penulis naskah belum selesai. Coba lagi.')
 
       // Step 3: Graphic & Motion Designer (CRE-03)
-      setCascadeMsg('Langkah 3 dari 4: CRE-03 (Graphic & Motion Designer) merancang feed carousel 4:5 dan master visual prompt...')
+      setCascadeMsg('Langkah 3 dari 4: merancang desain dan gambar...')
       setStage(2)
-      const motionPrompt =
-        'Graphic & Motion Designer (@motiondesigner / CRE-03), rancang arsitektur visual 5 slide Instagram Feed Carousel format 4:5 Portrait (1080x1350 px PNG) dan kinetic typography secara bespoke tanpa template baku (ZERO CANNED TEMPLATES). Jaga foto produk asli Colorbox dari folder images/ dengan rasio alami terkunci (contain mode, tidak gepeng) dan bebas noise wireframe/dots. Susun Master AI Visual Prompts fotorealistik untuk model openai/gpt-image-2 (OpenCode Zen) dan render gambar final. Lalu serahkan ke Video & UGC Creator (@videougc / CRE-04).'
-      const motionOut = await executeAgent(2, 'cre-03', motionPrompt, 'Desain Grafis & Motion')
-      if (!motionOut) throw new Error('Graphic & Motion Designer gagal merancang visual.')
+      const motionOut = await executeAgent(2, botFor(2), motionPrompt(brand, colorbox), 'Desain Grafis & Motion')
+      if (!motionOut) throw new Error('Perancang visual belum selesai. Coba lagi.')
 
       // Step 4: Video & UGC Creator (CRE-04)
-      setCascadeMsg('Langkah 4 dari 4: CRE-04 (Video & UGC Creator) menyusun storyboard video 9:16 dan panduan shot list try-on...')
+      setCascadeMsg('Langkah 4 dari 4: menyusun alur video dan panduan gambar...')
       setStage(3)
-      const videoPrompt =
-        'Video & UGC Creator (@videougc / CRE-04), kembangkan konsep video vertikal 9:16 (durasi 15-30 detik) untuk Reels/TikTok/Shorts. Susun storyboard visual dinamis, panduan talent kreator UGC (try-on shot list produk Colorbox resmi, ekspresi natural, framing vertikal), narasi percakapan santai, dan kurasi audio trending serta audio pacing/SFX. Serahkan seluruh materi lengkap ke @contentstrategist (CRE-01) dan Tim Reviewer Manusia.'
-      const videoOut = await executeAgent(3, 'cre-04', videoPrompt, 'Video Vertikal & UGC')
-      if (!videoOut) throw new Error('Video & UGC Creator gagal menyusun materi video.')
+      const videoOut = await executeAgent(3, botFor(3), videoPrompt(brand, colorbox), 'Video Vertikal & UGC')
+      if (!videoOut) throw new Error('Pembuat video belum selesai. Coba lagi.')
 
       // Finished! Navigate to Stage 4 (Review Manusia)
       setCascadeMsg('Alur selesai. Membuka tahap persetujuan...')
@@ -476,21 +496,19 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                 <small className="quiet">{currentAgent.tagline}</small>
               </div>
             </div>
-            {admin && currentAgent.modelInfo !== 'Diperiksa manusia' && (
-              <span className="quiet small ws-agent-model">
-                <span className="admin-tag">Admin</span> Model AI: <b>{currentAgent.modelInfo}</b>
-              </span>
-            )}
+
           </div>
 
           {/* Stage 0: Strategi & Distribusi (CRE-01) */}
           {stage === 0 && (
             <form className="ws-form" onSubmit={submitBrief} noValidate>
               <div className="mk-form-intro">
-                <h2>1. Strategi dan perencanaan distribusi (CRE-01 Content Strategist)</h2>
-                <button type="button" className="btn link" onClick={() => setForm(COLORBOX_SAMPLE)}>
-                  Isi contoh Colorbox (untuk mencoba)
-                </button>
+                <h2>1. Strategi</h2>
+                {colorbox && (
+                  <button type="button" className="btn link" onClick={() => setForm(COLORBOX_SAMPLE)}>
+                    Isi contoh Colorbox (untuk mencoba)
+                  </button>
+                )}
               </div>
 
               <div className="mk-grid">
@@ -504,7 +522,19 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                     placeholder="Contoh: inspirasi gaya kuliah di Instagram"
                   />
                 </Field>
-                <ProductPicker id="mk-product" value={form.product} onChange={(v) => setForm({ ...form, product: v })} error={tried ? errs.product : ''} />
+                {colorbox ? (
+                  <ProductPicker id="mk-product" value={form.product} onChange={(v) => setForm({ ...form, product: v })} error={tried ? errs.product : ''} />
+                ) : (
+                  <Field className="mk-span-6" id="mk-product" label="Produk acuan" err={tried ? errs.product : ''}>
+                    <input
+                      id="mk-product"
+                      value={form.product}
+                      onChange={(e) => setForm({ ...form, product: e.target.value })}
+                      aria-invalid={tried && !!errs.product}
+                      placeholder="Contoh: kopi susu gula aren 500 ml"
+                    />
+                  </Field>
+                )}
                 <Field className="mk-span-2" id="mk-channel" label="Kanal media sosial" err={tried ? errs.channel : ''}>
                   <select
                     id="mk-channel"
@@ -551,7 +581,7 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                 <summary>Pengaturan tambahan (audiens, nada bahasa, ajakan, dll.)</summary>
                 <div className="fgrid opts-body">
                   {FIELDS.map(([k, l]) => (
-                    <Field key={k} id={`mk-${k}`} label={FIELD_LABELS[k] ?? l}>
+                    <Field key={k} id={`mk-${k}`} label={fieldLabel(k, l, colorbox)}>
                       <input id={`mk-${k}`} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
                     </Field>
                   ))}
@@ -560,7 +590,7 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
 
               {tried && Object.keys(errs).length > 0 && (
                 <p className="field-err" id="mk-err-summary" role="alert" tabIndex={-1}>
-                  Lengkapi {Object.keys(errs).length} kolom wajib di atas sebelum mengirim brief.
+                  Lengkapi {Object.keys(errs).length} kolom wajib di atas sebelum meminta konten.
                 </p>
               )}
 
@@ -571,7 +601,7 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                   disabled={run.busy || cascading}
                   aria-describedby={tried && Object.keys(errs).length > 0 ? 'mk-err-summary' : undefined}
                 >
-                  Kirim brief ke Content Strategist
+                  Minta konten
                 </button>
                 <button type="button" className="btn soft" disabled={run.busy || cascading} onClick={askRunAll}>
                   Jalankan semua langkah (4 Pegawai AI)
@@ -583,11 +613,8 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
           {/* Stage 1: Naskah & Copywriting (CRE-02) */}
           {stage === 1 && (
             <div className="ws-act">
-              <h2>2. Naskah, storytelling, dan caption (CRE-02 Content & Copywriter)</h2>
-              <p className="quiet">
-                CRE-02 membaca arahan strategi dari CRE-01, merancang hook 3 detik pembuka, menulis on-screen microcopy minimalis (tanpa harga),
-                caption Instagram kampanye #NeverJustOneThing dengan harga resmi katalog, dan spoken script video natural.
-              </p>
+              <h2>2. Naskah</h2>
+              <p className="quiet">Pegawai AI menulis pembuka singkat, naskah video, dan caption untuk setiap kanal dari strategi di atas.</p>
               <div className="ws-actions">
                 <button className="btn primary" disabled={run.busy || cascading} onClick={callCopywriter}>
                   Minta naskah dan caption
@@ -602,18 +629,8 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
           {/* Stage 2: Desain Grafis & Motion (CRE-03) */}
           {stage === 2 && (
             <div className="ws-act">
-              <h2>3. Desain grafis feed carousel dan motion (CRE-03 Graphic & Motion Designer)</h2>
-              <p className="quiet">
-                CRE-03 merancang tata letak visual 5 slide Instagram Feed Carousel 4:5 (1080 × 1350 px), arahan kinetic motion,
-                dan Master AI Visual Prompts fotorealistik (openai/gpt-image-2 via OpenCode) secara bespoke tanpa template baku.
-              </p>
-              <div className="suggest ws-suggest">
-                <div className="small">
-                  <b>Model gambar:</b> <code>openai/gpt-image-2</code> · <b>Format:</b> 1080 × 1350 px (4:5 Feed Portrait)
-                  <br />
-                  <span className="quiet">Bebas template baku (Zero Canned Templates) · Rasio produk asli terkunci (contain mode).</span>
-                </div>
-              </div>
+              <h2>3. Desain</h2>
+              <p className="quiet">Pegawai AI merancang tata letak dan gambar untuk postingan sesuai strategi dan naskah.</p>
 
               <div className="ws-actions ws-actions-after">
                 <button className="btn primary" disabled={run.busy || cascading} onClick={callMotionDesigner}>
@@ -639,11 +656,8 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
           {/* Stage 3: Video Vertikal & UGC (CRE-04) */}
           {stage === 3 && (
             <div className="ws-act">
-              <h2>4. Video vertikal 9:16 dan panduan UGC (CRE-04 Video & UGC Creator)</h2>
-              <p className="quiet">
-                CRE-04 merancang konsep video vertikal 9:16 (15-30 detik) untuk Reels/TikTok/Shorts, panduan talent kreator
-                (try-on shot list & demonstrasi produk asli), narasi UGC autentik, serta rekomendasi audio trending dan tempo ketukan.
-              </p>
+              <h2>4. Video</h2>
+              <p className="quiet">Pegawai AI menyusun alur video pendek 9:16 dan panduan pengambilan gambar untuk konten pelanggan.</p>
               <div className="ws-actions">
                 <button className="btn primary" disabled={run.busy || cascading} onClick={callVideoUgc}>
                   Minta storyboard video & panduan UGC
@@ -662,7 +676,9 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                 <div>
                   <h2 className="tight">5. Periksa dan setujui</h2>
                   <p className="quiet tight">
-                    Periksa hasil akhir sebelum carousel dijadwalkan atau diterbitkan di Instagram Colorbox.
+                    {colorbox
+                      ? 'Periksa hasil akhir sebelum carousel dijadwalkan atau diterbitkan di Instagram Colorbox.'
+                      : `Periksa hasil akhir sebelum konten dijadwalkan atau diterbitkan untuk ${brand}.`}
                   </p>
                 </div>
                 <span
@@ -687,7 +703,7 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                 {stageFiles.length > 0 ? (
                   <AttachmentList items={stageFiles} />
                 ) : (
-                  <Empty title="Belum ada gambar untuk diperiksa">Jalankan tahap Desain grafis dulu.</Empty>
+                  <Empty title="Belum ada gambar untuk diperiksa">Jalankan tahap Desain dulu.</Empty>
                 )}
               </div>
 
@@ -702,8 +718,10 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                       onChange={(e) => setChecklist({ ...checklist, catalogFact: e.target.checked })}
                     />
                     <span>
-                      <b>Fakta produk dan harga resmi:</b> Nama produk dan harga sesuai katalog resmi Colorbox (tanpa
-                      diskon karangan atau stok fiktif).
+                      <b>Fakta produk dan harga resmi:</b>{' '}
+                      {colorbox
+                        ? 'Nama produk dan harga sesuai katalog resmi Colorbox (tanpa diskon karangan atau stok fiktif).'
+                        : 'Nama produk dan harga sesuai Profil Bisnis dan materi usaha (tanpa diskon karangan atau stok fiktif).'}
                     </span>
                   </label>
                   <label>
@@ -713,8 +731,10 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                       onChange={(e) => setChecklist({ ...checklist, noFabricHallucination: e.target.checked })}
                     />
                     <span>
-                      <b>Bahan sesuai katalog:</b> Tidak menyebut bahan atau komposisi kain yang tidak tercantum di
-                      katalog.
+                      <b>Bahan sesuai katalog:</b>{' '}
+                      {colorbox
+                        ? 'Tidak menyebut bahan atau komposisi kain yang tidak tercantum di katalog.'
+                        : 'Tidak menyebut bahan, ukuran, atau detail yang tidak tercantum di materi usaha.'}
                     </span>
                   </label>
                   <label>
@@ -735,7 +755,10 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                       onChange={(e) => setChecklist({ ...checklist, brandTone: e.target.checked })}
                     />
                     <span>
-                      <b>Gaya bahasa dan tagar:</b> Sapaan ramah Colorbox Babes dan tagar resmi #NeverJustOneThing.
+                      <b>Gaya bahasa dan tagar:</b>{' '}
+                      {colorbox
+                        ? 'Sapaan ramah Colorbox Babes dan tagar resmi #NeverJustOneThing.'
+                        : 'Gaya bahasa sesuai Profil Bisnis usaha.'}
                     </span>
                   </label>
                   <label>
@@ -745,7 +768,8 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                       onChange={(e) => setChecklist({ ...checklist, officialCTA: e.target.checked })}
                     />
                     <span>
-                      <b>Ajakan yang jelas:</b> Mengarahkan ke website resmi colorbox.co.id atau toko resmi.
+                      <b>Ajakan yang jelas:</b>{' '}
+                      {colorbox ? 'Mengarahkan ke website resmi colorbox.co.id atau toko resmi.' : 'Mengarahkan ke kanal resmi usaha Anda.'}
                     </span>
                   </label>
                 </div>
@@ -808,7 +832,9 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
                     <b>Disetujui dan siap tayang</b>
                   </div>
                   <p className="small tight">
-                    Carousel ini sudah lolos semua pemeriksaan dan cocok dengan katalog resmi Colorbox.
+                    {colorbox
+                      ? 'Carousel ini sudah lolos semua pemeriksaan dan cocok dengan katalog resmi Colorbox.'
+                      : `Konten ini sudah lolos semua pemeriksaan dan cocok dengan Profil Bisnis ${brand}.`}
                   </p>
                   <small>
                     Disetujui pada {approvedAt ? hhmm(approvedAt) : hhmm(new Date())} WIB.
@@ -853,7 +879,7 @@ function Workspace({ leadBot, onDirty }: { leadBot: Bot; onDirty: (v: boolean) =
             ) : stage > 0 || !run.error ? (
               <Empty title={`Belum ada hasil di tahap ${STAGE_LABELS[stage]}`}>
                 {stage === 0
-                  ? 'Isi formulir di atas, lalu kirim ke Content Strategist (CRE-01) untuk memulai.'
+                  ? 'Isi formulir di atas, lalu minta konten untuk memulai.'
                   : 'Klik tombol di atas untuk menjalankan tahap ini.'}
               </Empty>
             ) : null)}

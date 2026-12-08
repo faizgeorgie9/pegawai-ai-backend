@@ -55,19 +55,19 @@ test('Pelanggan: antrean dan tab memakai endpoint nyata', async ({ page }) => {
   await page.goto('/#/pelanggan')
   await expect(page.getByRole('heading', { name: 'Pelanggan', exact: true })).toBeVisible({ timeout: 25_000 })
   await expect(page.getByRole('button', { name: /^Perlu manusia/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Diambil alih/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Ditangani staf/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Semua/ })).toBeVisible()
   await expect(page.getByText('Percakapan belum bisa dimuat.')).toHaveCount(0)
 })
 
-test('Akun AI: daftar penyedia nyata dan bagian yang belum tersedia', async ({ page }) => {
+test('Kunci layanan AI: daftar penyedia nyata dan bagian yang belum tersedia', async ({ page }) => {
   await page.goto('/#/pengaturan/akun-ai')
-  await expect(page.getByRole('heading', { name: 'Akun AI', exact: true })).toBeVisible({ timeout: 25_000 })
+  await expect(page.getByRole('heading', { name: 'Kunci layanan AI', exact: true }).first()).toBeVisible({ timeout: 25_000 })
   await expect(page.getByRole('button', { name: 'Sambungkan OpenRouter' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tambah kunci' }).first()).toBeVisible()
   // claude-subscription dikirim available:false; layar menampilkannya sebagai "Belum tersedia", bukan baris kunci.
   await expect(page.getByRole('heading', { name: 'Belum tersedia' })).toBeVisible()
-  await expect(page.getByText('Daftar akun AI belum bisa dimuat.')).toHaveCount(0)
+  await expect(page.getByText('Kunci layanan AI belum bisa dimuat. Coba lagi sebentar.')).toHaveCount(0)
 })
 
 test('Telegram: status pegawai nyata dimuat tanpa galat', async ({ page }) => {
@@ -106,7 +106,7 @@ test.describe('375 px', () => {
   for (const [name, path, ready] of [
     ['Hasil kerja', '/#/output', /^Hasil kerja$/],
     ['Pelanggan', '/#/pelanggan', /^Pelanggan$/],
-    ['Akun AI', '/#/pengaturan/akun-ai', /^Akun AI$/],
+    ['Kunci layanan AI', '/#/pengaturan/akun-ai', /^Kunci layanan AI$/],
   ] as const) {
     test(`${name} tidak menggulir mendatar`, async ({ page }) => {
       await page.goto(path)

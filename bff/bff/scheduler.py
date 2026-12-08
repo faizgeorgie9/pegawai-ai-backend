@@ -120,7 +120,7 @@ async def create(uid: str, body: dict) -> dict:
     if v["bot_id"]:
         await bots.get_bot(uid, v["bot_id"])
     else:
-        await groups.get_group(uid, v["group_id"])
+        groups.ensure_active(await groups.get_group(uid, v["group_id"]))
     n = (await db.q1("select count(*)::int as n from schedules where user_id = %s and kind = 'recurring' and status <> 'cancelled'", uid))["n"]
     if n >= MAX_SCHEDULES:
         raise ApiError(409, f"Maksimal {MAX_SCHEDULES} tugas berulang. Hapus yang tidak dipakai.")
@@ -258,7 +258,10 @@ async def run_task(t: dict) -> None:
                                    gid, sent["id"])
                 result = last["text"] if last else None
     except Exception as e:
-        res = {"status": "failed", "reason": e.message if isinstance(e, ApiError) else f"Kesalahan internal: {type(e).__name__}",
+        # An archived employee/group is not working: the task is skipped (its reason says how to activate it again).
+        skipped = isinstance(e, ApiError) and e.message in (engine.ARCHIVED_BOT, groups.ARCHIVED_GROUP)
+        res = {"status": "skipped" if skipped else "failed",
+               "reason": e.message if isinstance(e, ApiError) else f"Kesalahan internal: {type(e).__name__}",
                "run_ids": run_ids}
     finally:
         tasks.STOPS.discard(tid)

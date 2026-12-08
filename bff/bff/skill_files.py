@@ -22,7 +22,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from . import bots, config, db, hermes, package_data, packages
+from . import bots, config, db, hermes, package_data, packages, workspace
 from .errors import ApiError
 
 MAX_FILE_BYTES = 64 * 1024  # 64 KB
@@ -31,7 +31,6 @@ DEFAULT_CATEGORY = "khusus"
 
 _NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _VERSION_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
-_ADMIN_ROLE_RE = re.compile(r"^(owner|admin|super_?admin)$", re.I)
 _XML_TAG_RE = re.compile(r"<\s*/?\s*[A-Za-z!][^>\n]*>")
 _DANGEROUS_BODY_XML_RE = re.compile(
     r"<\s*/?\s*(?:system|instructions|tool_call|function_calls|antml:[^\s>]+|script|iframe|prompt_override)\b[^>]*>",
@@ -376,7 +375,7 @@ async def _require_write_access(user_id: str, slug: str, role: str | None = None
     """Every write needs: (1) user owns the bot (else 404), (2) caller is owner/admin (else 403)."""
     bot = await bots.get_bot(user_id, slug)
     resolved_role = await _user_role(user_id, role)
-    if not _ADMIN_ROLE_RE.match(resolved_role):
+    if not workspace.is_admin(resolved_role):
         raise ApiError(403, "Hanya pemilik atau admin yang boleh mengubah cara kerja khusus pegawai.")
     return bot
 
@@ -595,7 +594,7 @@ async def _record_version(user_id: str, slug: str, name: str, category: str, con
 
 async def list_skill_files(user_id: str, slug: str, role: str | None = None) -> dict[str, Any]:
     await bots.get_bot(user_id, slug)
-    can_edit = bool(_ADMIN_ROLE_RE.match(await _user_role(user_id, role)))
+    can_edit = workspace.is_admin(await _user_role(user_id, role))
     disk_map = await asyncio.to_thread(_scan_disk_skills, slug)
     db_rows = await db.q(
         "select name, description, category, bytes, updated_at, scan, enabled, source from skill_files "

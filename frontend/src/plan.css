@@ -1,0 +1,203 @@
+/* Paket & pemakaian: the request card, the release screen of a downgrade, and the quiet archived list.
+   It reuses the app's plan grid and ledger rows; only the shapes this screen needs are added here. */
+
+.plan-request {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 var(--s-4);
+}
+.plan-request-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+}
+.plan-request-say {
+  max-width: 68ch;
+}
+
+.plan-release {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin: var(--s-3) 0 var(--s-4);
+  padding: var(--pad-panel);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.plan-release h3 {
+  font-size: var(--t-lead);
+  font-weight: 600;
+}
+.plan-release-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.plan-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.plan-pick legend {
+  padding: 0;
+  font-weight: 600;
+}
+.plan-pick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s-1) var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-pick-list .pick-row {
+  align-items: flex-start;
+}
+.plan-pick-list .pick-row[aria-disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.plan-pick-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plan-pick-name b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.plan-pick-name small {
+  overflow-wrap: anywhere;
+}
+
+.plan-quota {
+  margin-top: var(--s-2);
+}
+
+.archived {
+  margin-top: var(--s-5);
+}
+.archived-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+.archived-group h3 {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--muted);
+}
+.archived-row {
+  align-items: center;
+  gap: var(--s-3);
+}
+.archived-row .btn {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .plan-release,
+  .plan-request {
+    padding: var(--pad-card);
+  }
+  .plan-release-foot {
+    flex-direction: column-reverse;
+  }
+  .plan-release-foot .btn {
+    width: 100%;
+  }
+  .plan-pick-list {
+    grid-template-columns: 1fr;
+  }
+  .archived-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+/* Alat admin > Permintaan paket: one card per business, with the answer and its note. */
+.req-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.req-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.req-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.req-top h2 {
+  font-size: var(--t-lead);
+  font-weight: 600;
+}
+.req-line {
+  font-size: var(--t-body);
+}
+.req-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+.req-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  max-width: 520px;
+}
+.req-note input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.req-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.req-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+}
+.req-confirm p {
+  max-width: 68ch;
+}
+@media (max-width: 640px) {
+  .req-buttons .btn {
+    flex: 1 1 auto;
+  }
+}

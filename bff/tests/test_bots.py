@@ -15,7 +15,7 @@ def anyio_backend():
 
 @pytest.mark.anyio
 async def test_delete_bot_cancels_its_recurring_schedules(monkeypatch):
-    async def get_bot(_uid, _bid):
+    async def get_bot(_uid, _bid, **_kw):
         return {"id": "b1", "builtin": False}
 
     async def q1(_sql, *_p):
@@ -172,7 +172,7 @@ async def test_renaming_a_package_employee_updates_its_privilege_label(monkeypat
 
 @pytest.mark.anyio
 async def test_delete_bot_removes_its_skill_rows(monkeypatch):
-    async def get_bot(_uid, _bid):
+    async def get_bot(_uid, _bid, **_kw):
         return {"id": "b1", "builtin": False}
 
     async def q1(_sql, *_p):
@@ -233,7 +233,7 @@ async def test_create_bot_logs_the_real_cause_of_a_500(monkeypatch, caplog):
 
     with caplog.at_level(logging.ERROR, logger="bff.bots"):
         with pytest.raises(ApiError) as e:
-            await bots.create_bot("u1", {"template": "rian", "name": "Tes", "role": "R", "team": "T"})
+            await bots.create_bot("default", {"template": "rian", "name": "Tes", "role": "R", "team": "T"})
     assert e.value.status == 500
     assert any("buat bot" in rec.getMessage() and rec.exc_info for rec in caplog.records)
 
@@ -309,5 +309,6 @@ async def test_create_from_persona_writes_the_house_soul(tmp_path, monkeypatch):
                                            "color": "plain", "persona": persona})
     assert created["id"] == "pegawaipersona"
     soul = (tmp_path / "profiles" / "pegawaipersona" / "SOUL.md").read_text(encoding="utf-8")
-    assert soul.startswith("# Pegawai Persona — Penulis, Colorbox")
+    assert soul.startswith("# Pegawai Persona — Penulis, usaha Anda")
+    assert "Colorbox" not in soul and persona in soul
     assert persona in soul

@@ -8,7 +8,7 @@ test('Pelanggan: Ambil alih lalu Kembalikan ke pegawai (mock handover=queue)', a
   await expect(page.getByText('Pelanggan ini meminta bantuan manusia.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Ambil alih', exact: true }).click()
-  await expect(page.getByText('Diambil alih oleh Anda.')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Ditangani oleh Anda.')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Kembalikan ke pegawai' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Kembalikan ke pegawai' }).click()

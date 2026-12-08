@@ -4,9 +4,9 @@
    Grid arithmetic: shell sidebar 240 + stage 1fr; this page adds a 272 list column; thread 760 centred. */
 .with-rail { display: grid; grid-template-columns: 272px minmax(0, 1fr); flex: 1; min-width: 0; min-height: 0; }
 .rail { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
-.rail-head { display: flex; align-items: center; gap: var(--s-2); padding: 20px 12px 8px 16px; flex: none; }
+.rail-head { display: flex; align-items: center; gap: var(--s-2); padding: 20px 12px 8px 24px; flex: none; }
 .rail-head h2 { flex: 1; font-size: 16px; font-weight: 600; }
-.rail-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 8px 8px; }
+.rail-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 8px 8px 16px; }
 .rail-who { flex: none; padding-bottom: var(--s-2); border-bottom: 1px solid var(--rule); }
 .who-btn { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: var(--s-2); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--m-in) var(--ease); }
 .who-btn:hover { background: var(--raised); }
@@ -48,12 +48,12 @@
 .convo { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 /* the message area keeps a gap under its last bubble, including a plan strip moved in-flow */
 .convo-body { padding-bottom: var(--s-4); }
-.convo-head { display: flex; align-items: center; gap: var(--s-3); min-height: 64px; padding: 0 var(--gutter); flex: none; }
+.convo-head { display: flex; align-items: center; gap: var(--s-3); min-height: 64px; width: 100%; max-width: 760px; margin-inline: auto; padding: 0 var(--gutter); flex: none; }
 /* spans that only exist to hide two groups of controls on a phone */
 .convo-extras { display: contents; }
 .convo-more { display: none; position: relative; }
 .convo-title { flex: 1; min-width: 0; }
-.convo-title h1 { font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: 0; }
+.convo-title :is(h1, h2) { font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: 0; }
 .convo-title p { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-btn { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; cursor: pointer; color: inherit; max-width: 100%; }
 .title-btn svg { color: var(--faint); flex: none; }
@@ -245,14 +245,30 @@
   .convo-head-chat { flex-wrap: nowrap; gap: var(--s-2); min-height: 56px; padding-block: var(--s-2); }
   .convo-head-chat .bot-avatar { display: none; }
   .convo-head-chat .convo-title { flex: 1 1 0; min-width: 0; }
-  .convo-head-chat .convo-title h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .convo-head-chat .convo-title :is(h1, h2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .convo-head-chat .convo-title p { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
   .convo-head-chat .convo-extras { display: none; }
   .convo-head-chat .convo-more { display: block; }
   .convo-more .popmenu button { height: auto; min-height: 40px; }
   /* team: the name and the member line ellipsis instead of wrapping to a second row */
   .convo-head-group .convo-title p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .convo-head-group .convo-title h1 { min-width: 0; }
+  .convo-head-group .convo-title :is(h1, h2) { min-width: 0; }
   .convo-head-group .title-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
   .convo-head-group .title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* ---------- Obrolan: one page, two tabs (employees / groups) ---------- */
+.obrolan { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.obrolan-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-5) var(--gutter) 0; }
+.obrolan-head h1 { font-size: var(--t-title); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.obrolan-head p { margin-top: 4px; text-wrap: pretty; max-width: 70ch; }
+.obrolan-tabs { display: flex; gap: var(--s-5); padding: 0 var(--gutter); margin-top: var(--s-4); border-bottom: 1px solid var(--border); flex: none; }
+.obrolan-tabs a { display: inline-flex; align-items: center; gap: 8px; height: 42px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }
+.obrolan-tabs a:hover { color: var(--text); }
+.obrolan-tabs a[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+.obrolan-tabs a .num { font-size: 12px; }
+.obrolan-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+@media (max-width: 640px) {
+  .obrolan-head { align-items: flex-start; }
+  .obrolan-tabs a { min-height: 44px; }
 }

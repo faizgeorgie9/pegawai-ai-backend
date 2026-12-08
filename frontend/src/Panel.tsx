@@ -2,9 +2,10 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExtern
 import type { ReactNode } from 'react'
 import { api, errText } from './bff'
 import type { Bot, Group, Scope, Usage } from './bff'
-import { useAdminMode } from './adminMode'
+import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
 import { CostMeter, Loading, Perkiraan } from './ui-basic'
+import { useRp } from './rupiah'
 import { go } from './router'
 import { BotAvatar, CLOSE, ErrorLine, Icon, botColor, clock, nf, roleLabel, teamLabel } from './ui'
 import './panel.css'
@@ -216,6 +217,7 @@ function Bar({ ratio, color }: { ratio: number; color: string }) {
 }
 
 function Tokens({ scope, version, bot, members, group }: Scoped) {
+  const rp = useRp()
   const admin = useAdminMode() // token counts are for admins; everyone sees the cost
   const { bots, me } = useData()
   const u = useRemote<Usage>(() => api.usage(scope), scopeKey(scope), version)
@@ -255,7 +257,7 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
             )}
             {admin && <p className="quiet small">Angka di atas dalam token: potongan kecil teks yang dibaca dan ditulis agen. Biaya dihitung dari jumlahnya.</p>}
             <p className="cost-line">
-              Biaya percakapan ini <b className="num">{u.data.cost.label}</b> {u.data.basis === 'estimated' && <Perkiraan reasons={u.data.estimate_reasons} />}
+              Biaya percakapan ini <b className="num">{rp(u.data.cost.usd)}</b> {u.data.basis === 'estimated' && <Perkiraan reasons={u.data.estimate_reasons} />}
             </p>
             {admin && group && (
               <p className="quiet small">
@@ -270,12 +272,12 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
                     <span className="bar-top">
                       <span>{b.name}</span>
                       <span className="num">
-                        {admin ? dash(b.total) : b.cost.label} <small className="quiet">· {b.runs} tugas</small>
+                        {admin ? dash(b.total) : rp(b.cost.usd)} <small className="quiet">· {b.runs} tugas</small>
                       </span>
                     </span>
                     <Bar ratio={b.total / Math.max(1, u.data!.by_bot[0].total)} color="var(--accent)" />
                     <small className="quiet num">
-                      {admin ? `${dash(b.input)} teks masuk, ${dash(b.output)} teks keluar · ` : ''}{b.cost.label}
+                      {admin ? `${dash(b.input)} teks masuk, ${dash(b.output)} teks keluar · ` : ''}{rp(b.cost.usd)}
                       {b.estimated && ' (perkiraan)'}
                     </small>
                   </li>
@@ -298,10 +300,10 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
                           {dash(t.input)} / {dash(t.output)}
                         </small>{' '}
                         <b>{dash(t.total)}</b>
-                        <small className="quiet"> · {t.cost.label}</small>
+                        <small className="quiet"> · {rp(t.cost.usd)}</small>
                       </>
                     ) : (
-                      <b>{t.cost.label}</b>
+                      <b>{rp(t.cost.usd)}</b>
                     )}
                   </span>
                 </li>
@@ -323,7 +325,7 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
                 <span className="bar-top">
                   <span>{b.name}</span>
                   <span className="num">
-                    {b.cost.label}
+                    {rp(b.cost.usd)}
                     {b.estimated && <small className="quiet"> perkiraan</small>} {admin && <small className="quiet">· {dash(b.total)}</small>}
                   </span>
                 </span>
@@ -376,6 +378,7 @@ function BotInfo({ bot }: { bot: Bot }) {
 }
 
 function GroupInfo({ group, members }: { group: Group; members: Bot[] }) {
+  const admin = useIsAdmin() // a team is the owner's to shape; employees post in it
   const { setDialog, setGroup, refreshGroups } = useData()
   const [name, setName] = useState(group.name)
   const [busy, setBusy] = useState(false)
@@ -411,24 +414,34 @@ function GroupInfo({ group, members }: { group: Group; members: Bot[] }) {
 
   return (
     <div className="p-scroll">
-      <label className="field">
-        <span>Nama tim</span>
-        <input
-          value={name}
-          maxLength={60}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => void rename()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-            else if (e.key === 'Escape') setName(group.name)
-          }}
-        />
-      </label>
+      {!admin && <p className="quiet small ro-note">Hanya pemilik atau admin usaha yang dapat mengatur grup ini.</p>}
+      {admin ? (
+        <label className="field">
+          <span>Nama grup</span>
+          <input
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => void rename()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              else if (e.key === 'Escape') setName(group.name)
+            }}
+          />
+        </label>
+      ) : (
+        <p className="p-strong">{group.name}</p>
+      )}
       <div className="sec-line">
-        <h4>Anggota ({members.length})</h4>
-        <button className="btn soft sm" onClick={() => setDialog({ kind: 'group', id: group.id })}>
-          Atur anggota
-        </button>
+        <h4>
+          Anggota ({members.length}
+          {group.humans.length ? ` + ${group.humans.length} orang` : ''})
+        </h4>
+        {admin && (
+          <button className="btn soft sm" onClick={() => setDialog({ kind: 'group', id: group.id })}>
+            Atur anggota
+          </button>
+        )}
       </div>
       <ul className="members">
         {members.map((b) => (
@@ -443,11 +456,24 @@ function GroupInfo({ group, members }: { group: Group; members: Bot[] }) {
           </li>
         ))}
       </ul>
+      {group.humans.length > 0 && (
+        <ul className="members people">
+          {group.humans.map((h) => (
+            <li key={h.id}>
+              <span className="bot-text">
+                <b>{h.name}</b>
+                <small>{h.role_label}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {problem && (
         <p className="problem-bar small" role="alert">
           {problem}
         </p>
       )}
+      {admin && (
       <div className="danger-zone">
         {!confirm ? (
           <button className="btn quiet-btn danger-text" onClick={() => setConfirm(true)}>
@@ -456,7 +482,7 @@ function GroupInfo({ group, members }: { group: Group; members: Bot[] }) {
         ) : (
           <div role="alert" className="confirm-box">
             <p>
-              Hapus tim &ldquo;{group.name}&rdquo;? Diskusi yang berjalan dihentikan dan tim hilang dari daftar.
+              Hapus grup &ldquo;{group.name}&rdquo;? Obrolan grup yang berjalan dihentikan dan grup hilang dari daftar.
             </p>
             <div className="confirm-actions">
               <button className="btn danger" disabled={busy} onClick={() => void remove()}>
@@ -469,6 +495,7 @@ function GroupInfo({ group, members }: { group: Group; members: Bot[] }) {
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

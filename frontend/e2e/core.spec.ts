@@ -14,12 +14,12 @@ test.describe('alur utama', () => {
     await page.locator('.login-submit').click()
 
     await expect(page.getByRole('heading', { name: 'Beranda', level: 1 })).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByText('Yang perlu Anda lakukan hari ini.')).toBeVisible()
+    await expect(page.getByText('Yang perlu Anda kerjakan hari ini.')).toBeVisible()
   })
 })
 
 test('chat /demo semua menampilkan gambar, video, suara, tabel, dan dokumen; pratinjau terbuka lalu tertutup', async ({ page }) => {
-  await open(page, '/#/chat/siti')
+  await open(page, '/#/obrolan/pegawai/siti')
 
   const composer = page.locator('#msg')
   await expect(composer).toBeVisible({ timeout: 20_000 })
@@ -46,7 +46,7 @@ test('chat /demo semua menampilkan gambar, video, suara, tabel, dan dokumen; pra
 })
 
 test('kartu persetujuan Instagram: Setujui lalu Terbit (mock)', async ({ page }) => {
-  await open(page, '/#/chat/siti', { approval: 'pending', publish: 'ok' })
+  await open(page, '/#/obrolan/pegawai/siti', { approval: 'pending', publish: 'ok' })
 
   const composer = page.locator('#msg')
   await expect(composer).toBeVisible({ timeout: 20_000 })
@@ -55,7 +55,7 @@ test('kartu persetujuan Instagram: Setujui lalu Terbit (mock)', async ({ page })
 
   await expect(page.getByText('Draf postingan siap', { exact: false })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Perbesar gambar: gambar-carousel-1.png' })).toBeVisible()
-  await expect(page).toHaveURL(/\/#\/chat\/siti\/mock-sess-\d+/)
+  await expect(page).toHaveURL(/\/#\/obrolan\/pegawai\/siti\/mock-sess-\d+/)
 
   // Muat ulang sesi: daftar persetujuan dibaca lagi dan kartu muncul di chat yang sama.
   await page.reload()

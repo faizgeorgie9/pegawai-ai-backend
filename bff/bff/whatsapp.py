@@ -12,11 +12,12 @@ import time
 from pathlib import Path
 from typing import Any, Optional, Tuple
 
-from . import config, db
+from . import config, db, tenancy
 from .errors import ApiError
 
 log = logging.getLogger("bff.whatsapp")
 
+WHATSAPP_ONLY = "Contoh WhatsApp hanya tersedia di ruang kerja Colorbox."
 WHATSAPP_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "pegawai_ai_wa_verify_secret")
 WHATSAPP_API_TOKEN = os.environ.get("WHATSAPP_API_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
@@ -870,7 +871,11 @@ async def _sync_handover(user_id: str, sender: str, customer_name: str, bot_id: 
 
 async def route_and_process_message(user_id: str, sender: str, customer_name: str, message: str,
                                     requested_bot: Optional[str] = None, metadata: Optional[dict] = None) -> dict:
-    """Process incoming WhatsApp message, execute CS routing, log to database, and return response."""
+    """Process incoming WhatsApp message, execute CS routing, log to database, and return response.
+
+    The replies are the Colorbox CS example (Siti/Hendra wording, policies and catalog), so a workspace that is not
+    the Colorbox example has no WhatsApp CS: the webhook/simulator answers "not available" instead of Colorbox facts."""
+    tenancy.require_colorbox(user_id, WHATSAPP_ONLY)
     sender_lang = get_sender_language(sender)
     lang = detect_language(message, fallback_lang=sender_lang)
     set_sender_language(sender, lang)
@@ -1019,7 +1024,8 @@ async def route_and_process_message(user_id: str, sender: str, customer_name: st
     }
 
 async def list_messages(user_id: str, limit: int = 50, sender: Optional[str] = None) -> list[dict]:
-    """Retrieve logged WhatsApp interactions."""
+    """Retrieve logged WhatsApp interactions (Colorbox example only, like the replies)."""
+    tenancy.require_colorbox(user_id, WHATSAPP_ONLY)
     try:
         if sender:
             rows = await db.q("""

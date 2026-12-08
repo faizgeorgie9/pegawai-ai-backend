@@ -1,14 +1,14 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { useActions } from './actions'
-import { isAdminRole, setAuthRole, useAdminMode, useIsAdmin } from './adminMode'
+import { roleName, setAuthRole, useAdminMode, useIsAdmin } from './adminMode'
 import { ApiError, api, canWhatsApp, errText, onSessionEnd } from './bff'
 import type { AuthUser } from './bff'
 import { DataProvider, useData, warmBerandaReads } from './data'
 import { resetFeatures, useFeatures, warmFeatures } from './features'
 import { useHandoverQueue } from './handover'
 import { LoginModal } from './LoginModal'
-import { botPath, go, groupPath, parse, useRoute } from './router'
+import { botPath, canonicalPath, go, groupPath, parse, useRoute } from './router'
 import type { Route } from './router'
 import { clearReads, onLinkIntent } from './session-cache'
 import { BotAvatar, CLOSE, ErrorLine, I, Icon, MENU, elapsed } from './ui'
@@ -21,7 +21,12 @@ import { Loading } from './ui-basic'
 const lazyNamed = <T, K extends keyof T>(load: () => Promise<T>, key: K) =>
   lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType<any> })))
 
+const ChangePassword = lazy(() => import('./ChangePassword'))
 const Marketing = lazy(() => import('./Marketing'))
+const Obrolan = lazy(() => import('./Obrolan'))
+const AlatAdmin = lazy(() => import('./AlatAdmin'))
+const PaketQueue = lazy(() => import('./PermintaanPaket'))
+const AkunAI = lazy(() => import('./AkunAI'))
 const Dashboard = lazy(() => import('./Dashboard'))
 const Uji = lazy(() => import('./Uji'))
 const CS = lazy(() => import('./CS'))
@@ -35,12 +40,11 @@ const AgentList = lazyNamed(() => import('./Agents'), 'AgentList')
 const AgentNew = lazyNamed(() => import('./Agents'), 'AgentNew')
 const AgentDetail = lazyNamed(() => import('./Agents'), 'AgentDetail')
 const AgentEdit = lazyNamed(() => import('./Agents'), 'AgentEdit')
-const ChatLayout = lazyNamed(() => import('./ChatLayout'), 'ChatLayout')
-const GroupLayout = lazyNamed(() => import('./ChatLayout'), 'GroupLayout')
 const Dialogs = lazyNamed(() => import('./Dialogs'), 'Dialogs')
 const Output = lazy(() => import('./Output'))
 const Pelanggan = lazy(() => import('./Pelanggan'))
 const Mulai = lazy(() => import('./Mulai'))
+const Join = lazy(() => import('./Join'))
 
 // A page chunk that fails to arrive (an old tab after a deploy) shows one honest line instead of a
 // blank screen. `main.tsx` already reloads once for a preload error; this covers the rest.
@@ -90,6 +94,10 @@ const SESSION_ENDED = 'Sesi Anda berakhir, silakan masuk lagi.'
 // Routes behind the Admin sidebar group. A member is sent back to Beranda instead of seeing them.
 const ADMIN_ROUTES: Record<string, true> = {
   marketing: true,
+  pengetahuan: true,
+  aplikasi: true,
+  'alat-admin': true,
+  'akun-ai': true,
   cs: true,
   agen: true,
   'agen-baru': true,
@@ -145,6 +153,7 @@ export default function App() {
 }
 
 function AuthGate() {
+  const route = useRoute()
   const [user, setUser] = useState<AuthUser | null>(null)
   const [booting, setBooting] = useState(() => !!storedToken())
   const [notice, setNotice] = useState('')
@@ -214,6 +223,32 @@ function AuthGate() {
     setUser(null)
   }
 
+  // An invite link is public: it opens before (or instead of) the login screen, and joining signs the new
+  // account in through the same `signIn` the login form uses.
+  if (route.name === 'undangan') {
+    return (
+      <Suspense
+        fallback={
+          <main
+            role="status"
+            aria-live="polite"
+            style={{
+              minHeight: '100svh',
+              display: 'grid',
+              placeItems: 'center',
+              padding: 24,
+              background: 'var(--ground)',
+              color: 'var(--muted)',
+            }}
+          >
+            Memuat undangan…
+          </main>
+        }
+      >
+        <Join token={route.token} onJoined={signIn} />
+      </Suspense>
+    )
+  }
   if (booting) {
     return (
       <main
@@ -237,6 +272,22 @@ function AuthGate() {
     )
   }
   if (!user) return <LoginModal notice={notice} onSuccess={signIn} />
+  // A member created from Pengaturan starts with a temporary password: nothing else opens until it is replaced.
+  if (user.must_change_password) {
+    return (
+      <Suspense fallback={pageFallback}>
+        <ChangePassword
+          forced
+          onLogout={signOut}
+          onDone={async () => {
+            const res = await api.auth.me()
+            setAuthRole(res.user.role)
+            setUser({ ...res.user, must_change_password: false })
+          }}
+        />
+      </Suspense>
+    )
+  }
   return (
     <DataProvider key={user.id}>
       <Shell authUser={user} onLogout={signOut} />
@@ -257,12 +308,19 @@ function Mark() {
 
 function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => void | Promise<void> }) {
   const route = useRoute()
-  const { conn, toasts, dismissToast, notifyAsk, answerNotify, dialog } = useData()
+  const { conn, toasts, dismissToast, notifyAsk, answerNotify, dialog, me } = useData()
   const [drawer, setDrawer] = useState(false)
   const isAdmin = useIsAdmin()
   const features = useFeatures()
 
   useEffect(() => setDrawer(false), [route])
+
+  // A stored link or the address bar may still carry an old address (#/chat, #/grup, #/uji, #/pengaturan/akun-ai).
+  // It lands on the page that owns the content now, once, without adding a history entry.
+  useEffect(() => {
+    const next = canonicalPath(route, location.hash.split('?')[1] ?? '')
+    if (next && '#' + next !== location.hash) go(next, true)
+  }, [route])
 
   // The menu warms the page chunk while the pointer or focus is still on the link, so the click
   // lands on content. Marketing, CS and Evaluasi are admin-only and stay cold.
@@ -332,8 +390,14 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
         )}
         <RouteBoundary resetKey={route.name}>
           <Suspense fallback={pageFallback}>
-            {(route.name === 'bot' || route.name === 'chat') && <ChatLayout route={route} />}
-            {(route.name === 'grup' || route.name === 'grup-list') && <GroupLayout route={route} />}
+            {(route.name === 'bot' || route.name === 'chat' || route.name === 'grup' || route.name === 'grup-list') && <Obrolan route={route} />}
+            {isAdmin && route.name === 'alat-admin' &&
+              (location.hash.startsWith('#/alat-admin/permintaan-paket') && me?.user.platform_admin ? (
+                <PaketQueue />
+              ) : (
+                <AlatAdmin />
+              ))}
+            {isAdmin && route.name === 'akun-ai' && (!features.ready ? pageFallback : features.aiAccounts ? <AkunAI /> : <FeatureOff />)}
             {isAdmin && route.name === 'aktivitas' && <Activity />}
             {route.name === 'kanban' && <Kanban />}
             {route.name === 'home' && <Dashboard />}
@@ -348,9 +412,10 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
             {isAdmin && route.name === 'cs' && <CS />}
             {isAdmin && route.name === 'uji' && <Uji />}
             {route.name === 'pengaturan' && !features.ready && pageFallback}
-            {route.name === 'pengaturan' && features.ready && (route.section === 'akun-ai' && !features.aiAccounts ? <FeatureOff /> : <Settings section={route.section} />)}
+            {route.name === 'pengaturan' && features.ready && <Settings section={route.section} />}
             {route.name === 'output' && (!features.ready ? pageFallback : features.output ? <Output /> : <FeatureOff />)}
-            {route.name === 'pelanggan' && (!features.ready ? pageFallback : features.pelanggan ? <Pelanggan id={route.id} /> : <FeatureOff />)}
+            {route.name === 'pelanggan' &&
+              (!features.ready ? pageFallback : features.pelanggan && me?.user.colorbox === true ? <Pelanggan id={route.id} /> : <FeatureOff />)}
             {isAdmin && route.name === 'mulai' && <Mulai />}
           </Suspense>
         </RouteBoundary>
@@ -403,7 +468,7 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
 // is readable); the Admin group (developer and QA screens) belongs to admin roles and can be decluttered with
 // the Mode admin switch. Members are redirected away from those routes in Shell.
 function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUser: AuthUser | null; onLogout: () => void; onClose: () => void }) {
-  const { settings, bots, loadState } = useData()
+  const { settings, bots, loadState, me } = useData()
   // The Sidebar is where the Pelanggan entry is decided. With a CS employee on the list the queue also feeds
   // the badge, so it polls; without one the entry is hidden and the first read is only a probe: if the endpoint
   // answers (a staff member may not see the employees they hand over to) the entry appears and polling starts,
@@ -411,11 +476,14 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
   const hasCs = bots.some(canWhatsApp)
   const hv = useHandoverQueue(hasCs)
   const features = useFeatures()
-  const showPelanggan = features.pelanggan && (hasCs || hv.ready)
+  // WhatsApp customer conversations exist only in the Colorbox example; every other business would open an
+  // empty screen that answers 404, so the entry is not offered there at all.
+  const pelanggan = me?.user.colorbox === true && features.pelanggan
+  const showPelanggan = pelanggan && (hasCs || hv.ready)
   // The menu paints its final shape once: the account's own data has landed (the CS employee decides whether
   // Pelanggan belongs) and the gated entries are decided. No item is inserted after the first paint, so the
   // links never move under the pointer.
-  const navReady = features.ready && loadState !== 'loading' && (!features.pelanggan || hasCs || hv.settled)
+  const navReady = features.ready && loadState !== 'loading' && (!pelanggan || hasCs || hv.settled)
   const admin = useAdminMode()
   const waiting = useActions().filter((a) => a.status === 'pending').length // risky agent actions (delete a file, send an email) waiting for the user
   return (
@@ -440,57 +508,54 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
               <NavItem href="#/" icon={I.home} current={route.name === 'home'} badge={waiting}>
                 Beranda
               </NavItem>
-              <NavItem href="#/grup" icon={I.group} current={route.name === 'grup-list' || route.name === 'grup'}>
-                Tim
+              <NavItem href="#/obrolan" icon={I.chat} current={route.name === 'chat' || route.name === 'bot' || route.name === 'grup' || route.name === 'grup-list'}>
+                Obrolan
               </NavItem>
-              <NavItem href="#/chat" icon={I.chat} current={route.name === 'chat' || route.name === 'bot'}>
-                Percakapan
-              </NavItem>
-              {showPelanggan && (
-                <NavItem href="#/pelanggan" icon={I.support} current={route.name === 'pelanggan'} badge={hv.counts.needs_human} badgeLabel="pelanggan menunggu manusia">
-                  Pelanggan
-                </NavItem>
-              )}
               <NavItem href="#/kanban" icon={I.board} current={route.name === 'kanban'}>
-                Jadwal &amp; tugas
+                Tugas
               </NavItem>
               {features.output && (
                 <NavItem href="#/output" icon={I.output} current={route.name === 'output'}>
                   Hasil kerja
                 </NavItem>
               )}
-              <NavItem href="#/pengetahuan" icon={I.book} current={route.name === 'pengetahuan'}>
-                Pengetahuan
-              </NavItem>
-              <NavItem href="#/aplikasi" icon={I.apps} current={route.name === 'aplikasi'}>
-                Aplikasi
-              </NavItem>
-              <NavItem href="#/pengaturan" icon={I.settings} current={route.name === 'pengaturan'}>
-                Pengaturan
-              </NavItem>
+              {showPelanggan && (
+                <NavItem href="#/pelanggan" icon={I.support} current={route.name === 'pelanggan'} badge={hv.counts.needs_human} badgeLabel="pelanggan menunggu Anda">
+                  Pelanggan
+                </NavItem>
+              )}
+              {!admin && (
+                <NavItem href="#/pengaturan" icon={I.settings} current={route.name === 'pengaturan'}>
+                  Pengaturan
+                </NavItem>
+              )}
             </NavGroup>
 
             {admin && (
-              <NavGroup label="Admin">
-                <NavItem href="#/marketing" team="marketing" icon={I.marketing} current={route.name === 'marketing'}>
-                  Marketing (formulir)
-                </NavItem>
-                <NavItem href="#/cs" team="customer_support" icon={I.support} current={route.name === 'cs'}>
-                  Layanan pelanggan
-                </NavItem>
-                <NavItem href="#/agen" icon={I.agent} current={route.name.startsWith('agen')}>
-                  Agen
-                </NavItem>
-                <NavItem href="#/tools" icon={I.skills} current={route.name === 'tools' || route.name === 'computer-use'}>
-                  Kemampuan
-                </NavItem>
-                <NavItem href="#/uji" icon={I.test} current={route.name === 'uji'}>
-                  Evaluasi
-                </NavItem>
-                <NavItem href="#/aktivitas" icon={I.log} current={route.name === 'aktivitas'}>
-                  Aktivitas
-                </NavItem>
-              </NavGroup>
+              <>
+                <NavGroup label="Kelola">
+                  <NavItem href="#/agen" icon={I.agent} current={route.name.startsWith('agen')}>
+                    Pegawai AI
+                  </NavItem>
+                  <NavItem href="#/pengetahuan" icon={I.book} current={route.name === 'pengetahuan'}>
+                    Pengetahuan
+                  </NavItem>
+                  <NavItem href="#/aplikasi" icon={I.apps} current={route.name === 'aplikasi'}>
+                    Aplikasi
+                  </NavItem>
+                  <NavItem href="#/pengaturan" icon={I.settings} current={route.name === 'pengaturan'}>
+                    Pengaturan
+                  </NavItem>
+                </NavGroup>
+                <NavGroup label="Admin">
+                  <NavItem href="#/marketing" team="marketing" icon={I.marketing} current={route.name === 'marketing'}>
+                    Buat konten
+                  </NavItem>
+                  <NavItem href="#/alat-admin" icon={I.skills} quiet current={route.name === 'alat-admin' || route.name === 'akun-ai' || route.name === 'uji' || route.name === 'cs' || route.name === 'aktivitas' || route.name === 'tools' || route.name === 'computer-use'}>
+                    Alat admin
+                  </NavItem>
+                </NavGroup>
+              </>
             )}
           </>
         ) : (
@@ -509,21 +574,8 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
         {authUser && (
           <div className="side-user">
             <div className="side-user-who">
-              <b
-                title={authUser.name}
-                style={{
-                  display: '-webkit-box',
-                  WebkitBoxOrient: 'vertical',
-                  WebkitLineClamp: 2,
-                  whiteSpace: 'normal',
-                  overflow: 'hidden',
-                  overflowWrap: 'anywhere',
-                  maxWidth: 160,
-                }}
-              >
-                {authUser.name}
-              </b>
-              <small>{isAdminRole(authUser.role) ? 'Pemilik' : 'Staf'}{authUser.company ? ` · ${authUser.company}` : ''}</small>
+              <b title={authUser.name}>{authUser.name}</b>
+              <small>{roleName(authUser.role)}{authUser.company ? ` · ${authUser.company}` : ''}</small>
             </div>
             <button type="button" className="btn quiet-btn sm side-user-out" onClick={onLogout} title="Keluar dari akun">
               Keluar
@@ -538,9 +590,9 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
   )
 }
 
-function NavItem({ href, icon, current, team, badge, badgeLabel, children }: { href: string; icon: string; current: boolean; team?: string; badge?: number; badgeLabel?: string; children: React.ReactNode }) {
+function NavItem({ href, icon, current, team, badge, badgeLabel, quiet, children }: { href: string; icon: string; current: boolean; team?: string; badge?: number; badgeLabel?: string; quiet?: boolean; children: React.ReactNode }) {
   return (
-    <a className="nav-link" data-team={team} href={href} aria-current={current ? 'page' : undefined}>
+    <a className="nav-link" data-team={team} data-quiet={quiet || undefined} href={href} aria-current={current ? 'page' : undefined}>
       <Icon d={icon} size={16} />
       {children}
       {!!badge && (
@@ -599,7 +651,7 @@ function RunsPill() {
     <div className="runs" ref={box}>
       <button className="runs-pill" data-busy={runs.length > 0 || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="status-dot" data-s={runs.length ? 'working' : 'idle'} aria-hidden="true" />
-        Sedang dikerjakan
+        Sedang bekerja
         <b className="num">{runs.length}</b>
       </button>
       {open && (
@@ -610,8 +662,8 @@ function RunsPill() {
             {runs.map((r) => {
               const b = bots.find((x) => x.id === r.bot_id)
               const o = r.origin
-              const href = r.group_id ? groupPath(r.group_id) : o.type === 'evaluasi' ? `/uji${o.case_id ? `?case=${encodeURIComponent(o.case_id)}` : ''}` : o.type === 'cs' ? '/cs' : o.type === 'marketing' ? '/marketing' : botPath(r.bot_id, r.session_id)
-              const where = o.type === 'evaluasi' ? ['Evaluasi', o.case_id, o.of > 1 ? `giliran ${o.turn} dari ${o.of}` : ''].filter(Boolean).join(' · ') : o.type === 'cs' ? 'Layanan pelanggan' : o.type === 'marketing' ? 'Marketing' : ''
+              const href = r.group_id ? groupPath(r.group_id) : o.type === 'evaluasi' ? `/alat-admin/uji${o.case_id ? `?case=${encodeURIComponent(o.case_id)}` : ''}` : o.type === 'cs' ? '/alat-admin/cs' : o.type === 'marketing' ? '/marketing' : botPath(r.bot_id, r.session_id)
+              const where = o.type === 'evaluasi' ? ['Evaluasi mutu', o.case_id, o.of > 1 ? `giliran ${o.turn} dari ${o.of}` : ''].filter(Boolean).join(' · ') : o.type === 'cs' ? 'Uji jawaban pelanggan' : o.type === 'marketing' ? 'Buat konten' : ''
               return (
                 <li key={r.id} className="run-row">
                   <BotAvatar bot={b ?? { name: r.bot_name || '?', color: '' }} size={28} />

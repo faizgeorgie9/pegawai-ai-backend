@@ -12,8 +12,10 @@ const dur = (s: number) => (s <= 0 ? '–' : s < 1 ? `${Math.round(s * 1000)} md
 
 // Admin rows keep the tool's own English summary in the database; the table shows plain Indonesian.
 function idSummary(text: string): string {
+  // Engine notes that are not sentences in Indonesian stay out of the table; the tool name is already hidden in the parent row.
+  if (/recall\s*[:"']/i.test(text) || /session_search/i.test(text)) return 'Mencari obrolan lama'
   const reading = text.match(/^Reading tool details(?:\s*·\s*(\d+)\s+tools?)?$/i)
-  if (reading) return `Membaca petunjuk alat${reading[1] ? ` (${reading[1]})` : ''}`
+  if (reading) return `Membuka panduan${reading[1] ? ` (${reading[1]})` : ''}`
   const searching = text.match(/^Searching tools(?:\s*·\s*(.*))?$/i)
   if (searching) return `Mencari alat${searching[1] ? `: ${searching[1]}` : ''}`
   const mcp = text.match(/^(.+?)\s+Mcp\s*·\s*(.*)$/i)
@@ -83,8 +85,11 @@ export default function Activity({ scope, version }: { scope?: Scope; version?: 
       {!scope && (
       <header className="page-head">
         <div>
-          <h1 id="act-h">Catatan aktivitas</h1>
-          <p className="quiet">Apa yang dikerjakan pegawai AI, dari yang terbaru.</p>
+          <a className="back" href="#/alat-admin">
+            Alat admin
+          </a>
+          <h1 id="act-h">Catatan kerja</h1>
+          <p className="quiet">Riwayat perintah dan hasil pegawai AI.</p>
         </div>
         <div className="filters">
           <label className="field inline">
@@ -110,12 +115,12 @@ export default function Activity({ scope, version }: { scope?: Scope; version?: 
       </header>
       )}
 
-      {state === 'loading' && <Loading text="Memuat aktivitas..." shape="table" />}
+      {state === 'loading' && <Loading text="Memuat catatan kerja..." shape="table" />}
       {state === 'error' && <ErrorLine text={error} onRetry={load} />}
       {state === 'ok' && rows.length === 0 && (
         <div className="state empty-box">
-          <h2>Belum ada aktivitas</h2>
-          <p className="quiet">{bot || status ? 'Tidak ada aktivitas yang cocok dengan filter ini.' : 'Saat pegawai bekerja, catatannya muncul di sini.'}</p>
+          <h2>Belum ada catatan kerja</h2>
+          <p className="quiet">{bot || status ? 'Tidak ada catatan yang cocok dengan filter ini.' : 'Saat pegawai AI bekerja, catatannya muncul di sini.'}</p>
         </div>
       )}
       {rows.length > 0 && (
@@ -129,7 +134,7 @@ export default function Activity({ scope, version }: { scope?: Scope; version?: 
                   <th>Kegiatan</th>
                   <th>Status</th>
                   {hasDuration && <th className="r">Durasi</th>}
-                  <th>Ringkasan</th>
+                  <th>Rincian</th>
                   {!scope && hasLink && <th>Buka</th>}
                 </tr>
               </thead>
@@ -143,7 +148,7 @@ export default function Activity({ scope, version }: { scope?: Scope; version?: 
                       <span className={`pill ${r.status === 'ok' ? 'ok' : 'bad'}`}>{r.status === 'ok' ? 'Berhasil' : 'Gagal'}</span>
                     </td>
                     {hasDuration && <td data-label="Durasi" className={r.duration > 0 ? 'r num act-dur' : 'r num none act-dur'}>{dur(r.duration)}</td>}
-                    <td data-label="Ringkasan" className="sum">
+                    <td data-label="Rincian" className="sum">
                       {r.preview ? (
                         <button className="sum-btn" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
                           <span data-open={open === r.id || undefined}>{idSummary(cleanTaskText(r.preview))}</span>

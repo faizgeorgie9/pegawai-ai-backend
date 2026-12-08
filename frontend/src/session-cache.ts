@@ -1,4 +1,4 @@
-// Short-lived cache for read-only lists (connections, app catalog, skills, security).
+// Short-lived cache for read-only lists (connections, app catalog, skills).
 // A screen the user returns to paints from memory instead of holding an empty skeleton again,
 // and two mounts of the same screen (React StrictMode in dev) share one request.
 // A failed read is never kept, so "Coba lagi" starts a real request.

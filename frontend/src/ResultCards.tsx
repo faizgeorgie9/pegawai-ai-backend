@@ -82,7 +82,7 @@ export function MarketingCard({ r, origin, meta }: { r: MarketingResult; origin:
   switch (r.kind) {
     case 'brief':
       return (
-        <Frame title="Brief terstruktur" meta={meta} origin={origin} flags={<span className={`pill ${r.ready ? 'ok' : 'warn'}`}>{r.ready ? 'Siap dikerjakan' : 'Belum siap'}</span>}>
+        <Frame title="Rencana konten" meta={meta} origin={origin} flags={<span className={`pill ${r.ready ? 'ok' : 'warn'}`}>{r.ready ? 'Siap dikerjakan' : 'Belum siap'}</span>}>
           <dl className="kv2">{Object.entries(r.fields).map(([k, v]) => <Kv key={k} k={k.replace(/_/g, ' ')} v={v} />)}</dl>
           {r.assumptions.length > 0 && <Block label="Asumsi" badge={<span className="pill cls cls-assumptions">Bukan fakta</span>}><List items={r.assumptions} /></Block>}
           {r.questions.length > 0 && <Block label="Pertanyaan terbuka"><List items={r.questions} /></Block>}
@@ -91,7 +91,7 @@ export function MarketingCard({ r, origin, meta }: { r: MarketingResult; origin:
     case 'plan':
       return (
         <Frame title="Rencana: ide dan kalender" meta={meta} origin={origin}>
-          <Block label="Brief kreatif"><p>{r.creative_brief}</p></Block>
+          <Block label="Arahan kreatif"><p>{r.creative_brief}</p></Block>
           <Block label="Ide dan konsep">
             <ol className="rlist num-list">
               {r.ideas.map((i, n) => (
@@ -113,7 +113,7 @@ export function MarketingCard({ r, origin, meta }: { r: MarketingResult; origin:
       )
     case 'content':
       return (
-        <Frame title={`Draf: ${r.type || 'konten'}`} meta={meta} origin={origin} flags={<span className="pill">Perlu review</span>}>
+        <Frame title={`Draf: ${r.type || 'konten'}`} meta={meta} origin={origin} flags={<span className="pill">Perlu disetujui</span>}>
           {r.items.map((it, n) => (
             <Block key={n} label={r.items.length > 1 ? `Opsi ${n + 1}` : 'Teks'} badge={<ClassBadge c={it.classification} />}>
               <p className="draft-text">{it.text}</p>
@@ -166,7 +166,7 @@ export function CsCard({ r, origin, meta }: { r: CsResult; origin: Origin; meta?
         <span className={`pill ${r.escalate ? 'bad' : 'ok'}`}>{r.escalate ? 'Perlu eskalasi' : 'Tidak perlu eskalasi'}</span>
       </div>
       {r.inquiry && <Block label="Pertanyaan"><p>{r.inquiry}</p></Block>}
-      <Block label="Draf balasan" badge={<span className="pill warn">Draf — perlu review manusia</span>}>
+      <Block label="Draf balasan" badge={<span className="pill warn">Draf — perlu diperiksa manusia</span>}>
         <p className="draft-text">{r.draft}</p>
       </Block>
       <Block label="Sumber">

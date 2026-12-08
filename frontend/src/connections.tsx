@@ -579,11 +579,12 @@ export function AppsPage() {
   const waShown =
     bots.some(canWhatsApp) && hit('WhatsApp', 'Pelanggan chat ke nomor bisnis Anda dan dijawab oleh pegawai layanan pelanggan.', 'comms')
 
-  const pickDrive = (
+  // Importing from Drive writes to Pengetahuan: the owner's call, like every other workspace change.
+  const pickDrive = admin ? (
     <button type="button" className="btn outline" onClick={() => setPicker('gdrive')}>
       Pilih dari Drive
     </button>
-  )
+  ) : null
 
   function oauthCard(id: ConnProvider, mode: 'row' | 'mini') {
     const a = APPS[id]
@@ -602,14 +603,14 @@ export function AppsPage() {
     const acct = id === 'instagram' && c.account_type ? `${c.account} · ${IG_TYPE[c.account_type]}` : c.account
     const ask =
       id === 'instagram'
-        ? 'Putuskan Instagram? Postingan yang sudah terbit tidak terhapus. Pegawai tidak bisa lagi menyiapkan postingan.'
+        ? 'Hapus sambungan Instagram? Postingan yang sudah terbit tidak terhapus. Pegawai tidak bisa lagi menyiapkan postingan.'
         : id === 'canva'
-          ? 'Putuskan Canva? Desain Anda di Canva tidak terhapus.'
+          ? 'Hapus sambungan Canva? Desain Anda di Canva tidak terhapus.'
           : id === 'youtube'
-            ? 'Putuskan YouTube? Video yang sudah diunggah ke channel Anda tidak terhapus.'
+            ? 'Hapus sambungan YouTube? Video yang sudah diunggah ke channel Anda tidak terhapus.'
             : id === 'tiktok'
-              ? 'Putuskan TikTok? Video Anda di TikTok tidak terhapus.'
-              : `Putuskan ${a.name}?`
+              ? 'Hapus sambungan TikTok? Video Anda di TikTok tidak terhapus.'
+              : `Hapus sambungan ${a.name}?`
     const connectLabel = status === 'reconnect' || status === 'broken' || status === 'needs_scope' ? 'Sambungkan ulang' : 'Hubungkan'
     return (
       <li key={id} className={`app-card ${mode === 'row' ? 'app-row' : 'app-mini'}`} data-app={id} data-s={status}>
@@ -670,11 +671,11 @@ export function AppsPage() {
         {id === 'instagram' && igGuide && <InstagramGuide autoFocus={personal} onClose={() => setIgGuide(false)} />}
         {status === 'not_configured' && admin && !gated && (c.setup.length > 0 || !isPlatform(id)) && <AdminHint c={c} />}
         <div className="app-card-act">
-          {asking === id ? (
+          {!admin ? null : asking === id ? (
             <span className="confirm-actions" role="alert">
               <span className="app-ask">{ask}</span>
               <button type="button" className="btn danger" disabled={busy === id} onClick={() => void disconnect(id)}>
-                Putuskan
+                Hapus sambungan
               </button>
               <button type="button" className="btn quiet-btn" onClick={() => setAsking(null)}>
                 Batal
@@ -683,17 +684,17 @@ export function AppsPage() {
           ) : (
             <>
               {status === 'connected' ? (
-                <button type="button" className="btn soft" disabled={busy === id} onClick={() => setAsking(id)}>
-                  Putuskan
+                <button type="button" className="btn link danger-link" disabled={busy === id} onClick={() => setAsking(id)}>
+                  Hapus sambungan
                 </button>
               ) : soon ? null : status === 'broken' && c.needs !== 'reconnect' ? (
-                <button type="button" className="btn primary" disabled={busy === id} onClick={() => void recheck(id)}>
+                <button type="button" className="btn soft" disabled={busy === id} onClick={() => void recheck(id)}>
                   {mustAsk ? 'Sudah diaktifkan? Periksa lagi' : 'Periksa lagi'}
                 </button>
               ) : (
                 <button
                   type="button"
-                  className={`btn ${status === 'reconnect' || status === 'broken' || status === 'needs_scope' ? 'primary' : 'soft'}`}
+                  className="btn soft"
                   disabled={status === 'not_configured' || busy === id}
                   aria-describedby={status === 'not_configured' ? `why-${id}` : undefined}
                   onClick={() => void connect(id)}
@@ -702,8 +703,8 @@ export function AppsPage() {
                 </button>
               )}
               {(status === 'reconnect' || status === 'broken' || status === 'needs_scope') && (
-                <button type="button" className="btn link" disabled={busy === id} onClick={() => setAsking(id)}>
-                  Putuskan
+                <button type="button" className="btn link danger-link" disabled={busy === id} onClick={() => setAsking(id)}>
+                  Hapus sambungan
                 </button>
               )}
               {(status === 'connected' || status === 'needs_scope') && id === 'gdrive' && pickDrive}
@@ -742,11 +743,11 @@ export function AppsPage() {
           </p>
         )}
         <div className="app-card-act">
-          {asking === a.id ? (
+          {!admin ? null : asking === a.id ? (
             <span className="confirm-actions" role="alert">
-              <span className="app-ask">Putuskan {a.name}?</span>
+              <span className="app-ask">Hapus sambungan {a.name}?</span>
               <button type="button" className="btn danger" disabled={busy === a.id} onClick={() => void disconnectApp(a)}>
-                Putuskan
+                Hapus sambungan
               </button>
               <button type="button" className="btn quiet-btn" onClick={() => setAsking(null)}>
                 Batal
@@ -755,8 +756,8 @@ export function AppsPage() {
           ) : (
             <>
               {on ? (
-                <button type="button" className="btn soft" disabled={busy === a.id} onClick={() => setAsking(a.id)}>
-                  Putuskan
+                <button type="button" className="btn link danger-link" disabled={busy === a.id} onClick={() => setAsking(a.id)}>
+                  Hapus sambungan
                 </button>
               ) : (
                 <button type="button" className="btn soft" disabled={busy === a.id} onClick={() => setConnecting(a)}>
@@ -785,6 +786,9 @@ export function AppsPage() {
   }
   const ownIds = OAUTH_IDS.filter((id) => !isPlatform(id) || social === 'on')
   const oauthIds = ownIds.filter((id) => !isPlatform(id) && by.has(id) && !merged.has(id))
+  // One card per service: while our own connection for a provider exists, the Hermes catalog row with the same
+  // name is the same service seen twice (Gmail appeared as "Perlu disambungkan ulang" and "Belum diatur admin").
+  const ownRepresented = new Set((Object.keys(OWN_AS_HERMES) as ConnProvider[]).flatMap((id) => (by.has(id) ? OWN_AS_HERMES[id] : [])))
   const linkedHermes = apps.filter((a) => a.status === 'connected')
   // "Tersambung" only counts apps that really work; every problem gets its own group below.
   // A connection already represented by a connected Hermes card is not repeated as its own card.
@@ -803,7 +807,7 @@ export function AppsPage() {
     .map((c) => ({
       c,
       oauth: oauthIds.filter((id) => OAUTH_CAT[id] === c.id && hit(OAUTH_NAME[id], APPS[id].enables, c.id)),
-      apps: apps.filter((a) => a.category === c.id && hit(a.name, a.description, c.id)),
+      apps: apps.filter((a) => a.category === c.id && !ownRepresented.has(a.id) && hit(a.name, a.description, c.id)),
     }))
     .filter((g) => g.oauth.length + g.apps.length > 0)
   type CatItem = { k: 'o'; id: ConnProvider } | { k: 'a'; a: HermesApp } | { k: 'wa' }
@@ -873,8 +877,8 @@ export function AppsPage() {
           {problem}
         </p>
       )}
-      <div className="tabs" role="tablist" aria-label="Aplikasi dan keahlian pegawai">
-        {([['apps', 'Aplikasi'], ['skills', 'Keahlian pegawai']] as const).map(([id, label]) => (
+      <div className="tabs" role="tablist" aria-label="Aplikasi dan kemampuan pegawai">
+        {([['apps', 'Aplikasi'], ['skills', 'Kemampuan']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -891,13 +895,18 @@ export function AppsPage() {
       {tab === 'skills' && (
         <>
           <div className="apps-tools apps-tools-row apps-tools-solo">
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari keahlian" aria-label="Cari keahlian" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kemampuan" aria-label="Cari kemampuan" />
           </div>
           <SkillsSection q={q} />
         </>
       )}
       {tab === 'apps' && (
         <>
+          {!admin && (
+            <p className="quiet small ro-note" role="note">
+              Anda dapat melihat aplikasi yang tersambung. Menyambungkan atau memutuskan aplikasi hanya untuk pemilik dan admin usaha.
+            </p>
+          )}
           {/* Search, category and the full catalog appear only after "Lihat semua aplikasi"; the simple view
               keeps one short list. The skeleton holds the same row height while the catalog is on its way. */}
           {expanded &&
@@ -946,7 +955,7 @@ export function AppsPage() {
                 <section className="apps-group" aria-labelledby="g-problem">
                   <header>
                     <h2 id="g-problem">
-                      Perlu dihubungkan ulang<span className="quiet"> · {problemCount}</span>
+                      Perlu disambungkan ulang<span className="quiet"> ({problemCount})</span>
                     </h2>
                   </header>
                   <ul className="app-rows">{problemOauth.map((id) => oauthCard(id, 'row'))}</ul>

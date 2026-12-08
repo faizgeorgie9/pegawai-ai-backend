@@ -48,13 +48,13 @@ beforeEach(() => {
   })
 })
 
-describe('Pengaturan > Profil Bisnis', () => {
+describe('Pengaturan > Bisnis', () => {
   it('is not offered to staff: no nav entry, no form, and no read it cannot save', async () => {
     h.isAdmin = false
     render(<Settings section="profil-bisnis" />)
 
-    expect(screen.getByRole('heading', { name: 'Umum' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Profil Bisnis' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Akun' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Bisnis' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Profil Bisnis' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Simpan Profil Bisnis' })).toBeNull()
     expect(h.businessProfile).not.toHaveBeenCalled()
@@ -66,29 +66,19 @@ describe('Pengaturan > Profil Bisnis', () => {
 
     expect(await screen.findByRole('heading', { name: 'Profil Bisnis' })).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'Simpan Profil Bisnis' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Profil Bisnis' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Bisnis' })).toBeTruthy()
   })
 })
 
-describe('Pengaturan > Akun AI', () => {
-  it('is not offered to staff: a direct link falls back to Umum and never reads the accounts', async () => {
-    h.isAdmin = false
-    h.aiAccounts = true
-    render(<Settings section="akun-ai" />)
-
-    expect(screen.getByRole('heading', { name: 'Umum' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Akun AI' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Akun AI' })).toBeNull()
-    expect(h.aiAccountList).not.toHaveBeenCalled()
-  })
-
-  it('opens for the owner/admin when the backend serves it', async () => {
+describe('Pengaturan > Kunci layanan AI', () => {
+  it('no longer lives in Pengaturan; the old address falls back and reads nothing', async () => {
     h.isAdmin = true
     h.aiAccounts = true
     render(<Settings section="akun-ai" />)
 
-    expect(await screen.findByRole('heading', { name: 'Akun AI' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Akun AI' })).toBeTruthy()
-    expect(h.aiAccountList).toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'Bisnis' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Kunci layanan AI' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Kunci layanan AI' })).toBeNull()
+    expect(h.aiAccountList).not.toHaveBeenCalled()
   })
 })

@@ -1,0 +1,14 @@
+/* Ingatan tab: two groups of remembered notes, each with its own capacity sentence and bar.
+   The note rows, list, confirm block and clear button reuse the .mem-* rules in pages.css. */
+.mem-group { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.mem-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.mem-group-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.mem-cap { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.mem-item.is-asking { flex-direction: column; align-items: stretch; }
+.mem-ask { display: flex; flex-direction: column; gap: 8px; }
+.mem-ask p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.mem-ask .btn { align-self: flex-start; }
+.mem-notice { padding: 10px 12px; border-radius: var(--radius-control); background: var(--raised); color: var(--text); font-size: 13px; }
+@media (max-width: 640px) {
+  .mem-group-head { flex-wrap: wrap; }
+}

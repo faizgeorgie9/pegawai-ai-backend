@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError, api, errText } from './bff'
-import type { AuthUser } from './bff'
+import type { AuthUser, Plan } from './bff'
+
+const SignupPlans = lazy(() => import('./SignupPlans'))
 
 interface LoginModalProps {
   onSuccess: (user: AuthUser, token: string) => void
@@ -21,6 +23,26 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
   const [reveal, setReveal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [plansState, setPlansState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
+  const [plan, setPlan] = useState('')
+
+  function loadPlans() {
+    setPlansState('loading')
+    api.plans().then(
+      (p) => {
+        setPlans(p)
+        setPlan((cur) => (p.some((x) => x.id === cur) ? cur : (p[0]?.id ?? '')))
+        setPlansState('ok')
+      },
+      () => setPlansState('error'),
+    )
+  }
+
+  // The plan cards only exist for signup; the catalog is public, so they load before anyone signs in.
+  useEffect(() => {
+    if (mode === 'register' && plansState === 'idle') loadPlans()
+  }, [mode, plansState])
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -37,6 +59,10 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
       setError('Isi nama lengkap Anda.')
       return
     }
+    if (mode === 'register' && !company.trim()) {
+      setError('Isi nama usaha Anda.')
+      return
+    }
     if (!mail) {
       setError('Isi email Anda.')
       return
@@ -49,8 +75,12 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
       setError('Isi kata sandi Anda.')
       return
     }
-    if (mode === 'register' && password.length < 6) {
-      setError('Kata sandi minimal 6 karakter.')
+    if (mode === 'register' && password.length < 8) {
+      setError('Kata sandi minimal 8 karakter.')
+      return
+    }
+    if (mode === 'register' && !plan) {
+      setError('Pilih paket Starter, Pro, atau Bisnis.')
       return
     }
     setLoading(true)
@@ -59,7 +89,7 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
       const res =
         mode === 'login'
           ? await api.auth.login(mail, password)
-          : await api.auth.register(name.trim(), mail, password, company.trim() || undefined)
+          : await api.auth.register(name.trim(), mail, password, company.trim(), plan)
       onSuccess(res.user, res.token)
     } catch (err) {
       setError(err instanceof ApiError && err.status === 401 ? 'Email atau kata sandi salah.' : errText(err))
@@ -70,7 +100,7 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
 
   return (
     <div className="login-overlay">
-      <div className="login-card" role="region" aria-label="Masuk ke Pegawai AI">
+      <div className="login-card" data-wide={mode === 'register' || undefined} role="region" aria-label="Masuk ke Pegawai AI">
         <div className="login-header">
           <div className="login-brand">
             <svg className="mark" viewBox="0 0 32 32" width={32} height={32} aria-hidden="true">
@@ -127,7 +157,7 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
               </div>
               <div className="login-field">
                 <label className="login-label" htmlFor="login-company">
-                  Perusahaan atau brand <span className="login-optional">(opsional)</span>
+                  Nama usaha
                 </label>
                 <input
                   id="login-company"
@@ -165,7 +195,7 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
                 id="login-password"
                 type={reveal ? 'text' : 'password'}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                placeholder={mode === 'register' ? 'Minimal 6 karakter' : 'Kata sandi Anda'}
+                placeholder={mode === 'register' ? 'Minimal 8 karakter' : 'Kata sandi Anda'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -179,15 +209,43 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
                 {reveal ? 'Sembunyikan' : 'Lihat'}
               </button>
             </div>
-            {mode === 'register' && <small className="login-hint">Minimal 6 karakter.</small>}
+            {mode === 'register' && <small className="login-hint">Minimal 8 karakter.</small>}
           </div>
 
-          <button type="submit" className="btn primary login-submit" disabled={loading}>
+          {mode === 'register' && (
+            <fieldset className="signup-plans">
+              <legend className="login-label">Pilih paket</legend>
+              {plansState === 'loading' && <small className="login-hint">Memuat paket…</small>}
+              {plansState === 'error' && (
+                <p className="login-banner error" role="alert">
+                  <span className="login-banner-icon" aria-hidden="true">
+                    !
+                  </span>
+                  <span>
+                    Paket belum bisa dimuat.{' '}
+                    <button type="button" className="btn link" onClick={loadPlans}>
+                      Coba lagi
+                    </button>
+                  </span>
+                </p>
+              )}
+              {plansState === 'ok' && (
+                <Suspense fallback={<small className="login-hint">Memuat pilihan paket…</small>}>
+                  <SignupPlans plans={plans} plan={plan} onPick={setPlan} />
+                </Suspense>
+              )}
+            </fieldset>
+          )}
+
+          <button type="submit" className="btn primary login-submit" disabled={loading || (mode === 'register' && plansState !== 'ok')}>
             {loading && <span className="login-spinner" aria-hidden="true" />}
             {loading ? 'Memeriksa…' : mode === 'login' ? 'Masuk' : 'Daftar dan masuk'}
           </button>
         </form>
 
+        {mode === 'register' && (
+          <p className="login-foot signup-note">Karyawan? Tidak perlu daftar. Minta pemilik usaha mengirim tautan undangan.</p>
+        )}
         <p className="login-foot">
           {mode === 'login' ? 'Lupa kata sandi? Hubungi admin tim Anda.' : 'Akun baru langsung aktif setelah didaftarkan.'}
         </p>
@@ -216,6 +274,77 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
           border: 1px solid var(--border);
           border-radius: 16px;
           box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.35);
+        }
+        .login-card[data-wide] {
+          max-width: 720px;
+        }
+        .signup-plans {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          margin: 0;
+          padding: 0;
+          border: 0;
+        }
+        .signup-plans legend {
+          padding: 0;
+          margin-bottom: 8px;
+        }
+        .plan-choices {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .plan-option {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          padding: 10px 12px;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-control);
+          background: var(--surface);
+          cursor: pointer;
+          transition: background-color var(--m-in) var(--ease), border-color var(--m-in) var(--ease);
+        }
+        .plan-option:hover {
+          background: var(--raised);
+        }
+        .plan-option[data-on] {
+          border-color: var(--accent);
+          background: var(--accent-soft);
+        }
+        .plan-option input {
+          flex: none;
+          width: 18px;
+          height: 18px;
+          margin: 1px 0 0;
+        }
+        .plan-option-body {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-width: 0;
+        }
+        .plan-option-body b {
+          font-size: 15px;
+          font-weight: 600;
+        }
+        .plan-option-body small {
+          font-size: 12px;
+          line-height: 1.4;
+          color: var(--muted);
+        }
+        .plan-option-limits {
+          display: flex;
+          flex-direction: column;
+          gap: 1px;
+          margin-top: 2px;
+          font-size: 12px;
+          color: var(--text);
+        }
+        .signup-note {
+          padding-top: 4px;
+          border-top: 1px solid var(--rule);
         }
         .login-header {
           margin-bottom: var(--s-5);
@@ -311,7 +440,6 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
           font-size: 13px;
           font-weight: 500;
         }
-        .login-optional,
         .login-hint {
           color: var(--muted);
           font-weight: 400;
@@ -379,6 +507,12 @@ export function LoginModal({ onSuccess, notice }: LoginModalProps) {
         @media (max-width: 640px) {
           .login-tab {
             height: 40px;
+          }
+          .login-card[data-wide] {
+            padding: var(--s-5);
+          }
+          .plan-choices {
+            grid-template-columns: minmax(0, 1fr);
           }
         }
         @media (max-width: 420px) {

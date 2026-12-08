@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import package_data, tenancy
 from .errors import ApiError
 
 KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent / "knowledge"
@@ -177,11 +178,37 @@ def _product_lines(products: list[dict]) -> str:
     return "\n".join(out)
 
 
+PROFILE_NOTE = ("# PROFIL BISNIS (fakta usaha milik pengguna)\n"
+                "Profil Bisnis ini adalah satu-satunya fakta usaha yang boleh dipakai: nama usaha, bidang, produk, "
+                "harga, promo, kebijakan, dan kontak. Jangan mengarang yang tidak ada di sini atau di materi "
+                "pengetahuan pengguna; bila perlu, tanyakan satu baris kepada pemilik usaha.")
+
+
+def profile_block(values: dict | None) -> str:
+    """The workspace's own business facts, one line per filled field. No profile yet says so honestly."""
+    values = values or {}
+    lines = [f"- {f['label']}: {values[f['key']].strip()}" for f in package_data.BUSINESS_FIELDS
+             if isinstance(values.get(f["key"]), str) and values[f["key"]].strip()]
+    if not lines:
+        return PROFILE_NOTE + "\n- Profil Bisnis belum diisi. Tanyakan nama usaha, produk, dan gayanya dulu."
+    return PROFILE_NOTE + "\n" + "\n".join(lines)
+
+
 def build_context(team: str, workflow: str, base: str | None, products: list[dict],
-                  test_mode: bool = False) -> tuple[str, list[dict], dict]:
-    """(instructions, context_refs, meta) for a run with `workflow`. `base` is the client's own instruction (marketing only)."""
+                  test_mode: bool = False, *, tenant_id: str, profile: dict | None = None
+                  ) -> tuple[str, list[dict], dict]:
+    """(instructions, context_refs, meta) for a run with `workflow`. `base` is the client's own instruction.
+
+    The Colorbox workspace keeps the bundle, catalog products and CS v2.1 data. Every other workspace is grounded
+    only on its own Profil Bisnis (`profile` values) and the knowledge base engine.chat_turn appends afterwards."""
     if TEAM_WORKFLOW.get(team) != workflow:
         raise ApiError(400, "Workflow tidak cocok dengan tim bot ini")
+    if not tenancy.is_colorbox(tenant_id):
+        if workflow == "cs":
+            raise ApiError(400, "Uji jawaban pelanggan memakai contoh Colorbox, jadi hanya tersedia di ruang kerja Colorbox.")
+        parts = [base.strip()] if base and base.strip() else []
+        parts.append(profile_block(profile))
+        return "\n\n".join(p for p in parts if p), [], {"workflow": workflow}
     b = bundle_for_team(team)
     refs: list[dict] = []
     meta = {"workflow": workflow}

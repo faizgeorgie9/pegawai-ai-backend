@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from bff import auth, db, engine, handover, whatsapp
+from bff import auth, config, db, engine, handover, whatsapp
 from bff.main import app
 
 
@@ -16,6 +16,7 @@ def anyio_backend():
 
 @pytest.fixture
 def hv_env(monkeypatch):
+    monkeypatch.setattr(config, "COLORBOX_TENANT", "user_a")  # user_a is the Colorbox example here
     state = {
         "users": {
             "user_a": {"id": "user_a", "email": "a@colorbox.co.id", "role": "owner", "name": "Owner A", "is_active": True, "token_version": 0},

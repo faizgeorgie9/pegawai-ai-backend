@@ -82,6 +82,8 @@ def pkg_env(tmp_path, monkeypatch):
         if "from business_profiles" in s:
             values = state["business"].get(params[0])
             return {"values": values} if values is not None else None
+        if "select email from users" in s:
+            return {"email": "uji@pegawai.ai"}
         if "select count(*)::int as n from bots" in s:
             uid = params[0]
             if "template_code" in s:
@@ -245,6 +247,22 @@ async def test_templates_endpoint_keeps_builtins_and_adds_packages(pkg_env):
 
 
 @pytest.mark.anyio
+async def test_templates_never_send_a_raw_placeholder(pkg_env):
+    """The owner's screens print `fields[].default` as the hint. OPS-02/OPS-04 default to a business
+    field; the API must hand them a plain phrase, never `{{kontak_eskalasi}}`."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/api/templates", headers=pkg_env["hdr"]())
+    assert r.status_code == 200
+    blob = json.dumps(r.json(), ensure_ascii=False)
+    assert "{{" not in blob and "}}" not in blob
+    rows = {x["code"]: x for x in r.json() if x["kind"] == "package"}
+    pic = next(f for f in rows["OPS-02"]["fields"] if f["key"] == "pic_gudang")
+    assert pic["default"] == "Otomatis mengikuti kontak eskalasi"
+    # The raw default is still there for rendering, where it is resolved against the profile.
+    assert packages.get("OPS-02").role_defaults()["pic_gudang"] == "{{kontak_eskalasi}}"
+
+
+@pytest.mark.anyio
 async def test_template_detail_and_404(pkg_env):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         r = await c.get("/api/templates/CS-01", headers=pkg_env["hdr"]())
@@ -266,10 +284,11 @@ async def test_business_profile_get_put_and_role_guard(pkg_env):
         staff = await c.put("/api/business-profile", json={"values": {**BUSINESS}}, headers=pkg_env["hdr"]("member"))
         assert staff.status_code == 403
 
-        incomplete = await c.put("/api/business-profile", json={"values": {"brand_name": "Colorbox"}},
-                                 headers=pkg_env["hdr"]("admin"))
-        assert incomplete.status_code == 400
-        assert "wajib diisi" in incomplete.json()["error"]
+        # Light profile: "Nama usaha" is the one required field; everything else may stay empty.
+        no_brand = await c.put("/api/business-profile", json={"values": {"industry": "Fashion"}},
+                               headers=pkg_env["hdr"]("admin"))
+        assert no_brand.status_code == 400
+        assert no_brand.json()["error"] == "Nama usaha wajib diisi"
 
         too_long = await c.put("/api/business-profile", json={"values": {**BUSINESS, "brand_name": "x" * 501}},
                                headers=pkg_env["hdr"]("owner"))
@@ -282,14 +301,45 @@ async def test_business_profile_get_put_and_role_guard(pkg_env):
 
 
 @pytest.mark.anyio
+async def test_only_brand_name_is_required_and_the_contact_defaults_to_the_owner_email(pkg_env):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        saved = await c.put("/api/business-profile", json={"values": {"brand_name": "Toko Laras"}},
+                            headers=pkg_env["hdr"]("owner"))
+        assert saved.status_code == 200, saved.text
+        body = saved.json()
+        assert body["complete"] is True
+        # No contact typed: employees still get a way to reach the owner (never "belum diisi").
+        assert body["values"]["kontak_eskalasi"] == "uji@pegawai.ai"
+        # The fallback is read-time only; the owner's saved profile keeps what they actually typed.
+        assert pkg_env["state"]["business"]["default"] == {"brand_name": "Toko Laras"}
+
+        fields = {f["key"]: f for f in body["fields"]}
+        assert fields["brand_name"]["required"] is True
+        assert all(f["required"] is False for k, f in fields.items() if k != "brand_name")
+        assert fields["kontak_eskalasi"]["label"].startswith("Nomor atau email")
+
+
+@pytest.mark.anyio
 async def test_package_hire_requires_complete_business_profile(pkg_env, monkeypatch):
     _stub_hermes(monkeypatch)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         r = await c.post("/api/bots", json={"name": "Sari", "template": "CS-01", "values": {}},
                          headers=pkg_env["hdr"]("admin"))
-    assert r.status_code == 409
-    assert r.json()["error"] == "Lengkapi Profil Bisnis dulu."
-    assert not pkg_env["state"]["bots"]
+        assert r.status_code == 409
+        assert r.json()["error"] == "Lengkapi Profil Bisnis dulu."
+        assert not pkg_env["state"]["bots"]
+
+        # The gate is "Nama usaha" only: no industry, hours or contact typed is still enough.
+        pkg_env["state"]["business"]["default"] = {"brand_name": "Toko Laras"}
+        ok = await c.post("/api/bots", json={"name": "Sari", "template": "CS-01", "values": {}},
+                          headers=pkg_env["hdr"]("admin"))
+        assert ok.status_code == 201, ok.text
+        assert ok.json()["name"] == "Sari"
+    files = pkg_env["home"] / "profiles" / ok.json()["id"]
+    text = "\n".join((files / name).read_text(encoding="utf-8") for name in ("SOUL.md", "AGENTS.md", "USER.md"))
+    assert "{{" not in text and "}}" not in text
+    assert "belum diisi" in text  # the empty industry/hours read as plain Indonesian, never a placeholder
+    assert "uji@pegawai.ai" in text  # the contact fell back to the account email
 
 
 @pytest.mark.anyio

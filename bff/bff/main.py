@@ -2,7 +2,6 @@
 import logging
 import asyncio
 import json
-import re
 import time
 from typing import Optional
 import uuid
@@ -17,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, usage, whatsapp
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -56,6 +55,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Pegawai AI BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 _current_user_var: ContextVar[str | None] = ContextVar("current_user", default=None)
+_current_actor_var: ContextVar[str | None] = ContextVar("current_actor", default=None)
+_current_workspace_var: ContextVar[str | None] = ContextVar("current_workspace", default=None)
 _current_role_var: ContextVar[str | None] = ContextVar("current_role", default=None)
 
 
@@ -78,13 +79,13 @@ async def auth_context_middleware(request: Request, call_next):
         except ApiError:
             user_id = None
             user_role = None
-    token_reset = _current_user_var.set(user_id)
+    token_reset = _current_actor_var.set(user_id)
     role_reset = _current_role_var.set(user_role)
     try:
         response = await call_next(request)
         return response
     finally:
-        _current_user_var.reset(token_reset)
+        _current_actor_var.reset(token_reset)
         _current_role_var.reset(role_reset)
 
 
@@ -109,20 +110,43 @@ async def _boom(_: Request, e: Exception):
     return JSONResponse({"error": "Terjadi kesalahan di server"}, status_code=500)
 
 
-async def require_user(authorization: str | None = Header(default=None)) -> str:
-    """Every `api` route: a valid, still-active session. Missing/expired/logged-out tokens get 401."""
+async def require_user(request: Request, authorization: str | None = Header(default=None)) -> str:
+    """Every `api` route: a valid, still-active session. Missing/expired/logged-out tokens get 401.
+
+    The request is scoped to the workspace's tenant account (`current_user()`), while `current_actor()` keeps
+    the person who signed in: one business shares its AI employees and data, and each conversation keeps its
+    author. A member who still has a temporary password may only read /auth/me and set a new password.
+    """
     user = await auth.authenticate_header(authorization)
-    _current_user_var.set(user["id"])
+    actor = user["id"]
+    _current_actor_var.set(actor)
+    _current_user_var.set(user.get("tenant_id") or actor)
+    _current_workspace_var.set(user.get("workspace_id") or None)
     _current_role_var.set(user.get("role"))
-    return user["id"]
+    if user.get("must_change_password") and request.url.path not in PASSWORD_PATHS:
+        raise ApiError(403, "Ganti kata sandi sementara Anda dulu sebelum membuka halaman lain.",
+                       password_change_required=True)
+    return actor
 
 
 def current_user() -> str:
-    """The logged-in user id of this request. No identity is a 401, never a silent default tenant."""
+    """The workspace's tenant id for this request: every tenant table is read and written under it."""
     user_id = _current_user_var.get()
     if not user_id:
         raise ApiError(401, "Silakan login terlebih dahulu untuk membuka halaman ini.")
     return user_id
+
+
+def current_actor() -> str:
+    """The signed-in person of this request (chat authors, chat privacy, member management)."""
+    actor = _current_actor_var.get()
+    if not actor:
+        raise ApiError(401, "Silakan login terlebih dahulu untuk membuka halaman ini.")
+    return actor
+
+
+def current_workspace() -> str | None:
+    return _current_workspace_var.get()
 
 
 def current_role() -> str | None:
@@ -130,19 +154,27 @@ def current_role() -> str | None:
     return _current_role_var.get()
 
 
-_ADMIN_ROLE_RE = re.compile(r"^(owner|admin|super_?admin)$", re.I)
+def is_admin() -> bool:
+    """Workspace admin: owner / admin / super_admin. Employees may chat, read results and handle customers only."""
+    return workspace.is_admin(current_role())
+
+
+async def admin_only() -> None:
+    """Route dependency for every workspace-changing endpoint: a plain 403 for employees, before any work."""
+    workspace.require_admin(current_role())
 
 
 def require_admin() -> str:
-    """Least-privilege RBAC guard: only Owner/Admin/Super Admin may mutate bots, skills, or plan settings."""
-    uid = current_user()
-    role = (current_role() or "").strip()
-    if not _ADMIN_ROLE_RE.match(role):
-        raise ApiError(403, "Hanya pemilik atau admin yang dapat mengubah pengaturan atau agen ini.")
-    return uid
+    """The same rule as `admin_only`, for a handler that passes the checked account onward."""
+    workspace.require_admin(current_role())
+    return current_user()
+
+
+PASSWORD_PATHS = ("/api/auth/me", "/api/auth/password", "/api/auth/logout")
 
 
 # Public endpoints, by design: health, login, register (403 unless ALLOW_REGISTER), logout (best effort),
+# the plan catalog and an invite link's preview/acceptance (a person who has not signed in yet must see them),
 # product images (an <img> cannot send an Authorization header; the name is whitelisted), the WhatsApp and
 # Telegram webhooks (they check their own verify/secret token), and the Google OAuth callback (the browser
 # arrives from Google without our header; the single-use `state` row identifies the user).
@@ -155,6 +187,7 @@ api = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 @public.post("/auth/login")
 async def auth_login(request: Request):
     """Authenticate user with email and password, returning a JWT token and user profile."""
+    auth.check_auth_rate(request.client.host if request.client else None)
     b = await body_of(request)
     email = b.get("email", "")
     password = b.get("password", "")
@@ -164,23 +197,36 @@ async def auth_login(request: Request):
 
 @public.post("/auth/register")
 async def auth_register(request: Request):
-    """Register a new user account with hashed password and return a JWT token."""
+    """Create a business workspace from the signup screen: owner account, business name, chosen plan."""
+    auth.check_auth_rate(request.client.host if request.client else None)
     b = await body_of(request)
     name = b.get("name", "")
     email = b.get("email", "")
     password = b.get("password", "")
-    company = b.get("company", "Colorbox")
-    res = await auth.register(name, email, password, company)
+    company = b.get("company", "")
+    plan_id = b.get("plan_id", "")
+    res = await auth.register(name, email, password, company, plan_id)
     return JSONResponse(res)
 
 
 @api.get("/auth/me")
 async def auth_me():
     """Retrieve current authenticated user profile. The token must still be the session in the database."""
-    user = await auth.get_user_by_id(current_user())
+    user = await auth.get_user_by_id(current_actor())
     if not user:
         raise ApiError(401, "Sesi Anda sudah berakhir. Silakan login kembali.")
+    if user.get("workspace_plan_id"):
+        user["plan_id"] = user["workspace_plan_id"]
     return JSONResponse(jsonable_encoder({"ok": True, "user": user}))
+
+
+@public.post("/auth/password")
+async def auth_password(request: Request):
+    """Replace your own password. Public route by design: a member with a temporary password can reach nothing
+    else, so this is the one thing the forced-change screen may call (the token is still verified here)."""
+    user = await auth.authenticate_header(request.headers.get("Authorization"))
+    b = await body_of(request)
+    return JSONResponse(await auth.change_password(user["id"], b.get("current_password"), b.get("new_password")))
 
 
 @public.post("/auth/logout")
@@ -261,29 +307,47 @@ async def get_features(response: Response):
         "telegram": True,
         "skill_files": True,
         "social": True,
+        "workspace": True,
+        # "Hubungi tim Pegawai AI" on a full plan (seats or AI employees): one setting, shown by the app.
+        "contact_email": config.CONTACT_EMAIL,
+        # Rupiah per US dollar, so the frontend shows one rate everywhere (config.USD_TO_IDR).
+        "usd_to_idr": config.USD_TO_IDR,
     }
 
 
 @api.get("/me")
 async def me():
+    """The workspace's plan, limits and usage, plus who is signed in and what they may change."""
     uid = current_user()
-    user = await db.q1("select id, name, plan_id from users where id = %s", uid)
+    actor = await db.q1("select id, name, email from users where id = %s", current_actor())
+    ws = await workspace.row_for_tenant(uid)
     plan = await engine.get_plan(uid)
-    nb = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null", uid))["n"]
-    ng = (await db.q1("select count(*)::int as n from groups where user_id = %s and deleted_at is null", uid))["n"]
+    # Archived AI employees/groups (a downgrade put them away) are not counted against the package.
+    nb = (await db.q1("select count(*)::int as n from bots where user_id = %s "
+                      "and deleted_at is null and archived_at is null", uid))["n"]
+    ng = (await db.q1("select count(*)::int as n from groups where user_id = %s "
+                      "and deleted_at is null and archived_at is null", uid))["n"]
+    nm = (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active",
+                      (ws or {}).get("id") or uid))["n"]
     month = await costs.month(uid, plan["monthly_usd"])
     tokens = await engine.tokens_month(uid)
     sub_limits = subscription.plan_limits(plan)
-    credit_pct = subscription.compute_credit_percent(tokens, sub_limits["monthly_tokens"], month.get("percent"))
-    storage = await subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"])
-    return {"user": user, "plan": {"id": plan["id"], "name": plan["name"]},
+    admin = is_admin()
+    return {"user": {**(actor or {}), "role": current_role(), "plan_id": plan["id"],
+                     "workspace_id": (ws or {}).get("id"), "workspace_name": (ws or {}).get("name") or "",
+                     "can_manage": admin, "colorbox": tenancy.is_colorbox(uid),
+                     "platform_admin": plan_requests.is_platform_admin((actor or {}).get("email"))},
+            "plan": {"id": plan["id"], "name": plan["name"]},
             "limits": {**plan_view(plan), "max_seats": sub_limits["max_seats"],
                        "allowed_model_tiers": sub_limits["allowed_model_tiers"],
                        "storage_quota_bytes": sub_limits["storage_quota_bytes"]},
+            "seats": workspace.seats(nm, plan),
             "usage": {"tokens_month": tokens, "bots": nb, "groups": ng,
-                      "active_runs": await engine.active_runs(uid),
-                      "credit_percent": credit_pct,
-                      "storage": storage,
+                      "active_runs": await engine.active_runs(uid), "members": nm,
+                      "period_end": month["period"]["end"],
+                      "credit_percent": subscription.compute_credit_percent(
+                          tokens, sub_limits["monthly_tokens"], month.get("percent")),
+                      "storage": await subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
                       **{k: month[k] for k in ("cost", "limit", "remaining", "percent", "state", "basis")}}}
 
 
@@ -297,26 +361,137 @@ def plan_view(plan: dict) -> dict:
     return {**plan, "monthly_usd": costs.money(plan["monthly_usd"])}
 
 
-@api.get("/plans")
+@public.get("/plans")
 async def plans():
-    return [plan_view(p) for p in await db.q("select * from plans order by sort")]
+    """The plan cards shown on the signup screen and in the plan dialog; no private data."""
+    return [{**plan_view(p), "max_seats": subscription.plan_limits(p)["max_seats"]}
+            for p in await db.q("select * from plans order by sort")]
 
 
-@api.put("/me/plan")
+@api.put("/me/plan", dependencies=[Depends(admin_only)])
 async def set_plan(request: Request):
-    uid = require_admin()
+    """A direct switch is the platform team's tool. A business owner asks for a package instead
+    (POST /plan/requests), so a normal owner can no longer move the workspace by themselves."""
+    await plan_requests.require_platform_admin(
+        current_actor(), "Ganti paket langsung hanya untuk tim Pegawai AI. Ajukan paket di Pengaturan > "
+                         "Paket & pemakaian, lalu tunggu konfirmasi tim Pegawai AI.")
     pid = (await body_of(request)).get("plan_id")
     if not isinstance(pid, str) or not await db.q1("select 1 as x from plans where id = %s", pid):
         raise ApiError(400, "Paket tidak dikenal")
-    await db.ex("update users set plan_id = %s where id = %s", pid, uid)
+    ws = await workspace.row_for_tenant(current_user())
+    if ws:
+        await db.ex("update workspaces set plan_id = %s where id = %s", pid, ws["id"])
+    await db.ex("update users set plan_id = %s where id = %s", pid, current_user())
     return await me()
+
+
+# ---------- package requests ("Permintaan paket") ----------
+# An owner asks for a package; the platform team answers. The release a downgrade carries is applied only
+# on approval (see plan_requests.py).
+
+@api.get("/plan/options", dependencies=[Depends(admin_only)])
+async def plan_options():
+    """The package cards, what the workspace uses, what may be released, and the last requests."""
+    return await plan_requests.options(current_user())
+
+
+@api.post("/plan/requests", status_code=201, dependencies=[Depends(admin_only)])
+async def create_plan_request(request: Request):
+    b = await body_of(request)
+    return await plan_requests.create(current_user(), current_actor(), b.get("plan_id"), b.get("release"))
+
+
+@api.post("/plan/requests/{request_id}/cancel", dependencies=[Depends(admin_only)])
+async def cancel_plan_request(request_id: str):
+    return await plan_requests.cancel(current_user(), current_actor(), request_id)
+
+
+@api.get("/platform/plan-requests")
+async def platform_plan_requests():
+    """The platform team's queue. Anyone else gets a 403 before any data is read."""
+    return await plan_requests.platform_list(current_actor())
+
+
+@api.post("/platform/plan-requests/{request_id}/approve")
+async def approve_plan_request(request_id: str, request: Request):
+    b = await body_of(request)
+    return await plan_requests.decide(request_id, current_actor(), True, b.get("note"))
+
+
+@api.post("/platform/plan-requests/{request_id}/reject")
+async def reject_plan_request(request_id: str, request: Request):
+    b = await body_of(request)
+    return await plan_requests.decide(request_id, current_actor(), False, b.get("note"))
+
+
+# ---------- archived AI employees, groups and members ("Diarsipkan") ----------
+
+@api.get("/workspace/archive", dependencies=[Depends(admin_only)])
+async def workspace_archive():
+    return await plan_requests.archived(current_user())
+
+
+@api.post("/workspace/archive/{kind}/{item_id}/reactivate", dependencies=[Depends(admin_only)])
+async def workspace_reactivate(kind: str, item_id: str):
+    return await plan_requests.reactivate(current_user(), current_actor(), kind, item_id)
+
+
+# ---------- workspace members (Pengaturan > Anggota tim) ----------
+
+@api.get("/workspace", dependencies=[Depends(admin_only)])
+async def workspace_overview():
+    """The business, its members and its seats. Admin-only: employees do not manage people."""
+    return await workspace.overview(current_user())
+
+
+@api.patch("/workspace/members/{member_id}", dependencies=[Depends(admin_only)])
+async def workspace_set_member(member_id: str, request: Request):
+    """Deactivate or reactivate a member. Deactivating ends their sessions at once (token_version)."""
+    is_active = (await body_of(request)).get("is_active")
+    if not isinstance(is_active, bool):
+        raise ApiError(400, "Status anggota harus aktif atau tidak aktif")
+    return await workspace.set_member_active(current_user(), member_id, is_active, current_actor())
+
+
+# ---------- invite links (Undang anggota; Pengaturan > Anggota tim) ----------
+
+@api.get("/workspace/invites", dependencies=[Depends(admin_only)])
+async def workspace_invites():
+    """Every invite of this workspace: waiting, joined, expired or cancelled."""
+    return await workspace.list_invites(current_user())
+
+
+@api.post("/workspace/invites", status_code=201, dependencies=[Depends(admin_only)])
+async def workspace_create_invite(request: Request):
+    """Create a one-use invite link. The token is returned once; the database keeps only its hash."""
+    b = await body_of(request)
+    return await workspace.create_invite(current_user(), b.get("email"), b.get("role") or "member", current_actor())
+
+
+@api.post("/workspace/invites/{invite_id}/cancel", dependencies=[Depends(admin_only)])
+async def workspace_cancel_invite(invite_id: str):
+    """Cancel a pending invite; its link stops working at once."""
+    return await workspace.cancel_invite(current_user(), invite_id, current_actor())
+
+
+@public.get("/invites/{token}")
+async def invite_preview(token: str):
+    """What the join page shows before signing in: the business, the role, and whether the link still works."""
+    return await workspace.invite_by_token(token)
+
+
+@public.post("/invites/{token}")
+async def invite_accept(token: str, request: Request):
+    """Join from an invite link: create the invited account, then return its session token."""
+    b = await body_of(request)
+    return await workspace.accept_invite(token, b.get("name"), b.get("password"))
 
 
 # ---------- bots ----------
 
 @api.get("/templates")
 async def templates():
-    return await bots.templates()
+    return await bots.templates(current_user())
 
 
 @api.get("/business-profile")
@@ -335,7 +510,7 @@ async def list_bots():
     return await bots.list_bots(current_user())
 
 
-@api.post("/bots", status_code=201)
+@api.post("/bots", status_code=201, dependencies=[Depends(admin_only)])
 async def create_bot(request: Request):
     return await bots.create_bot(require_admin(), await body_of(request))
 
@@ -345,7 +520,7 @@ async def get_bot(bot_id: str):
     return await bots.get_bot_view(current_user(), bot_id)
 
 
-@api.patch("/bots/{bot_id}")
+@api.patch("/bots/{bot_id}", dependencies=[Depends(admin_only)])
 async def update_bot(bot_id: str, request: Request):
     return await bots.update_bot(require_admin(), bot_id, await body_of(request))
 
@@ -378,7 +553,7 @@ async def apps_catalog(fresh: int = 0):
     return {"categories": [{"id": i, "name": n} for i, n in apps.CATEGORIES], "apps": await apps.catalog(bool(fresh))}
 
 
-@api.post("/apps/{app_id}/connect")
+@api.post("/apps/{app_id}/connect", dependencies=[Depends(admin_only)])
 async def apps_connect(app_id: str):
     return await apps.connect(app_id)
 
@@ -388,7 +563,7 @@ async def apps_status(app_id: str):
     return await apps.status(app_id)
 
 
-@api.post("/apps/{app_id}/disconnect", status_code=204)
+@api.post("/apps/{app_id}/disconnect", status_code=204, dependencies=[Depends(admin_only)])
 async def apps_disconnect(app_id: str):
     await apps.disconnect(app_id)
 
@@ -403,7 +578,7 @@ async def agent_skills(slug: str):
     return {"skills": await apps.agent_skills(current_user(), slug)}
 
 
-@api.put("/agents/{slug}/skills")
+@api.put("/agents/{slug}/skills", dependencies=[Depends(admin_only)])
 async def agent_skill_set(slug: str, request: Request):
     b = await body_of(request)
     return {"skills": await apps.set_skill(require_admin(), slug, b.get("name"), b.get("enabled") is True)}
@@ -421,7 +596,7 @@ async def agent_skill_file_get(slug: str, name: str):
     return await skill_files.get_skill_file(current_user(), slug, name)
 
 
-@api.post("/agents/{slug}/skill-files", status_code=201)
+@api.post("/agents/{slug}/skill-files", status_code=201, dependencies=[Depends(admin_only)])
 async def agent_skill_file_create(slug: str, request: Request):
     ctype = (request.headers.get("content-type") or "").lower()
     if ctype.startswith("multipart/form-data"):
@@ -442,23 +617,23 @@ async def agent_skill_file_create(slug: str, request: Request):
     return await skill_files.create_skill_file(current_user(), slug, body, role=current_role())
 
 
-@api.put("/agents/{slug}/skill-files/{name}")
+@api.put("/agents/{slug}/skill-files/{name}", dependencies=[Depends(admin_only)])
 async def agent_skill_file_update(slug: str, name: str, request: Request):
     return await skill_files.update_skill_file(current_user(), slug, name, await body_of(request), role=current_role())
 
 
-@api.put("/agents/{slug}/skill-files/{name}/enabled")
+@api.put("/agents/{slug}/skill-files/{name}/enabled", dependencies=[Depends(admin_only)])
 async def agent_skill_file_toggle(slug: str, name: str, request: Request):
     b = await body_of(request)
     return await skill_files.set_skill_enabled(current_user(), slug, name, b.get("enabled"), role=current_role())
 
 
-@api.delete("/agents/{slug}/skill-files/{name}", status_code=204)
+@api.delete("/agents/{slug}/skill-files/{name}", status_code=204, dependencies=[Depends(admin_only)])
 async def agent_skill_file_delete(slug: str, name: str):
     await skill_files.delete_skill_file(current_user(), slug, name, role=current_role())
 
 
-@api.post("/agents/{slug}/skill-files/{name}/restore")
+@api.post("/agents/{slug}/skill-files/{name}/restore", dependencies=[Depends(admin_only)])
 async def agent_skill_file_restore(slug: str, name: str, request: Request):
     b = await body_of(request)
     return await skill_files.restore_skill_version(current_user(), slug, name, b.get("version_id", ""), role=current_role())
@@ -469,35 +644,42 @@ async def agent_telegram_status(slug: str):
     return await bot_channels.get_status(current_user(), slug)
 
 
-@api.post("/agents/{slug}/telegram/start")
+@api.post("/agents/{slug}/telegram/start", dependencies=[Depends(admin_only)])
 async def agent_telegram_start(slug: str):
     return await bot_channels.start_pairing(current_user(), slug, role=current_role())
 
 
-@api.post("/agents/{slug}/telegram/token")
+@api.post("/agents/{slug}/telegram/token", dependencies=[Depends(admin_only)])
 async def agent_telegram_token(slug: str, request: Request):
     return await bot_channels.connect_manual_token(current_user(), slug, await body_of(request), role=current_role())
 
 
-@api.put("/agents/{slug}/telegram/allowed")
+@api.put("/agents/{slug}/telegram/allowed", dependencies=[Depends(admin_only)])
 async def agent_telegram_allowed(slug: str, request: Request):
     return await bot_channels.set_allowed_users(current_user(), slug, await body_of(request), role=current_role())
 
 
-@api.delete("/agents/{slug}/telegram", status_code=204)
+@api.delete("/agents/{slug}/telegram", status_code=204, dependencies=[Depends(admin_only)])
 async def agent_telegram_delete(slug: str):
     await bot_channels.disconnect(current_user(), slug, role=current_role())
 
 
-@api.delete("/bots/{bot_id}", status_code=204)
+@api.delete("/bots/{bot_id}", status_code=204, dependencies=[Depends(admin_only)])
 async def delete_bot(bot_id: str):
     await bots.delete_bot(require_admin(), bot_id)
 
 
 async def _owned_session(bot_id: str, sid: str) -> None:
+    """A conversation of this workspace. Employees only reach conversations they started themselves; the owner and
+    admins read every conversation of the business (the chat screen tells employees so)."""
     await bots.get_bot(current_user(), bot_id)
-    if not await db.q1("select 1 as x from chat_sessions where session_id = %s and user_id = %s and bot_id = %s",
-                       sid, current_user(), bot_id):
+    if is_admin():
+        found = await db.q1("select 1 as x from chat_sessions where session_id = %s and user_id = %s and bot_id = %s",
+                            sid, current_user(), bot_id)
+    else:
+        found = await db.q1("select 1 as x from chat_sessions where session_id = %s and user_id = %s and bot_id = %s "
+                            "and created_by = %s", sid, current_user(), bot_id, current_actor())
+    if not found:
         raise ApiError(404, "Sesi tidak ditemukan")
 
 
@@ -518,9 +700,15 @@ async def bot_sessions(bot_id: str):
     if r.status_code != 200:
         raise ApiError(502, "Gagal mengambil riwayat chat")
     data = r.json().get("data", [])
-    await bots.adopt_bot_sessions(current_user(), bot_id, data)
-    owned = {r["session_id"] for r in await db.q(
-        "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
+    if is_admin():  # only the owner's browsing claims not-yet-registered Hermes sessions for the workspace
+        await bots.adopt_bot_sessions(current_user(), bot_id, data)
+    if is_admin():  # the owner reads the whole workspace's history
+        owned = {r["session_id"] for r in await db.q(
+            "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
+    else:  # each person sees their own conversations
+        owned = {r["session_id"] for r in await db.q(
+            "select session_id from chat_sessions where user_id = %s and bot_id = %s and created_by = %s",
+            current_user(), bot_id, current_actor())}
     rows = [s for s in data if s.get("id") in owned and not str(s.get("id") or "").startswith("grup-")]
     rows.sort(key=lambda s: s.get("last_active") or s.get("started_at") or 0, reverse=True)
     return {"object": "list", "data": rows}
@@ -560,13 +748,13 @@ async def bot_memory(bot_id: str):
     return await asyncio.to_thread(memory.snapshot, bot_id)
 
 
-@api.delete("/bots/{bot_id}/memory/{item_id}", status_code=204)
+@api.delete("/bots/{bot_id}/memory/{item_id}", status_code=204, dependencies=[Depends(admin_only)])
 async def delete_memory_item(bot_id: str, item_id: str):
     await bots.get_bot(current_user(), bot_id)
     await asyncio.to_thread(memory.delete_item, bot_id, item_id)
 
 
-@api.delete("/bots/{bot_id}/memory", status_code=204)
+@api.delete("/bots/{bot_id}/memory", status_code=204, dependencies=[Depends(admin_only)])
 async def clear_bot_memory(bot_id: str, request: Request, confirm: bool = False):
     await bots.get_bot(current_user(), bot_id)
     if not confirm:
@@ -595,7 +783,8 @@ async def create_run(bot_id: str, request: Request):
         await _owned_session(bot_id, str(sid))
     else:
         sid = f"web-{uuid.uuid4().hex[:12]}"
-        await db.ex("insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s)", sid, uid, bot_id)
+        await db.ex("insert into chat_sessions (session_id, user_id, bot_id, created_by) values (%s, %s, %s, %s)",
+                    sid, uid, bot_id, current_actor())
     ins = b.get("instructions")  # optional per-run instructions (the frontend's experimental structured mode)
     if ins is not None and (not isinstance(ins, str) or len(ins) > 6000):
         raise ApiError(400, "Instruksi harus berupa teks (maksimal 6000 karakter)")
@@ -617,6 +806,7 @@ async def create_run(bot_id: str, request: Request):
 async def products_search(q: str | None = None, category: str | None = None, max_price: int | None = None,
                           color: str | None = None, size: str | None = None, limit: int = 5):
     """Catalog search: Postgres text search on q plus structured filters. At least one of them is required."""
+    tenancy.require_colorbox(current_user())  # the product catalog is Colorbox's own material
     if not any((q and q.strip(), category, max_price is not None, color, size)):
         raise ApiError(400, "Isi q atau salah satu filter (category, max_price, color, size)")
     if any(v is not None and len(v) > 200 for v in (q, category, color, size)):
@@ -876,7 +1066,7 @@ async def ai_accounts_openrouter_callback(request: Request):
     return RedirectResponse(await ai_accounts.openrouter_callback(dict(request.query_params)), status_code=303)
 
 
-@api.post("/ai-accounts/{provider}")
+@api.post("/ai-accounts/{provider}", dependencies=[Depends(admin_only)])
 async def ai_accounts_connect(provider: str, request: Request):
     return await ai_accounts.save_api_key(current_user(), provider, await body_of(request))
 
@@ -886,7 +1076,7 @@ async def ai_accounts_test(provider: str):
     return await ai_accounts.test_account(current_user(), provider)
 
 
-@api.delete("/ai-accounts/{provider}", status_code=204)
+@api.delete("/ai-accounts/{provider}", status_code=204, dependencies=[Depends(admin_only)])
 async def ai_accounts_delete(provider: str):
     await ai_accounts.disconnect_account(current_user(), provider)
 
@@ -901,14 +1091,9 @@ async def patch_settings(request: Request):
     return await settings.patch(current_user(), await body_of(request))
 
 
-@api.get("/settings/security")
-async def settings_security():
-    return await settings.security(current_user())
-
-
 @api.get("/settings/knowledge")
 async def settings_knowledge():
-    return {"retention_days": settings.RETENTION_DAYS, "docs": settings.knowledge_docs()}
+    return {"retention_days": settings.RETENTION_DAYS, "docs": settings.knowledge_docs(current_user())}
 
 
 # ---------- knowledge base (the user's own files and links) ----------
@@ -918,7 +1103,7 @@ async def kb_items():
     return await kb.list_items(current_user())
 
 
-@api.post("/kb/files", status_code=201)
+@api.post("/kb/files", status_code=201, dependencies=[Depends(admin_only)])
 async def kb_upload(request: Request, file: UploadFile = File(...)):
     if int(request.headers.get("content-length") or 0) > kb.MAX_FILE_BYTES + 1024 * 1024:  # before reading the whole body
         raise ApiError(413, f"Berkas terlalu besar (maksimal {kb.MAX_FILE_BYTES // (1024 * 1024)} MB).")
@@ -926,7 +1111,7 @@ async def kb_upload(request: Request, file: UploadFile = File(...)):
     return await kb.ingest_file(current_user(), file.filename or "", data)
 
 
-@api.post("/kb/links", status_code=201)
+@api.post("/kb/links", status_code=201, dependencies=[Depends(admin_only)])
 async def kb_add_link(request: Request):
     url = (await body_of(request)).get("url")
     if not isinstance(url, str):
@@ -934,7 +1119,7 @@ async def kb_add_link(request: Request):
     return await kb.ingest_url(current_user(), url.strip())
 
 
-@api.delete("/kb/items/{item_id}", status_code=204)
+@api.delete("/kb/items/{item_id}", status_code=204, dependencies=[Depends(admin_only)])
 async def kb_delete(item_id: str):
     await kb.delete_item(current_user(), item_id)
 
@@ -953,7 +1138,7 @@ async def kb_text(item_id: str):
     return await kb.get_text(current_user(), item_id)
 
 
-@api.post("/kb/items/{item_id}/refresh")
+@api.post("/kb/items/{item_id}/refresh", dependencies=[Depends(admin_only)])
 async def kb_refresh(item_id: str):
     return await integrations.refresh_item(current_user(), item_id)
 
@@ -993,7 +1178,7 @@ async def kb_access_check(bot_id: str, item_id: str | None = None, category: str
     }
 
 
-@api.post("/kb/items/{item_id}/category")
+@api.post("/kb/items/{item_id}/category", dependencies=[Depends(admin_only)])
 async def kb_update_category(item_id: str, request: Request):
     """Categorize a KB item (general, finance, cs, marketing, catalog, hr, legal)."""
     body = await body_of(request)
@@ -1052,12 +1237,12 @@ async def notion_connection_status():
     return await apps.status("notion")
 
 
-@api.post("/connections/notion/start")
+@api.post("/connections/notion/start", dependencies=[Depends(admin_only)])
 async def notion_connection_start():
     return await apps.connect("notion")
 
 
-@api.post("/connections/{provider}/start")
+@api.post("/connections/{provider}/start", dependencies=[Depends(admin_only)])
 async def connections_start(provider: str):
     return await connections.start(current_user(), provider)
 
@@ -1100,9 +1285,9 @@ async def conversation_messages(cid: str, before: Optional[str] = None, limit: i
 
 @api.post("/conversations/{cid}/takeover")
 async def conversation_takeover(cid: str):
-    uid = current_user()
-    u = await db.q1("select name from users where id = %s", uid)
-    return await handover.takeover(uid, cid, staff_name=(u or {}).get("name") or "Staf")
+    """A person (admin or employee) takes over a customer chat: the customer is told the staff member's name."""
+    u = await db.q1("select name from users where id = %s", current_actor())
+    return await handover.takeover(current_user(), cid, staff_name=(u or {}).get("name") or "Staf")
 
 
 @api.post("/conversations/{cid}/return")
@@ -1110,7 +1295,7 @@ async def conversation_return(cid: str):
     return await handover.hand_back(current_user(), cid)
 
 
-@api.delete("/connections/{provider}", status_code=204)
+@api.delete("/connections/{provider}", status_code=204, dependencies=[Depends(admin_only)])
 async def connections_disconnect(provider: str):
     await connections.disconnect(current_user(), provider)
 
@@ -1120,12 +1305,12 @@ async def drive_files(q: str = "", page: str | None = None):
     return await integrations.drive_list(current_user(), q, page)
 
 
-@api.post("/connections/gdrive/import")
+@api.post("/connections/gdrive/import", dependencies=[Depends(admin_only)])
 async def drive_import(request: Request):
     return {"items": await integrations.drive_import(current_user(), (await body_of(request)).get("ids"))}
 
 
-@api.post("/connections/gmail/draft", status_code=201)
+@api.post("/connections/gmail/draft", status_code=201, dependencies=[Depends(admin_only)])
 async def gmail_draft(request: Request):
     b = await body_of(request)
     return await integrations.gmail_draft(current_user(), b.get("to"), b.get("subject"), b.get("body"))
@@ -1423,12 +1608,12 @@ async def list_actions(status: str | None = None):
     return await actions.list_actions(current_user(), status)
 
 
-@api.post("/actions/{aid}/approve")
+@api.post("/actions/{aid}/approve", dependencies=[Depends(admin_only)])
 async def approve_action(aid: str):
     return await actions.approve(current_user(), aid)
 
 
-@api.post("/actions/{aid}/reject")
+@api.post("/actions/{aid}/reject", dependencies=[Depends(admin_only)])
 async def reject_action(aid: str):
     return await actions.reject(current_user(), aid)
 
@@ -1441,7 +1626,7 @@ async def export_history():
 
 # ---------- sequences (multi-turn runs that continue on the server) ----------
 
-@api.post("/bots/{bot_id}/sequences", status_code=202)
+@api.post("/bots/{bot_id}/sequences", status_code=202, dependencies=[Depends(admin_only)])
 async def create_sequence(bot_id: str, request: Request):
     return await sequences.create(current_user(), bot_id, await body_of(request))
 
@@ -1456,7 +1641,7 @@ async def get_sequence(sid: str):
     return await sequences.get_view(current_user(), _seq_id(sid))
 
 
-@api.post("/sequences/{sid}/stop")
+@api.post("/sequences/{sid}/stop", dependencies=[Depends(admin_only)])
 async def stop_sequence(sid: str):
     return await sequences.stop(current_user(), _seq_id(sid))
 
@@ -1475,22 +1660,22 @@ async def list_schedules():
     return await scheduler.views(current_user())
 
 
-@api.post("/schedules", status_code=201)
+@api.post("/schedules", status_code=201, dependencies=[Depends(admin_only)])
 async def create_schedule(request: Request):
     return await scheduler.create(current_user(), await body_of(request))
 
 
-@api.post("/schedules/{sid}/pause")
+@api.post("/schedules/{sid}/pause", dependencies=[Depends(admin_only)])
 async def pause_schedule(sid: str):
     return await scheduler.pause(current_user(), _sched_id(sid))
 
 
-@api.post("/schedules/{sid}/resume")
+@api.post("/schedules/{sid}/resume", dependencies=[Depends(admin_only)])
 async def resume_schedule(sid: str):
     return await scheduler.resume(current_user(), _sched_id(sid))
 
 
-@api.delete("/schedules/{sid}", status_code=204)
+@api.delete("/schedules/{sid}", status_code=204, dependencies=[Depends(admin_only)])
 async def delete_schedule(sid: str):
     await scheduler.delete(current_user(), _sched_id(sid))
 
@@ -1506,22 +1691,22 @@ def _sched_id(v: str) -> str:
 
 @api.get("/groups")
 async def list_groups():
-    return await groups.list_groups(current_user())
+    return await groups.list_groups(current_user(), current_actor(), is_admin())
 
 
-@api.post("/groups", status_code=201)
+@api.post("/groups", status_code=201, dependencies=[Depends(admin_only)])
 async def create_group(request: Request):
     b = await body_of(request)
-    return await groups.create_group(current_user(), b.get("name"), b.get("bot_ids"))
+    return await groups.create_group(current_user(), b.get("name"), b.get("bot_ids"), b.get("human_ids"))
 
 
-@api.patch("/groups/{gid}")
+@api.patch("/groups/{gid}", dependencies=[Depends(admin_only)])
 async def update_group(gid: str, request: Request):
     b = await body_of(request)
-    return await groups.update_group(current_user(), _uuid(gid), b.get("name"), b.get("bot_ids"))
+    return await groups.update_group(current_user(), _uuid(gid), b.get("name"), b.get("bot_ids"), b.get("human_ids"))
 
 
-@api.delete("/groups/{gid}", status_code=204)
+@api.delete("/groups/{gid}", status_code=204, dependencies=[Depends(admin_only)])
 async def delete_group(gid: str):
     await groups.delete_group(current_user(), _uuid(gid))
 
@@ -1535,18 +1720,21 @@ def _uuid(v: str) -> str:
 
 @api.get("/groups/{gid}/live")
 async def group_live(gid: str):
-    return await groups.live(current_user(), gid)
+    return await groups.live(current_user(), gid, current_actor(), is_admin())
 
 
 @api.get("/groups/{gid}/messages")
 async def group_messages(gid: str, before: int | None = None, limit: int = 50):
-    return await groups.list_messages(current_user(), _uuid(gid), before, limit)
+    return await groups.list_messages(current_user(), _uuid(gid), before, limit, current_actor(), is_admin())
 
 
 @api.post("/groups/{gid}/messages", status_code=202)
 async def send_group_message(gid: str, request: Request):
+    """Anyone in the group (admin or member) may post: a message names the sender for the room."""
     b = await body_of(request)
-    return await groups.send(current_user(), _uuid(gid), b.get("text"), b.get("mode") or "queue", b.get("kb_items"))
+    actor = await db.q1("select id, name from users where id = %s", current_actor())
+    return await groups.send(current_user(), _uuid(gid), b.get("text"), b.get("mode") or "queue",
+                             b.get("kb_items"), sender=actor)
 
 
 @api.post("/groups/{gid}/messages/{message_id}/steer")
@@ -1576,7 +1764,7 @@ async def revise_plan(gid: str, message_id: int, request: Request):
 
 @api.post("/groups/{gid}/stop")
 async def stop_group(gid: str):
-    return await groups.stop(current_user(), _uuid(gid))
+    return await groups.stop(current_user(), _uuid(gid), current_actor(), is_admin())
 
 
 # ---------- tasks ----------
@@ -1590,7 +1778,7 @@ async def tasks_board(agent: str | None = None, group: str | None = None, q: str
     return await tasks.board(current_user(), agent or None, _uuid(group) if group else None, q, archived)
 
 
-@api.post("/tasks", status_code=201)
+@api.post("/tasks", status_code=201, dependencies=[Depends(admin_only)])
 async def create_task(request: Request):
     return await tasks.create(current_user(), await body_of(request))
 
@@ -1600,7 +1788,7 @@ async def get_task(tid: str):
     return await tasks.detail(current_user(), _task_id(tid))
 
 
-@api.patch("/tasks/{tid}")
+@api.patch("/tasks/{tid}", dependencies=[Depends(admin_only)])
 async def edit_task(tid: str, request: Request):
     return await tasks.edit(current_user(), _task_id(tid), await body_of(request))
 
@@ -1610,7 +1798,7 @@ async def comment_task(tid: str, request: Request):
     return await tasks.comment(current_user(), _task_id(tid), (await body_of(request)).get("text"))
 
 
-@api.post("/tasks/{tid}/{verb}")
+@api.post("/tasks/{tid}/{verb}", dependencies=[Depends(admin_only)])
 async def task_verb(tid: str, verb: str, request: Request):
     return await tasks.do(current_user(), _task_id(tid), verb, await body_of(request))
 
@@ -1684,9 +1872,10 @@ async def thinking(session_id: str | None = None, group_id: str | None = None):
 
 @api.get("/events")
 async def events():
-    # The shared stream carries opaque status events only; handover frames with a customer name go to
-    # this account's own key, so another tenant's browser never receives them.
-    keys = ("*", f"user:{current_user()}")
+    """Live updates for this business. The shared stream carries opaque status events only; conversation frames
+    (group messages, handover with a customer name) go to the workspace's tenant key, which every member of this
+    business subscribes to and no other workspace does. The person's own key carries per-person frames."""
+    keys = tuple(dict.fromkeys(("*", f"user:{current_user()}", f"user:{current_actor()}")))
     q = hub.subscribe_many(*keys)
     return sse_response(_pump(keys, q))
 
@@ -1695,7 +1884,7 @@ async def events():
 async def office():
     uid = current_user()
     gs = []
-    for g in await groups.list_groups(uid):
+    for g in await groups.list_groups(uid, current_actor(), is_admin()):
         msgs = await db.q("select * from (select id, author, bot_id, text, created_at from group_messages "
                           "where group_id = %s order by id desc limit 5) t order by id", g["id"])
         gs.append({**g, "messages": msgs})
@@ -1714,12 +1903,12 @@ async def evaluations_summary():
     return await evaluations.summary(current_user())
 
 
-@api.post("/evaluations", status_code=201)
+@api.post("/evaluations", status_code=201, dependencies=[Depends(admin_only)])
 async def create_evaluation(request: Request):
     return await evaluations.create(current_user(), await body_of(request))
 
 
-@api.patch("/evaluations/{eid}")
+@api.patch("/evaluations/{eid}", dependencies=[Depends(admin_only)])
 async def update_evaluation(eid: str, request: Request):
     return await evaluations.update(current_user(), eid, await body_of(request))
 
@@ -1741,7 +1930,7 @@ async def get_master_template_by_id(role_id: str):
 # `/templates/{code}` is declared after the literal `/templates/master` routes so those keep matching first.
 @api.get("/templates/{code}")
 async def template_detail(code: str):
-    return await bots.template_detail(code)
+    return await bots.template_detail(code, current_user())
 
 
 @api.post("/templates/render")
@@ -1767,7 +1956,7 @@ async def get_bot_permissions_endpoint(bot_id: str):
     return await master_template.get_bot_permissions(bot_id, current_user())
 
 
-@api.patch("/bots/{bot_id}/permissions")
+@api.patch("/bots/{bot_id}/permissions", dependencies=[Depends(admin_only)])
 async def update_bot_permissions_endpoint(bot_id: str, request: Request):
     """Update agent's Model, Provider, Reasoning Effort, and MCP/KB permissions."""
     b = await body_of(request)
@@ -1825,7 +2014,7 @@ async def telegram_status_endpoint():
     return telegram.get_telegram_status()
 
 
-@api.post("/telegram/send")
+@api.post("/telegram/send", dependencies=[Depends(admin_only)])
 async def telegram_send_endpoint(request: Request):
     """Outbound Telegram message dispatcher for agent notifications."""
     b = await body_of(request)
@@ -1838,7 +2027,7 @@ async def telegram_send_endpoint(request: Request):
     return await telegram.send_telegram_message(int(chat_id), text, parse_mode=parse_mode, mock=mock)
 
 
-@api.post("/telegram/simulate")
+@api.post("/telegram/simulate", dependencies=[Depends(admin_only)])
 async def telegram_simulate_endpoint(request: Request):
     """Test endpoint to simulate incoming Telegram message without needing live Telegram credentials."""
     b = await body_of(request)

@@ -7,7 +7,7 @@ from . import config, costs, db, engine
 from .errors import ApiError
 
 DEFAULT_TIER_RULES: dict[str, dict[str, Any]] = {
-    "gratis": {
+    "starter": {
         "max_seats": 2,
         "allowed_model_tiers": ["fast"],
         "storage_quota_bytes": 512 * 1024 * 1024,  # 512 MB
@@ -42,8 +42,8 @@ def classify_model_tier(model_id: str | None) -> str:
 
 def plan_limits(plan: dict[str, Any]) -> dict[str, Any]:
     """Return normalized subscription limits for a plan row (with safe fallbacks before migration)."""
-    pid = str(plan.get("id") or "gratis").lower()
-    defaults = DEFAULT_TIER_RULES.get(pid, DEFAULT_TIER_RULES["gratis"])
+    pid = str(plan.get("id") or "starter").lower()
+    defaults = DEFAULT_TIER_RULES.get(pid, DEFAULT_TIER_RULES["starter"])
     tiers = plan.get("allowed_model_tiers")
     if not isinstance(tiers, (list, tuple)) or not tiers:
         tiers = list(defaults["allowed_model_tiers"])
@@ -140,17 +140,25 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
     }
 
 
+async def workspace_seats(tenant_id: str) -> int:
+    """Active people who work in this tenant's workspace (the owner included), never every account on the server."""
+    ws_id = ((await db.q1("SELECT id FROM workspaces WHERE tenant_user_id = %s", tenant_id)) or {}).get("id")
+    if ws_id:
+        row = await db.q1("SELECT count(*)::int AS n FROM users WHERE workspace_id = %s AND is_active", ws_id)
+    else:  # an installation without the membership row yet: the tenant is the only member
+        row = await db.q1("SELECT count(*)::int AS n FROM users WHERE id = %s AND is_active", tenant_id)
+    return int((row or {}).get("n") or 1)
+
+
 async def subscription_status(user_id: str) -> dict[str, Any]:
     """Complete Subscription Package status payload for BE enforcement and FE indicators."""
     plan = await engine.get_plan(user_id)
     limits = plan_limits(plan)
     nb_row = await db.q1("SELECT count(*)::int AS n FROM bots WHERE user_id = %s AND deleted_at IS NULL", user_id)
     ng_row = await db.q1("SELECT count(*)::int AS n FROM groups WHERE user_id = %s AND deleted_at IS NULL", user_id)
-    seats_row = await db.q1("SELECT count(*)::int AS n FROM users WHERE is_active = true")
-
     bots_used = int((nb_row or {}).get("n") or 0)
     groups_used = int((ng_row or {}).get("n") or 0)
-    seats_used = int((seats_row or {}).get("n") or 1)
+    seats_used = await workspace_seats(user_id)
 
     tokens = await engine.tokens_month(user_id)
     month = await costs.month(user_id, plan.get("monthly_usd"))

@@ -35,7 +35,8 @@ vi.mock('./data', () => ({
 
 vi.mock('./adminMode', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./adminMode')>()
-  return { ...actual, useAdminMode: () => false }
+  // The page is opened by the business owner here; an employee sees the same cards without connect buttons.
+  return { ...actual, useAdminMode: () => true, useIsAdmin: () => true }
 })
 
 // The Instagram/Canva/YouTube/TikTok cards are gated on the backend feature probe (features.ts); this test
