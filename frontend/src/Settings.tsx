@@ -267,6 +267,17 @@ function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
   )
 }
 
+// Plain sizes for owners: "120 MB", "5 GB".
+function fmtBytes(n: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024
+    i++
+  }
+  return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: n < 10 && i > 0 ? 1 : 0 }).format(n)} ${units[i]}`
+}
+
 function Plan() {
   const admin = useAdminMode()
   const { me, loadState } = useData()
@@ -294,10 +305,18 @@ function Plan() {
         <dd>
           <span className="num">{u.bots}</span> dari <span className="num">{me.limits.max_bots}</span>
         </dd>
-        <dt>Tim</dt>
+        <dt>Grup</dt>
         <dd>
           <span className="num">{u.groups}</span> dari <span className="num">{me.limits.max_groups}</span>
         </dd>
+        {u.storage && u.storage.quota_bytes > 0 && (
+          <>
+            <dt>Penyimpanan</dt>
+            <dd>
+              <span className="num">{fmtBytes(u.storage.used_bytes)}</span> dari <span className="num">{fmtBytes(u.storage.quota_bytes)}</span>
+            </dd>
+          </>
+        )}
         <dt>Tugas berjalan bersamaan</dt>
         <dd>
           <span className="num">{u.active_runs}</span> dari <span className="num">{me.limits.max_concurrent_runs}</span>

@@ -388,10 +388,6 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   .skel-sec-note { text-align: right; }
 }
 
-/* AI costs are USD only (the BFF sends no IDR amount or rate). The shared meter names the currency;
-   the task card's own cost does not repeat " USD" after every amount (the card is the owner's, not admin-only). */
-.cost-spent::after { content: " USD"; font-size: 12px; font-weight: 500; color: var(--muted); }
-
 /* Pengaturan > Anggota tim: one list, one form, no cards inside cards. */
 .set-sub {
   margin: 22px 0 8px;
