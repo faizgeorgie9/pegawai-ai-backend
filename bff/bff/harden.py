@@ -25,7 +25,8 @@ from ruamel.yaml import YAML
 from . import bridge, config, hermes
 
 DENY = {"terminal", "file", "code_execution", "browser", "computer_use", "cronjob", "delegation"}
-ALLOW = {"clarify"}  # added to api_server when missing
+ALLOW = {"clarify", "tts"}  # added to api_server when missing; tts uses free edge-tts fallback
+DEFAULT_TTS_PROVIDER = "edge"
 BUILTIN = ["bimo", "meda", "raka", "bram", "vina", "siti", "hendra", "rian", "diana", "budi"]
 
 
@@ -143,6 +144,13 @@ def harden(slug: str) -> bool:
         changed = True
     if data["approvals"].get("mode") != "manual":
         data["approvals"]["mode"] = "manual"
+        changed = True
+    tts_cfg = data.get("tts")
+    if not isinstance(tts_cfg, dict):
+        data["tts"] = {"provider": DEFAULT_TTS_PROVIDER}
+        changed = True
+    elif not str(tts_cfg.get("provider") or "").strip():
+        tts_cfg["provider"] = DEFAULT_TTS_PROVIDER
         changed = True
     if changed:
         backup = path.with_name(f"config.yaml.bak-{date.today():%Y%m%d}")
