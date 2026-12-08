@@ -10,7 +10,7 @@ import subprocess
 import time
 import unicodedata
 
-from . import ai_accounts, config, db, engine, groups, harden, hermes, package_data, packages, settings
+from . import ai_accounts, config, db, engine, groups, harden, hermes, package_data, packages, settings, subscription
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -388,6 +388,8 @@ async def update_bot(user_id: str, bot_id: str, body: dict) -> dict:
         # label in the app while the agent kept its role text. Say so instead of silently dropping it.
         raise ApiError(400, "Pegawai dari paket memakai peran bawaannya. Ubah nama, peran, tim, atau warnanya saja.")
     if "model" in ch:
+        if ch["model"]:
+            subscription.check_model_tier(await engine.get_plan(user_id), ch["model"])
         await settings.check_model(user_id, ch["model"], ch["provider"], bot_id=bot_id)
     new = {**b, **ch}
     if "persona" in ch:
