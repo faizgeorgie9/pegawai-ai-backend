@@ -143,3 +143,142 @@ async def test_group_turn_grounds_each_bot_with_its_own_kb_permissions(db):
     finally:
         engine.start_run, engine.wait_done = real_start, real_wait
     assert "7.500.000" not in seen["diana"] and "7.500.000" not in seen["rian"] and "7.500.000" not in seen["budi"]
+
+
+# ---------- who answers: a group that holds a colleague ----------
+
+async def _person(db, uid, name="Pemilik"):
+    await db.ex("insert into users (id, name, plan_id) values (%s, %s, 'pro') on conflict (id) do nothing", uid, name)
+
+
+async def _group_with_colleague(db, owner, colleague):
+    gid = await make_group(db, owner)
+    await _person(db, colleague, "Bimo")
+    await db.ex("insert into group_human_members (group_id, user_id) values (%s, %s)", gid, colleague)
+    return gid
+
+
+def _silent_engine():
+    """start_run/wait_done that never reach Hermes: every bot decides it has nothing to add."""
+    async def start(user_id, bot_id, session_id, text, kind, group_id, ins):
+        return {"id": f"run-{bot_id}"}
+
+    async def silent(_run_id):
+        return {"status": "completed", "output": "[SILENT]", "total_tokens": 1, "error": None}
+
+    return start, silent
+
+
+@with_db
+async def test_a_group_holding_a_colleague_answers_only_when_a_message_names_a_bot(db):
+    """One human member is enough (the owner is not stored): no bot turn until a bot is named, whoever posts."""
+    me, bimo = (f"u-{uuid.uuid4().hex[:8]}" for _ in range(2))
+    await _person(db, me)
+    gid = await _group_with_colleague(db, me, bimo)
+    asked = []
+
+    async def turn(_gid, _st, bot, _g, _mems, mention_only=False):
+        asked.append((bot["bot_id"], mention_only))
+        return None
+
+    real_turn = groups._turn
+    groups._turn = turn
+    try:
+        for sender in (me, bimo):  # the owner and the colleague: "Halo" is for the room, not a job for the AI
+            await groups._loop_body(gid, groups.SendState("s", me), [(1, "Halo")])
+        assert asked == []
+        await groups._loop_body(gid, groups.SendState("s", me), [(2, "@Rian tolong buat caption")])
+    finally:
+        groups._turn = real_turn
+    assert asked == [("rian", True)]  # only the bot named, and it knows to answer only what it is asked
+
+
+@with_db
+async def test_send_waits_for_a_bot_name_whichever_person_posts(db):
+    me, bimo = (f"u-{uuid.uuid4().hex[:8]}" for _ in range(2))
+    await _person(db, me)
+    gid = await _group_with_colleague(db, me, bimo)
+    started = []
+
+    async def quota(_uid):
+        return None
+
+    def start(*args, **kwargs):
+        started.append(args)
+
+    real_start, real_quota = groups._start_loop, engine.check_quota
+    groups._start_loop, engine.check_quota = start, quota
+    try:
+        for sender, name in ((me, "Pemilik"), (bimo, "Bimo")):
+            plain = await groups.send(me, gid, "Rapat besok jam 9 ya", "queue", sender={"id": sender, "name": name})
+            assert plain["waiting_for_mention"] is True and started == []
+        named = await groups.send(me, gid, "@Rian buat caption", "queue", sender={"id": bimo, "name": "Bimo"})
+    finally:
+        groups._start_loop, engine.check_quota = real_start, real_quota
+    assert named.get("waiting_for_mention") is None and len(started) == 1
+
+
+@with_db
+async def test_ai_only_group_answers_every_message_as_before(db):
+    me = f"u-{uuid.uuid4().hex[:8]}"
+    await _person(db, me)
+    gid = await make_group(db, me)  # no human members: the owner's own AI team
+    asked = []
+
+    async def turn(_gid, _st, bot, _g, _mems, mention_only=False):
+        asked.append((bot["bot_id"], mention_only))
+        return None
+
+    real_turn = groups._turn
+    groups._turn = turn
+    try:
+        await groups._loop_body(gid, groups.SendState("s", me), [(1, "Halo")])
+    finally:
+        groups._turn = real_turn
+    assert asked == [("diana", False), ("rian", False), ("budi", False)]
+
+
+@with_db
+async def test_a_silent_bot_in_an_ai_only_group_never_shows_typing(db):
+    """Vino's "mengetik" that ends in nothing: a bot in a group of AI employees only shows up when it writes."""
+    me = f"u-{uuid.uuid4().hex[:8]}"
+    await _person(db, me)
+    gid = await make_group(db, me)
+    start, silent = _silent_engine()
+    real_start, real_wait = engine.start_run, engine.wait_done
+    engine.start_run, engine.wait_done = start, silent
+    q = engine.hub.subscribe(f"user:{me}")
+    st = groups.SendState(str(uuid.uuid4()), me)
+    mid = (await groups.post(gid, "user", "Halo", sender={"id": me, "name": "Pemilik"}))["id"]
+    try:
+        await groups._loop_body(gid, st, [(mid, "Halo")])
+        frames = _drain(q)
+    finally:
+        engine.hub.unsubscribe(f"user:{me}", q)
+        engine.start_run, engine.wait_done = real_start, real_wait
+    typing = [d for t, d in frames if t == "group_typing"]
+    assert not [d for d in typing if d["on"]], "a bot that stays silent must not show mengetik"
+    assert st.turn_bot is None  # nothing is left on screen as typing
+    assert not await db.q1("select 1 from group_messages where group_id = %s and author = 'bot'", gid)
+
+
+@with_db
+async def test_a_mentioned_bot_that_stays_silent_clears_its_typing(db):
+    me, bimo = (f"u-{uuid.uuid4().hex[:8]}" for _ in range(2))
+    await _person(db, me)
+    gid = await _group_with_colleague(db, me, bimo)
+    start, silent = _silent_engine()
+    real_start, real_wait = engine.start_run, engine.wait_done
+    engine.start_run, engine.wait_done = start, silent
+    q = engine.hub.subscribe(f"user:{me}")
+    st = groups.SendState(str(uuid.uuid4()), me)
+    mid = (await groups.post(gid, "user", "@Rian halo", sender={"id": bimo, "name": "Bimo"}))["id"]
+    try:
+        await groups._loop_body(gid, st, [(mid, "@Rian halo")])
+        frames = _drain(q)
+    finally:
+        engine.hub.unsubscribe(f"user:{me}", q)
+        engine.start_run, engine.wait_done = real_start, real_wait
+    typing = [d for t, d in frames if t == "group_typing"]
+    assert [d["on"] for d in typing] == [True, True, False] and typing[-1]["bot_id"] == "rian"
+    assert st.turn_bot is None

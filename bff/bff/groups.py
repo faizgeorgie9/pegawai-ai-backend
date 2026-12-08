@@ -13,6 +13,8 @@ from .errors import ApiError
 MAX_ROUNDS = 3
 MAX_BOT_MESSAGES = 10
 SILENT = "[SILENT]"
+# An archived group is kept (history, settings) but not working until the workspace activates it again.
+ARCHIVED_GROUP = "Grup ini sedang diarsipkan. Aktifkan lagi dari Pengaturan > Paket."
 
 
 @dataclass
@@ -32,21 +34,52 @@ ACTIVE: dict[str, SendState] = {}  # group id -> running send
 
 # ---------- groups CRUD ----------
 
-async def get_group(user_id: str, gid: str) -> dict:
+async def get_group(user_id: str, gid: str, viewer_id: str | None = None, admin: bool = True) -> dict:
+    """One group of this workspace. `viewer_id` + `admin=False` is the employee rule: a group they do not belong to
+    does not exist for them (404, like any other foreign row). Internal callers (scheduler, tasks) pass neither."""
     g = await db.q1("select * from groups where id = %s and user_id = %s and deleted_at is null", gid, user_id)
     if not g:
+        raise ApiError(404, "Grup tidak ditemukan")
+    if not admin and viewer_id and not await db.q1(
+            "select 1 as x from group_human_members where group_id = %s and user_id = %s", gid, viewer_id):
         raise ApiError(404, "Grup tidak ditemukan")
     return g
 
 
 async def members(gid: str) -> list[dict]:
+    """The AI employees in a group. An archived (or deleted) employee is kept in its group row but never takes a turn."""
     return await db.q("select gm.bot_id, gm.position, b.name, b.role, b.team, b.color from group_members gm "
-                      "join bots b on b.id = gm.bot_id where gm.group_id = %s order by gm.position", gid)
+                      "join bots b on b.id = gm.bot_id where gm.group_id = %s "
+                      "and b.deleted_at is null and b.archived_at is null order by gm.position", gid)
+
+
+def ensure_active(g: dict) -> dict:
+    """A live action (send, schedule, new turn) refuses an archived group; reading its history stays possible."""
+    if g.get("archived_at"):
+        raise ApiError(409, ARCHIVED_GROUP)
+    return g
+
+
+async def human_members(gid: str) -> list[dict]:
+    """The people in a group, with the name their message shows."""
+    return await db.q("select h.user_id as id, u.name, u.role from group_human_members h "
+                      "join users u on u.id = h.user_id where h.group_id = %s and u.is_active order by u.name", gid)
+
+
+def _mention_only(humans: list[dict]) -> bool:
+    """The one rule for "the AI employees answer only when named": a group that holds a colleague.
+    The owner and admins see every group without being stored as members, so any human row makes the room a
+    conversation between people — the rule applies to every poster, the owner included."""
+    return bool(humans)
 
 
 async def group_view(g: dict) -> dict:
+    gid = str(g["id"])
+    humans = await human_members(gid)
     return {"id": g["id"], "name": g["name"], "created_at": g["created_at"],
-            "members": await members(str(g["id"])), "running": str(g["id"]) in ACTIVE}
+            "members": await members(gid), "humans": humans,
+            "mention_only": _mention_only(humans),
+            "running": gid in ACTIVE}
 
 
 async def _check_members(user_id: str, bot_ids) -> list[str]:
@@ -55,9 +88,13 @@ async def _check_members(user_id: str, bot_ids) -> list[str]:
     ids = list(dict.fromkeys(bot_ids))
     if not 2 <= len(ids) <= 6:
         raise ApiError(400, "Grup harus punya 2 sampai 6 anggota")
-    found = await db.q("select id from bots where user_id = %s and deleted_at is null and id = any(%s)", user_id, ids)
-    if len(found) != len(ids):
+    rows = await db.q("select id, archived_at from bots where user_id = %s and deleted_at is null and id = any(%s)",
+                      user_id, ids)
+    found = {r["id"] for r in rows}
+    if found != set(ids):
         raise ApiError(400, "Ada anggota yang tidak ditemukan")
+    if any(r.get("archived_at") for r in rows):
+        raise ApiError(409, engine.ARCHIVED_BOT)
     return ids
 
 
@@ -67,6 +104,32 @@ def _check_name(name) -> str:
     return name.strip()
 
 
+async def _check_humans(user_id: str, user_ids) -> list[str]:
+    """People a group may contain: active members of this workspace (never another business's account)."""
+    if user_ids is None:
+        return []
+    if not isinstance(user_ids, list) or not all(isinstance(u, str) for u in user_ids):
+        raise ApiError(400, "Daftar anggota tidak valid")
+    ids = list(dict.fromkeys(user_ids))
+    if not ids:
+        return []
+    w = await db.q1("select id from workspaces where tenant_user_id = %s", user_id)
+    if not w:
+        raise ApiError(409, "Ruang kerja belum siap. Muat ulang halaman lalu coba lagi.")
+    found = await db.q("select id from users where workspace_id = %s and is_active and id = any(%s)", w["id"], ids)
+    if len(found) != len(ids):
+        raise ApiError(400, "Ada anggota yang tidak ditemukan")
+    return ids
+
+
+async def _set_humans(gid: str, ids: list[str]) -> None:
+    await db.ex("delete from group_human_members where group_id = %s and user_id <> all(%s)",
+                gid, ids or [""])
+    for uid in ids:
+        await db.ex("insert into group_human_members (group_id, user_id) values (%s, %s) on conflict do nothing",
+                    gid, uid)
+
+
 async def _set_members(gid: str, ids: list[str]) -> None:
     await db.ex("delete from group_members where group_id = %s and bot_id <> all(%s)", gid, ids)
     for pos, b in enumerate(ids):
@@ -74,24 +137,29 @@ async def _set_members(gid: str, ids: list[str]) -> None:
                     "on conflict (group_id, bot_id) do update set position = excluded.position", gid, b, pos)
 
 
-async def create_group(user_id: str, name, bot_ids) -> dict:
+async def create_group(user_id: str, name, bot_ids, human_ids=None) -> dict:
     name, ids = _check_name(name), await _check_members(user_id, bot_ids)
+    humans = await _check_humans(user_id, human_ids)
     plan = await engine.get_plan(user_id)
-    n = (await db.q1("select count(*)::int as n from groups where user_id = %s and deleted_at is null", user_id))["n"]
+    n = (await db.q1("select count(*)::int as n from groups where user_id = %s and deleted_at is null "
+                     "and archived_at is null", user_id))["n"]
     if n >= plan["max_groups"]:
         raise ApiError(402, "Batas jumlah grup di paket Anda tercapai. Hapus grup yang tidak dipakai, atau hubungi tim AITopTrends untuk menaikkan paket.", upgrade=True)
     gid = str(uuid.uuid4())
     await db.ex("insert into groups (id, user_id, name) values (%s, %s, %s)", gid, user_id, name)
     await _set_members(gid, ids)
+    await _set_humans(gid, humans)
     return await group_view(await get_group(user_id, gid))
 
 
-async def update_group(user_id: str, gid: str, name, bot_ids) -> dict:
-    g = await get_group(user_id, gid)
+async def update_group(user_id: str, gid: str, name, bot_ids, human_ids=None) -> dict:
+    await get_group(user_id, gid)
     if name is not None:
         await db.ex("update groups set name = %s where id = %s", _check_name(name), gid)
     if bot_ids is not None:
         await _set_members(gid, await _check_members(user_id, bot_ids))
+    if human_ids is not None:
+        await _set_humans(gid, await _check_humans(user_id, human_ids))
     return await group_view(await get_group(user_id, gid))
 
 
@@ -102,15 +170,24 @@ async def delete_group(user_id: str, gid: str) -> None:
     await db.ex("update groups set deleted_at = now() where id = %s", gid)
 
 
-async def list_groups(user_id: str) -> list[dict]:
-    rows = await db.q("select * from groups where user_id = %s and deleted_at is null order by created_at", user_id)
+async def list_groups(user_id: str, viewer_id: str | None = None, admin: bool = True) -> list[dict]:
+    """The workspace's groups. An employee sees the groups they belong to; the owner and admins see all."""
+    if admin or not viewer_id:
+        rows = await db.q("select * from groups where user_id = %s and deleted_at is null and archived_at is null "
+                          "order by created_at", user_id)
+    else:
+        rows = await db.q("select * from groups g where g.user_id = %s and g.deleted_at is null and g.archived_at is null "
+                          "and exists (select 1 from group_human_members h where h.group_id = g.id and h.user_id = %s) "
+                          "order by g.created_at", user_id, viewer_id)
     return [await group_view(g) for g in rows]
 
 
-async def list_messages(user_id: str, gid: str, before: int | None, limit: int) -> list[dict]:
-    await get_group(user_id, gid)
+async def list_messages(user_id: str, gid: str, before: int | None, limit: int,
+                        viewer_id: str | None = None, admin: bool = True) -> list[dict]:
+    await get_group(user_id, gid, viewer_id, admin)
     limit = max(1, min(limit, 200))
-    rows = await db.q("select * from (select id, group_id, author, bot_id, text, run_id, created_at from group_messages "
+    rows = await db.q("select * from (select id, group_id, author, bot_id, text, run_id, created_at, sender_id, "
+                      "sender_name from group_messages "
                       "where group_id = %s and (%s::bigint is null or id < %s) order by id desc limit %s) t order by id",
                       gid, before, before, limit)
     return await with_tasks(await with_plans(rows))
@@ -161,10 +238,14 @@ async def remove_bot_from_groups(bot_id: str) -> None:
 # ---------- messages ----------
 
 async def post(gid: str, author: str, text: str, bot_id: str | None = None, run_id=None, send_id=None,
-               kb_items: list[str] | None = None) -> dict:
-    row = await db.q1("insert into group_messages (group_id, author, bot_id, text, run_id, send_id, kb_items) "
-                      "values (%s, %s, %s, %s, %s, %s, %s) returning id, group_id, author, bot_id, text, run_id, created_at",
-                      gid, author, bot_id, text, run_id, send_id, kb_items or None)
+               kb_items: list[str] | None = None, sender: dict | None = None) -> dict:
+    """Append one message. `sender` ({id, name}) is the person behind a human message, so the group shows who wrote it."""
+    sender = sender or {}
+    row = await db.q1("insert into group_messages (group_id, author, bot_id, text, run_id, send_id, kb_items, sender_id, sender_name) "
+                      "values (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                      "returning id, group_id, author, bot_id, text, run_id, created_at, sender_id, sender_name",
+                      gid, author, bot_id, text, run_id, send_id, kb_items or None,
+                      sender.get("id"), sender.get("name"))
     row = (await with_plans([row]))[0]
     if "plan" in row:  # a valid plan becomes a task waiting for approval (Papan Tugas)
         from . import tasks  # lazy: tasks imports groups
@@ -183,9 +264,9 @@ def _typing(uid: str, gid: str, bot_id: str, on: bool, **extra) -> None:
     hub.publish(f"user:{uid}", "group_typing", {"group_id": gid, "bot_id": bot_id, "on": on, **extra})
 
 
-async def live(user_id: str, gid: str) -> dict:
+async def live(user_id: str, gid: str, viewer_id: str | None = None, admin: bool = True) -> dict:
     """The turn on screen right now, so a reloaded page can follow it: its run stream carries text and steps."""
-    await get_group(user_id, gid)
+    await get_group(user_id, gid, viewer_id, admin)
     st = ACTIVE.get(gid)
     if not st or not st.turn_bot:
         return {"turn": None}
@@ -198,22 +279,29 @@ def _group_event(uid: str, gid: str, status: str) -> None:
 
 # ---------- send ----------
 
-async def send(user_id: str, gid: str, text, mode: str, kb_items=None) -> dict:
-    g = await get_group(user_id, gid)
+async def send(user_id: str, gid: str, text, mode: str, kb_items=None, sender: dict | None = None) -> dict:
+    """A person posts in a group. In a group that holds a colleague, the AI employees answer only when the
+    message names one — whoever posts, the owner included. A group of the AI employees alone behaves as it always has."""
+    g = ensure_active(await get_group(user_id, gid))
     if not isinstance(text, str) or not 1 <= len(text.strip()) <= 4000:
         raise ApiError(400, "Pesan wajib diisi (maksimal 4000 karakter)")
     if mode not in ("queue", "steer"):
         raise ApiError(400, "Mode harus queue atau steer")
-    if len(await members(gid)) < 2:
+    mems = await members(gid)
+    if len(mems) < 2:
         raise ApiError(409, "Grup ini belum punya cukup anggota")
     text = text.strip()
+    restricted = _mention_only(await human_members(gid))
     if gid not in ACTIVE:
         await engine.check_quota(user_id)  # refuse up front, with the upgrade hint
     attached = await kb.owned_ids(user_id, kb_items)
     saved = await kb.save_links(user_id, text)  # links the message asks to save are ingested before the bots read it
-    msg = await post(gid, "user", text, kb_items=attached)
+    msg = await post(gid, "user", text, kb_items=attached, sender=sender)
     if saved:  # a system line: the user sees the result inline and the bots read it as context (see _turn)
-        await post(gid, "system", kb.saved_note(saved))
+        await post(gid, "system", kb.saved_note(saved), sender=None)
+    if restricted and not _mentioned(text, mems):
+        # A room with colleagues: the message is for them, not a job for the AI employees.
+        return {"message": msg, "queued": False, "waiting_for_mention": True}
     st = ACTIVE.get(gid)
     if st is None:
         _start_loop(user_id, gid, [(msg["id"], text)])
@@ -278,8 +366,8 @@ def _start_loop(user_id: str, gid: str, msgs: list[tuple[int, str]]) -> None:
     st.task = asyncio.create_task(_run_loop(gid, st, msgs))
 
 
-async def stop(user_id: str, gid: str) -> dict:
-    await get_group(user_id, gid)
+async def stop(user_id: str, gid: str, viewer_id: str | None = None, admin: bool = True) -> dict:
+    await get_group(user_id, gid, viewer_id, admin)
     st = ACTIVE.get(gid)
     await db.ex("delete from group_sends where group_id = %s and status = 'queued'", gid)
     if st:
@@ -292,12 +380,14 @@ async def stop(user_id: str, gid: str) -> dict:
     return {"stopping": bool(st)}
 
 
-def _instructions(group_name: str, mems: list[dict], today: str | None = None) -> str:
+def _instructions(group_name: str, mems: list[dict], today: str | None = None, mention_only: bool = False) -> str:
     roster = "; ".join(f"{m['name']} ({m['role']})" for m in mems)
     return (f"Kamu sedang berdiskusi di grup \"{group_name}\". Anggota grup: {roster}.\n"
             + (f"Hari ini: {today}.\n" if today else "") +
             "Balas singkat sesuai peranmu.\n"
-            f"Jika tidak ada yang perlu kamu tambahkan, balas persis {SILENT}.\n"
+            + ("Grup ini juga berisi rekan kerja manusia; balas hanya karena permintaan yang menyebut namamu.\n"
+               if mention_only else "")
+            + f"Jika tidak ada yang perlu kamu tambahkan, balas persis {SILENT}.\n"
             "Sebut @nama untuk meminta anggota lain.\n"
             "Jangan mengulang pesan anggota lain.\n"
             "Jika diminta menyusun rencana konten beberapa hari: tulis satu ringkasan singkat, lalu akhiri pesanmu dengan satu blok ```json "
@@ -307,19 +397,28 @@ def _instructions(group_name: str, mems: list[dict], today: str | None = None) -
 
 
 def _mentioned(text: str, mems: list[dict]) -> set[str]:
+    """Bots named with @: by display name ("@Rian", "@Budi Santoso") or by slug ("@rian"), case-insensitive."""
     tokens = {t.lower() for t in re.findall(r"@(\w+)", text)}
-    return {m["bot_id"] for m in mems if m["bot_id"] in tokens or m["name"].split()[0].lower() in tokens}
+    low = (text or "").lower()
+    out = set()
+    for m in mems:
+        name = (m.get("name") or "").strip().lower()
+        if m["bot_id"] in tokens or (name and name.split()[0] in tokens) or (name and f"@{name}" in low):
+            out.add(m["bot_id"])
+    return out
 
 
-async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict]) -> dict | None:
+async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict], mention_only: bool = False) -> dict | None:
     """One bot turn. Returns the finished run row, or None when the bot had nothing new to read."""
     cur = await db.q1("select last_message_id from group_cursors where group_id = %s and bot_id = %s", gid, bot["bot_id"])
-    new = await db.q("select gm.id, gm.author, gm.bot_id, gm.text, gm.kb_items, b.name, b.role from group_messages gm "
-                     "left join bots b on b.id = gm.bot_id where gm.group_id = %s and gm.id > %s order by gm.id",
+    new = await db.q("select gm.id, gm.author, gm.bot_id, gm.text, gm.kb_items, gm.sender_name, b.name, b.role "
+                     "from group_messages gm left join bots b on b.id = gm.bot_id "
+                     "where gm.group_id = %s and gm.id > %s order by gm.id",
                      gid, cur["last_message_id"] if cur else 0)
     if not new:
         return None
-    lines = [f"User: {m['text']}" if m["author"] == "user" else f"{m['name']} ({m['role']}): {m['text']}"
+    lines = [(f"{m.get('sender_name') or 'User'} (pengguna): {m['text']}" if m["author"] == "user"
+              else f"{m['name']} ({m['role']}): {m['text']}")
              for m in new if m["author"] != "system" and m["bot_id"] != bot["bot_id"]]
     lines += [f"Sistem: {m['text']}" for m in new if m["author"] == "system" and m["text"].startswith("Knowledge Base:")]
     await db.ex("insert into group_cursors (group_id, bot_id, last_message_id) values (%s, %s, %s) "
@@ -330,8 +429,12 @@ async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict]) -
     tz = ZoneInfo((await settings.get(st.user_id))["timezone"])
     today = datetime.now(tz).date().isoformat()
     st.turn_bot = bot["bot_id"]
-    _typing(st.user_id, gid, bot["bot_id"], True, phase="thinking")
-    ins = _instructions(g["name"], mems, today)
+    if mention_only:
+        # A bot that was asked by name may show "berpikir" straight away. In a group of AI employees only,
+        # nothing is shown until a bot really writes (engine publishes the first words, run id included):
+        # a bot that ends up staying silent never leaves a typing bubble behind.
+        _typing(st.user_id, gid, bot["bot_id"], True, phase="thinking")
+    ins = _instructions(g["name"], mems, today, mention_only)
     user_text = "\n".join(m["text"] for m in new if m["author"] == "user")
     block = await kb.retrieve(st.user_id, user_text, [str(i) for m in new for i in m["kb_items"] or []], [],
                               bot_id=bot["bot_id"])
@@ -341,8 +444,8 @@ async def _turn(gid: str, st: SendState, bot: dict, g: dict, mems: list[dict]) -
         run = await engine.start_run(st.user_id, bot["bot_id"], f"grup-{gid}-{bot['bot_id']}", "\n".join(lines),
                                      "group", gid, ins)
         st.run_id, st.bot = str(run["id"]), bot["bot_id"]
-        # the client follows the run's own stream (text, steps) from here: `on` is sent again, now with the run id
-        _typing(st.user_id, gid, bot["bot_id"], True, phase="thinking", run_id=st.run_id)
+        if mention_only:  # the client follows the run's own stream (text, steps): the bubble gets the run it watches
+            _typing(st.user_id, gid, bot["bot_id"], True, phase="thinking", run_id=st.run_id)
         return await engine.wait_done(st.run_id)
     except BaseException:
         _turn_over(gid, st, bot["bot_id"])
@@ -392,10 +495,12 @@ async def _loop_body(gid: str, st: SendState, msgs: list[tuple[int, str]]) -> st
     """Rounds of bot turns. Returns the system message to post when a cap stopped the discussion."""
     g = await db.q1("select * from groups where id = %s", gid)
     mems = await members(gid)
+    # A room with colleagues (any human member): only a bot the message names answers, whoever posted.
+    mention_only = _mention_only(await human_members(gid))
     budget = (await engine.get_plan(st.user_id))["group_send_token_budget"]  # None = no limit
     by_id = {m["bot_id"]: m for m in mems}
     ment = set().union(*(_mentioned(t, mems) for _, t in msgs))
-    responders = [m for m in mems if m["bot_id"] in ment] or list(mems)
+    responders = [m for m in mems if m["bot_id"] in ment] or ([] if mention_only else list(mems))
     posted = tokens = 0
     for rnd in range(1, MAX_ROUNDS + 1):
         round_msgs: list[tuple[str, str]] = []  # (bot_id, text) in order
@@ -404,7 +509,7 @@ async def _loop_body(gid: str, st: SendState, msgs: list[tuple[int, str]]) -> st
                 return None
             if posted >= MAX_BOT_MESSAGES:
                 return f"Diskusi berhenti: batas {MAX_BOT_MESSAGES} pesan bot tercapai."
-            row = await _turn(gid, st, bot, g, mems)
+            row = await _turn(gid, st, bot, g, mems, mention_only)
             if row is None:
                 continue
             try:

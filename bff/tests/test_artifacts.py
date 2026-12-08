@@ -443,6 +443,9 @@ async def test_artifact_routes_isolation_range_and_public_token(art_env):
             "telegram": True,
             "skill_files": True,
             "social": True,
+            "workspace": True,
+            "contact_email": config.CONTACT_EMAIL,
+            "usd_to_idr": config.USD_TO_IDR,
         }
 
         # Owner lists artifacts (bot_id, session_id, type filters + OutputPage contract) & GET /api/runs/{rid}

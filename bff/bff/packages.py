@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from . import config, package_data, package_labels
+from . import config, package_data, package_labels, workspace
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -28,7 +28,6 @@ _BOLD_HEADING = re.compile(r"^\*\*(.+?)\*\*\s*$")
 _NEUTRAL = "belum diisi"
 _ENV_NEUTRAL = "menu sambung akun"
 SKILL_CATEGORY = "bawaan"  # folder under the profile skills dir; kept apart from `khusus`
-_ADMIN_ROLE = re.compile(r"^(owner|admin|super_?admin)$", re.I)
 
 # Tool entries that map onto a Hermes toolset this platform can switch on for the profile.
 TOOLSET_FOR_TOOL = {
@@ -333,6 +332,34 @@ def _tools(pkg: Package) -> tuple[list[str], list[str]]:
     return supported, unavailable
 
 
+_VAR_SHORT = {
+    "brand_name": "nama usaha", "brand_links": "tautan usaha", "target_audience": "pelanggan utama",
+    "tone_preference": "gaya bicara", "jam_operasional": "jam operasional", "kontak_eskalasi": "kontak eskalasi",
+    "industry": "bidang usaha", "business_description": "tentang usaha", "bahasa_utama": "bahasa utama",
+    "tim_pegawai_ai_aktif": "tim Anda", "kode_instance": "kode pegawai", "cakupan_instance": "seluruh usaha",
+}
+
+
+def _plain_role_default(text: str) -> str:
+    """The owner-facing hint for a role field: a `{{var}}` reference becomes the field's name.
+
+    The raw default stays in `pkg.fields`/`role_defaults()` because rendering resolves it against the
+    saved profile; this copy is what `/templates` serves, so no UI can print braces at the owner.
+    """
+
+    def word(key: str) -> str:
+        key = key.strip()
+        return _VAR_SHORT.get(key) or key.replace("_", " ")
+
+    if not isinstance(text, str) or "{{" not in text:
+        return text or ""
+    whole = _VAR.fullmatch(text.strip())
+    if whole:
+        return f"Otomatis mengikuti {word(whole.group(1))}"
+    plain = _VAR.sub(lambda m: word(m.group(1)), text)
+    return plain.replace("{{", "").replace("}}", "").replace("`", "").strip()
+
+
 def template_view(pkg: Package) -> dict:
     _supported, unavailable = _tools(pkg)
     return {
@@ -342,7 +369,7 @@ def template_view(pkg: Package) -> dict:
         "division": {"id": pkg.division_id, "name": pkg.division_name},
         "title": pkg.title, "summary": pkg.summary,
         "skills": [{"name": s.name, "title": s.title, "description": s.description} for s in pkg.skills],
-        "fields": [dict(f) for f in pkg.fields],
+        "fields": [{**f, "default": _plain_role_default(f["default"])} for f in pkg.fields],
         "channels": _channels(pkg),
         "schedules": _schedules(pkg),
         "approvals": [package_labels.approval_text(a) for a in pkg.config.get("approval_required_actions") or []],
@@ -400,7 +427,15 @@ def _clean_business_values(values) -> dict[str, str]:
 
 
 def _complete(values: dict[str, str]) -> bool:
+    """Only "Nama usaha" blocks a package hire: the rest of the profile may be filled later."""
     return all((values.get(f["key"]) or "").strip() for f in package_data.BUSINESS_FIELDS if f["required"])
+
+
+async def _owner_email(user_id: str) -> str:
+    from . import db
+
+    row = await db.q1("select email from users where id = %s", user_id)
+    return ((row or {}).get("email") or "").strip()
 
 
 async def business_profile(user_id: str) -> dict:
@@ -409,13 +444,17 @@ async def business_profile(user_id: str) -> dict:
     row = await db.q1("select values from business_profiles where user_id = %s", user_id)
     saved = (row or {}).get("values") or {}
     values = {**business_defaults(), **{k: v for k, v in saved.items() if isinstance(v, str)}}
+    # An employee that must reach the owner gets the account email unless the owner named someone else.
+    # Read-time only, so the form and every render agree without guessing an empty contact.
+    if not (values.get("kontak_eskalasi") or "").strip():
+        values["kontak_eskalasi"] = await _owner_email(user_id)
     return {"values": values, "fields": business_fields(), "complete": _complete(values)}
 
 
 async def save_business_profile(user_id: str, values, role: str | None) -> dict:
     from . import db
 
-    if not _ADMIN_ROLE.match((role or "").strip()):
+    if not workspace.is_admin(role):
         raise ApiError(403, "Hanya pemilik atau admin yang boleh mengubah Profil Bisnis.")
     cleaned = _clean_business_values(values)
     current = await business_profile(user_id)

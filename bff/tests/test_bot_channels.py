@@ -25,6 +25,7 @@ def anyio_backend():
 
 @pytest.fixture
 def tg_env(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "COLORBOX_TENANT", "user_a")  # these fixtures model the Colorbox workspace
     hermes_home = tmp_path / "hermes"
     for slug in ("siti", "bram", "staffbot"):
         pdir = hermes_home / "profiles" / slug
@@ -192,8 +193,9 @@ def tg_env(tmp_path, monkeypatch):
             if r and r["user_id"] == uid:
                 state["bot_channels"].pop((bid, "telegram"), None)
         elif "insert into chat_sessions" in s:
-            sid, uid, bid = params
-            state["chat_sessions"].setdefault(sid, {"session_id": sid, "user_id": uid, "bot_id": bid})
+            sid, uid, bid, created_by = params
+            state["chat_sessions"].setdefault(sid, {"session_id": sid, "user_id": uid, "bot_id": bid,
+                                                    "created_by": created_by})
         return None
 
     monkeypatch.setattr(db, "q1", fake_q1)

@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from . import ai_accounts, bots, config, connections, db, harden, hermes
+from . import ai_accounts, bots, config, connections, db, harden, hermes, workspace
 from .errors import ApiError
 
 log = logging.getLogger("bff.bot_channels")
@@ -26,7 +26,6 @@ TELEGRAM_API_BASE = "https://api.telegram.org"
 PAIRING_TTL = timedelta(minutes=15)
 MAX_ALLOWED_USERS = 20
 _TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,}$")
-_ADMIN_ROLE_RE = re.compile(r"^(owner|admin|super_?admin)$", re.I)
 _DEAD_TOKEN_MSG = "Bot tidak bisa dipakai lagi. Hubungkan ulang."
 
 
@@ -62,7 +61,7 @@ async def _require_admin(user_id: str, slug: str, role: Optional[str] = None) ->
     if not resolved:
         urow = await db.q1("select role from users where id = %s", user_id)
         resolved = str((urow or {}).get("role") or "member")
-    if not _ADMIN_ROLE_RE.match(resolved):
+    if not workspace.is_admin(resolved):
         raise ApiError(403, "Hanya pemilik atau admin yang boleh mengatur sambungan Telegram pegawai.")
     return bot
 

@@ -67,14 +67,15 @@ ROLES = {
                "summary": "Membantu rencana perbaikan web, pengujian, dan serah terima pekerjaan teknis."},
 }
 
-# Shared business profile. Required fields block hiring a package employee until filled.
+# Shared business profile. Only "Nama usaha" blocks hiring a package employee; the rest is optional and
+# a missing value renders as neutral text, so an owner can start with one field and fill the rest later.
 BUSINESS_FIELDS = [
     {"key": "brand_name", "label": "Nama usaha",
      "help": "Nama yang tampil di pesan, laporan, dan dokumen.", "required": True, "default": ""},
     {"key": "industry", "label": "Bidang usaha",
-     "help": "Jenis usaha Anda, misalnya fashion, kuliner, atau jasa.", "required": True, "default": ""},
+     "help": "Jenis usaha Anda, misalnya fashion, kuliner, atau jasa.", "required": False, "default": ""},
     {"key": "business_description", "label": "Tentang usaha",
-     "help": "Jelaskan singkat produk atau jasa yang Anda jual.", "required": True, "default": ""},
+     "help": "Jelaskan singkat produk atau jasa yang Anda jual.", "required": False, "default": ""},
     {"key": "target_audience", "label": "Pelanggan utama",
      "help": "Siapa pelanggan yang ingin Anda layani.", "required": False, "default": "Pelanggan umum"},
     {"key": "tone_preference", "label": "Gaya bicara",
@@ -86,9 +87,9 @@ BUSINESS_FIELDS = [
     {"key": "brand_links", "label": "Tautan usaha",
      "help": "Alamat website atau toko online resmi Anda.", "required": False, "default": "Belum ada"},
     {"key": "jam_operasional", "label": "Jam operasional",
-     "help": "Hari dan jam usaha Anda buka.", "required": True, "default": ""},
-    {"key": "kontak_eskalasi", "label": "Kontak eskalasi",
-     "help": "Nomor atau email yang dihubungi saat butuh keputusan Anda.", "required": True, "default": ""},
+     "help": "Hari dan jam usaha Anda buka.", "required": False, "default": ""},
+    {"key": "kontak_eskalasi", "label": "Nomor atau email yang boleh diberikan pegawai saat perlu keputusan Anda",
+     "help": "Kosongkan untuk memakai email akun Anda.", "required": False, "default": ""},
     {"key": "batas_approval", "label": "Batas persetujuan",
      "help": "Tindakan yang harus minta izin Anda lebih dulu.", "required": False,
      "default": "Semua tindakan di luar informasi resmi"},

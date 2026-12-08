@@ -14,6 +14,21 @@ BFF_API_KEY = os.environ.get("BFF_API_KEY", "")
 JWT_SECRET = os.environ.get("JWT_SECRET", "").strip()
 # Registration is closed unless an operator explicitly opens it.
 ALLOW_REGISTER = os.environ.get("ALLOW_REGISTER", "").strip().lower() in {"1", "true", "yes", "on"}
+# One place for "hubungi tim Pegawai AI": shown when a plan's seats (members or AI employees) are full.
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "").strip() or "admin@pegawai.ai"
+# The people at Pegawai AI who approve package requests and the one place their accounts are defined.
+# Comma-separated emails; the default is the account this installation ships with.
+PLATFORM_ADMIN_EMAILS = frozenset(
+    e.strip().lower() for e in (os.environ.get("PLATFORM_ADMIN_EMAILS") or CONTACT_EMAIL).split(",") if e.strip()
+) or frozenset({CONTACT_EMAIL.lower()})
+# Rupiah per US dollar for the money shown in the app. Costs are stored in USD; the screens show rupiah.
+# 16500 is a placeholder for the current range, not a quoted rate: set USD_TO_IDR when the rate moves.
+try:
+    USD_TO_IDR = int(os.environ.get("USD_TO_IDR", "16500"))
+except ValueError:
+    USD_TO_IDR = 16500
+if USD_TO_IDR <= 0:
+    USD_TO_IDR = 16500
 # Identity for service calls that have no user token (WhatsApp/Telegram webhooks): an explicit user id
 # when the deployment has one; otherwise the owner of the bot from the database, then the oldest admin.
 SERVICE_USER_ID = os.environ.get("SERVICE_USER_ID", "").strip()
@@ -22,6 +37,9 @@ HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (Path(os.environ.get("LOCALA
 HERMES_BIN = os.environ.get("HERMES_BIN") or shutil.which("hermes") or "hermes"
 # Persona files for the five template bots (repo: bots/souls).
 SOULS_DIR = Path(os.environ.get("SOULS_DIR") or ROOT.parent.parent / "bots" / "souls")
+# The one workspace that owns the Colorbox demo material: the marketing bundle, the product catalog, the CS v2.1
+# data, the five builtin employees and the WhatsApp CS replies. Every other workspace starts clean (see tenancy.py).
+COLORBOX_TENANT = os.environ.get("COLORBOX_TENANT", "").strip() or "default"
 # Karyawan-AI employee packages (SOUL/AGENTS/USER/config.yaml/skills). Shipped with the release;
 # a deployment may point elsewhere with BFF_PACKAGES_DIR.
 PACKAGES_DIR = Path(os.environ.get("BFF_PACKAGES_DIR") or ROOT.parent / "templates" / "karyawan-ai")

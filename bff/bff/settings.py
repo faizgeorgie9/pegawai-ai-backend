@@ -8,14 +8,14 @@ import time
 
 from ruamel.yaml import YAML
 
-from . import db, harden, hermes, knowledge
+from . import db, hermes, knowledge, tenancy
 from .errors import ApiError
 
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
 TIMEZONES = ("Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura")  # WIB, WITA, WIT
 RETENTION_DAYS = 90  # db.cleanup_loop deletes tool-event logs older than this
 DEFAULTS = {
-    "company_name": "Colorbox", "language": "id", "timezone": "Asia/Jakarta",
+    "company_name": "", "language": "id", "timezone": "Asia/Jakarta",  # filled from the workspace, never a brand
     "notify": {"done": True, "failed": True, "input": True},
 }
 _MODEL = re.compile(r"^[\w.:/@+-]{1,120}$")
@@ -87,7 +87,17 @@ def clean_settings(body: dict) -> dict:
 async def get(user_id: str) -> dict:
     row = await db.q1("select data from settings where user_id = %s", user_id)
     data = (row or {}).get("data") or {}
-    return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}, "notify": {**DEFAULTS["notify"], **(data.get("notify") or {})}}
+    out = {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS},
+           "notify": {**DEFAULTS["notify"], **(data.get("notify") or {})}}
+    if "company_name" not in data:
+        # No stored name yet: the business is whoever signed up (its workspace / account name), never "Colorbox"
+        # for a business that is not Colorbox. The first save stores it like any other setting.
+        owner = await db.q1(
+            "select coalesce(nullif(btrim(w.name), ''), nullif(btrim(users.company), ''), nullif(btrim(users.name), '')) as name "
+            "from users left join workspaces w on w.id = users.workspace_id where users.id = %s", user_id)
+        if (owner or {}).get("name"):
+            out["company_name"] = owner["name"]
+    return out
 
 
 async def patch(user_id: str, body: dict) -> dict:
@@ -126,11 +136,11 @@ def invalidate_model_cache(user_id: str | None = None, bot_id: str | None = None
 async def catalog(user_id: str, bot_id: str | None = None) -> dict:
     """Providers available to `(user_id, bot_id)` from Hermes GET /api/model/options. Cached 5 minutes per (user_id, bot_id)."""
     if bot_id:
-        bot = await db.q1("select id from bots where id = %s and user_id = %s and deleted_at is null", bot_id, user_id)
+        bot = await db.q1("select id from bots where id = %s and user_id = %s and deleted_at is null and archived_at is null", bot_id, user_id)
         if not bot:
             raise ApiError(404, "Bot tidak ditemukan")
     else:
-        bot = await db.q1("select id from bots where user_id = %s and deleted_at is null order by builtin desc, created_at limit 1", user_id)
+        bot = await db.q1("select id from bots where user_id = %s and deleted_at is null and archived_at is null order by builtin desc, created_at limit 1", user_id)
         if not bot:
             raise ApiError(404, "Belum ada agen")
 
@@ -201,25 +211,6 @@ async def check_model(user_id: str, model: str | None, provider: str | None, bot
 
 # ---------- read-only overviews ----------
 
-async def security(user_id: str) -> dict:
-    """Toolsets switched off and the approval mode per bot. Reads the gateway toolset list and the profile config.yaml
-    (approvals.mode only); never the .env."""
-    rows = await db.q("select id, name from bots where user_id = %s and deleted_at is null order by builtin desc, created_at, id", user_id)
-
-    async def one(b: dict) -> dict:
-        off, ok = [], True
-        try:
-            r = await hermes.call(b["id"], "GET", "/v1/toolsets", timeout=8)
-            data = r.json()["data"] if r.status_code == 200 else None
-            if not isinstance(data, list):
-                raise ValueError
-            off = sorted(t["name"] for t in data if t.get("enabled") is not True and t["name"] in harden.DENY)
-        except (ApiError, ValueError, KeyError, TypeError):
-            ok = False
-        return {"bot_id": b["id"], "name": b["name"], "ok": ok, "blocked": off, "approvals": _approval_mode(b["id"])}
-    return {"deny": sorted(harden.DENY), "bots": await asyncio.gather(*(one(b) for b in rows))}
-
-
 def _approval_mode(slug: str) -> str | None:
     try:
         data = YAML(typ="safe").load((hermes.profile_dir(slug) / "config.yaml").read_text(encoding="utf-8")) or {}
@@ -229,8 +220,11 @@ def _approval_mode(slug: str) -> str | None:
         return None
 
 
-def knowledge_docs() -> list[dict]:
-    """The documents knowledge.py loads into runs, with version and date (read only for now)."""
+def knowledge_docs(tenant_id: str) -> list[dict]:
+    """The documents knowledge.py loads into Colorbox runs, with version and date (read only for now). Every other
+    workspace has no builtin material: it shows only its own documents (see Pengetahuan)."""
+    if not tenancy.is_colorbox(tenant_id):
+        return []
     dates = [r.get("accessed_date") for r in knowledge.cs_register().values() if r.get("accessed_date")]
     hub = knowledge.marketing_bundle()
     return [

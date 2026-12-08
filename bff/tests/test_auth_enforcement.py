@@ -158,7 +158,10 @@ async def test_registration_is_closed_by_default(monkeypatch):
 
         monkeypatch.setattr(config, "ALLOW_REGISTER", True)
 
-        async def q1(_sql, *_params):
+        async def q1(sql, *_params):
+            if "from plans where id" in sql:
+                return {"id": "starter", "name": "Starter", "max_bots": 3, "max_groups": 1,
+                        "max_concurrent_runs": 1, "sort": 1, "monthly_usd": None}
             return None  # email unused
 
         async def ex(*_a, **_k):
@@ -166,8 +169,11 @@ async def test_registration_is_closed_by_default(monkeypatch):
 
         monkeypatch.setattr(db, "q1", q1)
         monkeypatch.setattr(db, "ex", ex)
-        r = await c.post("/api/auth/register", json={"name": "Baru", "email": "baru@pegawai.ai", "password": "rahasia123"})
-        assert r.status_code == 200 and r.json()["user"]["role"] == "member"
+        r = await c.post("/api/auth/register", json={"name": "Baru", "email": "baru@pegawai.ai",
+                                                     "password": "rahasia123", "company": "Toko Baru",
+                                                     "plan_id": "starter"})
+        # The first account of a business owns its workspace, so it may administer it from the start.
+        assert r.status_code == 200 and r.json()["user"]["role"] == "owner"
 
 
 @pytest.mark.anyio
