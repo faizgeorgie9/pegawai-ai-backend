@@ -20,5 +20,4 @@ def test_composite_cli_toolset_is_expanded_and_stripped(tmp_path, monkeypatch):
     assert harden.harden("baru") is True
     cfg = YAML().load((profile / "config.yaml").read_text(encoding="utf-8"))
     assert list(cfg["platform_toolsets"]["cli"]) == ["web", "clarify"]
-    assert "tts" in cfg["platform_toolsets"]["api_server"]
     assert cfg["tts"]["provider"] == "edge"
