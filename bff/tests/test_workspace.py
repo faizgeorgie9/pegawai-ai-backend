@@ -24,9 +24,9 @@ WS_OTHER = "ws_other"
 
 PLANS = {
     "starter": {"id": "starter", "name": "Starter", "max_bots": 3, "max_groups": 1, "max_concurrent_runs": 1,
-                "group_send_token_budget": None, "sort": 1, "monthly_usd": None},
+                "group_send_token_budget": None, "sort": 1, "monthly_usd": None, "max_seats": 3},
     "pro": {"id": "pro", "name": "Pro", "max_bots": 10, "max_groups": 5, "max_concurrent_runs": 3,
-            "group_send_token_budget": None, "sort": 2, "monthly_usd": None},
+            "group_send_token_budget": None, "sort": 2, "monthly_usd": None, "max_seats": 10},
 }
 NOW = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc)
 
@@ -616,9 +616,10 @@ async def test_group_of_another_workspace_is_404_for_a_member(store):
 
 # ---------- seats: one place ----------
 
-def test_seat_allowance_follows_the_plan_and_names_one_contact():
-    assert workspace.max_members({"max_bots": 3}) == 3
-    assert workspace.max_members({"max_bots": 10}) == 10
-    assert workspace.max_members({"max_bots": 30}) == 30
+def test_seat_allowance_comes_from_the_plan_max_seats_and_names_one_contact():
+    # Seats are the package's own number, never the AI-employee allowance.
+    assert workspace.seat_limit({"id": "starter", "max_bots": 3, "max_seats": 2}) == 2
+    assert workspace.seat_limit({"id": "pro", "max_bots": 10, "max_seats": 10}) == 10
+    assert workspace.seat_limit({"id": "bisnis", "max_bots": 30, "max_seats": 50}) == 50
     assert workspace.seat_message("Pro", 10, 10) == (
         "Kursi paket Pro sudah penuh (10 dari 10). Butuh lebih? Hubungi tim Pegawai AI di admin@pegawai.ai.")

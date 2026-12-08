@@ -25,7 +25,7 @@ export default function SignupPlans({ plans, plan, onPick }: { plans: Plan[]; pl
                 <span className="num">{p.max_groups}</span> grup
               </span>
               <span>
-                <span className="num">{p.max_members}</span> kursi
+                <span className="num">{p.max_seats}</span> kursi
               </span>
             </span>
           </span>

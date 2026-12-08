@@ -19,7 +19,7 @@ function shortfall(plan: Plan, usage: PlanOptions['usage']): Need[] {
   const out: Need[] = []
   if (usage.bots > plan.max_bots) out.push({ kind: 'bots', used: usage.bots, limit: plan.max_bots, release: usage.bots - plan.max_bots })
   if (usage.groups > plan.max_groups) out.push({ kind: 'groups', used: usage.groups, limit: plan.max_groups, release: usage.groups - plan.max_groups })
-  if (usage.members > plan.max_members) out.push({ kind: 'members', used: usage.members, limit: plan.max_members, release: usage.members - plan.max_members })
+  if (usage.members > plan.max_seats) out.push({ kind: 'members', used: usage.members, limit: plan.max_seats, release: usage.members - plan.max_seats })
   return out
 }
 
@@ -172,7 +172,7 @@ export function PaketChoices({ me }: { me: Me }) {
                 <ul className="plan-limits num">
                   <li>{nf.format(p.max_bots)} pegawai AI</li>
                   <li>{nf.format(p.max_groups)} grup</li>
-                  <li>{nf.format(p.max_members)} kursi anggota tim</li>
+                  <li>{nf.format(p.max_seats)} kursi anggota tim</li>
                 </ul>
                 {current ? (
                   <p className="pill ok">Paket Anda</p>

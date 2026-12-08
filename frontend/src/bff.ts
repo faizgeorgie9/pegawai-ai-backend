@@ -411,11 +411,11 @@ export interface Plan extends Limits {
   id: string
   name: string
   price: string
-  max_members: number
+  max_seats: number
 }
 export interface Me {
   plan: { id: string; name: string }
-  limits: Limits & { max_members: number }
+  limits: Limits & { max_seats: number; allowed_model_tiers?: string[]; storage_quota_bytes?: number }
   usage: { tokens_month: number; bots: number; groups: number; active_runs: number; members: number; period_end: string } & LimitInfo
   user: { id: string; name: string; email: string; role: string; can_manage: boolean; workspace_id: string | null; workspace_name: string; colorbox: boolean; platform_admin: boolean }
   seats: Seats
@@ -1172,7 +1172,7 @@ const toPlan = (r: Raw): Plan => ({
   name: asStr(r.name, asStr(r.id)),
   price: asStr(r.price_label ?? r.price),
   ...toLimits(r.limits ?? r),
-  max_members: asNum(r.max_members, asNum((r.limits as Raw)?.max_members ?? r.max_bots)),
+  max_seats: asNum(r.max_seats, asNum((r.limits as Raw)?.max_seats ?? r.max_bots)),
 })
 const toSeats = (r: Raw | undefined): Seats => ({
   used: asNum(r?.used),
@@ -1274,7 +1274,7 @@ const toMe = (r: Raw): Me => {
   const user = (r.user as Raw) ?? {}
   return {
     plan: p,
-    limits: { ...toLimits(r.limits ?? r.plan), max_members: asNum((r.limits as Raw)?.max_members) },
+    limits: { ...toLimits(r.limits ?? r.plan), max_seats: asNum((r.limits as Raw)?.max_seats) },
     usage: {
       tokens_month: asNum(u.tokens_month),
       bots: asNum(u.bots),

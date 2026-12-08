@@ -13,7 +13,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import auth, config, db
+from . import auth, config, db, subscription
 from .errors import ApiError
 
 # bff/skill_files.py, bff/packages.py and bff/bot_channels.py used to carry their own copies of this rule.
@@ -57,10 +57,9 @@ def role_label(role: str | None, is_owner: bool = False) -> str:
     return "Admin" if is_admin(role) else "Karyawan"
 
 
-def max_members(plan: dict) -> int:
-    """Seat allowance. ONE place: a plan's member seats currently follow its AI-employee seats
-    (starter 3, pro 10, bisnis 30) until real seat pricing exists."""
-    return int(plan["max_bots"])
+def seat_limit(plan: dict) -> int:
+    """Seat allowance: the package's own `max_seats` (2 / 10 / 50) is the single source of truth."""
+    return subscription.plan_limits(plan)["max_seats"]
 
 
 def seat_message(plan_name: str, used: int, limit: int, contact: str | None = None) -> str:
@@ -70,7 +69,7 @@ def seat_message(plan_name: str, used: int, limit: int, contact: str | None = No
 
 
 def seats(used: int, plan: dict) -> dict:
-    limit = max_members(plan)
+    limit = seat_limit(plan)
     return {"used": used, "max": limit, "plan": plan["name"], "contact": config.CONTACT_EMAIL,
             "full": used >= limit}
 
@@ -126,7 +125,7 @@ async def set_member_active(tenant_id: str, member_id: str, is_active: bool, act
             return {"member": _member_view(row, ws["owner_user_id"])}
         plan = await _plan(tenant_id)
         used = (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active", ws["id"]))["n"]
-        limit = max_members(plan)
+        limit = seat_limit(plan)
         if used >= limit:
             raise ApiError(402, seat_message(plan["name"], used, limit), upgrade=True,
                            contact=config.CONTACT_EMAIL, plan=plan["name"], used=used, limit=limit)
@@ -217,7 +216,7 @@ async def create_invite(tenant_id: str, email, role, actor_id: str) -> dict:
                    "and accepted_at is null and cancelled_at is null and expires_at > %s", ws["id"], email, now):
         raise ApiError(400, "Sudah ada undangan menunggu untuk email ini.")
     used = await _active_members(ws["id"]) + await _pending_invites(ws["id"], now)
-    limit = max_members(plan)
+    limit = seat_limit(plan)
     if used >= limit:
         raise ApiError(402, seat_message(plan["name"], used, limit), upgrade=True,
                        contact=config.CONTACT_EMAIL, plan=plan["name"], used=used, limit=limit)
@@ -320,7 +319,7 @@ async def accept_invite(token: str, name, password) -> dict:
     plan = await db.q1("select * from plans where id = %s", row.get("workspace_plan_id") or "starter")
     now = datetime.now(timezone.utc)
     used = await _active_members(row["workspace_id"])
-    limit = max_members(plan) if plan else 0
+    limit = seat_limit(plan) if plan else 0
     if plan and used >= limit:
         raise ApiError(402, seat_message(plan["name"], used, limit), upgrade=True,
                        contact=config.CONTACT_EMAIL, plan=plan["name"], used=used, limit=limit)

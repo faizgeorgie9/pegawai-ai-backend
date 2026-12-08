@@ -19,9 +19,11 @@ WS = "ws_color"
 NOW = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc)
 PLANS = {
     "starter": {"id": "starter", "name": "Starter", "max_bots": 3, "max_groups": 1,
-                "max_concurrent_runs": 1, "group_send_token_budget": None, "sort": 1, "monthly_usd": None},
+                "max_concurrent_runs": 1, "group_send_token_budget": None, "sort": 1, "monthly_usd": None,
+                "max_seats": 3},
     "pro": {"id": "pro", "name": "Pro", "max_bots": 10, "max_groups": 5,
-            "max_concurrent_runs": 3, "group_send_token_budget": None, "sort": 2, "monthly_usd": None},
+            "max_concurrent_runs": 3, "group_send_token_budget": None, "sort": 2, "monthly_usd": None,
+            "max_seats": 10},
 }
 
 

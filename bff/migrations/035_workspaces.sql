@@ -1,4 +1,4 @@
--- Migration 032: one business = one workspace ("kantor").
+-- Migration 035: one business = one workspace ("kantor").
 --
 -- Before this, every account was its own tenant: `bots.user_id`, `kb_items.user_id`, `schedules`, `tasks`,
 -- `groups`, `chat_sessions`, `business_profiles(user_id PK)` and the plan were all per login account, and
@@ -41,9 +41,13 @@ create table if not exists group_human_members (
 create index if not exists idx_group_human_members_user on group_human_members (user_id);
 
 -- There is no free plan: `gratis` becomes `starter` (same numbers, new label).
--- Same numbers as `gratis` (monthly_tokens was dropped by 009_usage_costs).
-insert into plans (id, name, max_bots, max_groups, max_concurrent_runs, group_send_token_budget, sort, monthly_usd)
-select 'starter', 'Starter', max_bots, max_groups, max_concurrent_runs, group_send_token_budget, sort, monthly_usd
+-- Every column moves with the label, including the subscription limits 032_subscription_limits added
+-- (seats, model tiers, storage quota): a plan's id is referenced by users and workspaces, so the row is
+-- copied and the old one removed instead of renaming the primary key.
+insert into plans (id, name, max_bots, max_groups, max_concurrent_runs, group_send_token_budget, sort, monthly_usd,
+                   max_seats, allowed_model_tiers, storage_quota_bytes)
+select 'starter', 'Starter', max_bots, max_groups, max_concurrent_runs, group_send_token_budget, sort, monthly_usd,
+       max_seats, allowed_model_tiers, storage_quota_bytes
 from plans where id = 'gratis'
 on conflict (id) do nothing;
 

@@ -18,7 +18,7 @@ them again is allowed whenever the package has room.
 import json
 from datetime import datetime
 
-from . import config, costs, db, workspace
+from . import config, costs, db, subscription, workspace
 from .errors import ApiError
 
 PENDING = "pending"
@@ -60,12 +60,12 @@ def _id_date(value) -> str:
 
 def _plan_json(plan: dict) -> dict:
     return {**plan, "monthly_usd": costs.money(plan["monthly_usd"]),
-            "max_members": workspace.max_members(plan)}
+            "max_seats": subscription.plan_limits(plan)["max_seats"]}
 
 
 def _limits(plan: dict) -> dict:
     return {"bots": int(plan["max_bots"]), "groups": int(plan["max_groups"]),
-            "members": workspace.max_members(plan)}
+            "members": subscription.plan_limits(plan)["max_seats"]}
 
 
 async def _plan(plan_id) -> dict | None:

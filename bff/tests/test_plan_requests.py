@@ -25,11 +25,11 @@ NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
 
 PLANS = {
     "starter": {"id": "starter", "name": "Starter", "max_bots": 3, "max_groups": 1, "max_concurrent_runs": 1,
-                "group_send_token_budget": None, "sort": 1, "monthly_usd": None},
+                "group_send_token_budget": None, "sort": 1, "monthly_usd": None, "max_seats": 3},
     "pro": {"id": "pro", "name": "Pro", "max_bots": 10, "max_groups": 5, "max_concurrent_runs": 3,
-            "group_send_token_budget": None, "sort": 2, "monthly_usd": None},
+            "group_send_token_budget": None, "sort": 2, "monthly_usd": None, "max_seats": 10},
     "bisnis": {"id": "bisnis", "name": "Bisnis", "max_bots": 30, "max_groups": 20, "max_concurrent_runs": 8,
-               "group_send_token_budget": None, "sort": 3, "monthly_usd": None},
+               "group_send_token_budget": None, "sort": 3, "monthly_usd": None, "max_seats": 50},
 }
 
 
@@ -325,7 +325,7 @@ async def test_owner_options_show_packages_usage_and_pending(store):
     d = r.json()
     assert d["plan"] == {"id": "bisnis", "name": "Bisnis"}
     assert [p["id"] for p in d["plans"]] == ["starter", "pro", "bisnis"]
-    assert all(p["max_members"] == p["max_bots"] for p in d["plans"])
+    assert [p["max_seats"] for p in d["plans"]] == [3, 10, 50]  # the package's own seat count
     assert d["usage"] == {"bots": 8, "groups": 2, "members": 4}  # owner, admin, two employees
     assert d["pending"]["id"] == rid
     assert {b["id"] for b in d["items"]["bots"]} == set(store.bots)

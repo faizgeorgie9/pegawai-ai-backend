@@ -304,7 +304,7 @@ function Plan() {
         </dd>
         <dt>Anggota tim</dt>
         <dd>
-          <span className="num">{u.members}</span> dari <span className="num">{me.limits.max_members}</span>
+          <span className="num">{u.members}</span> dari <span className="num">{me.limits.max_seats}</span>
         </dd>
       </dl>
       {me.seats.full && (

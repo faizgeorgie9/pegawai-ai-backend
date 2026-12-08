@@ -38,7 +38,7 @@ TOOLSET_FOR_TOOL = {
     "design_renderer": "image_gen", "motion_renderer": "video_gen", "video_editor_renderer": "video_gen",
 }
 # Always on for a BFF chat employee; the field is what the gateway reads per run.
-BASE_TOOLSETS = ("web", "vision", "skills", "todo", "memory", "session_search", "connections", "clarify")
+BASE_TOOLSETS = ("web", "vision", "skills", "todo", "memory", "session_search", "connections", "clarify", "tts")
 
 _TIER_VIEW = {"Fast": "fast", "Balanced": "balanced", "Advanced Reasoning": "advanced", "Multimodal": "multimodal"}
 

@@ -36,7 +36,7 @@ const plan = (id: string, name: string, bots: number, groups: number): Plan => (
   max_concurrent_runs: 1,
   group_send_token_budget: null,
   monthly_usd: null,
-  max_members: bots,
+  max_seats: bots,
 })
 
 const PLANS = [plan('starter', 'Starter', 3, 1), plan('pro', 'Pro', 10, 5), plan('bisnis', 'Bisnis', 30, 20)]

@@ -10,13 +10,13 @@ from contextvars import ContextVar
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Header, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, tasks, telegram, tenancy, usage, whatsapp, workspace
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -162,6 +162,12 @@ def is_admin() -> bool:
 async def admin_only() -> None:
     """Route dependency for every workspace-changing endpoint: a plain 403 for employees, before any work."""
     workspace.require_admin(current_role())
+
+
+def require_admin() -> str:
+    """The same rule as `admin_only`, for a handler that passes the checked account onward."""
+    workspace.require_admin(current_role())
+    return current_user()
 
 
 PASSWORD_PATHS = ("/api/auth/me", "/api/auth/password", "/api/auth/logout")
@@ -324,18 +330,30 @@ async def me():
     nm = (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active",
                       (ws or {}).get("id") or uid))["n"]
     month = await costs.month(uid, plan["monthly_usd"])
+    tokens = await engine.tokens_month(uid)
+    sub_limits = subscription.plan_limits(plan)
     admin = is_admin()
     return {"user": {**(actor or {}), "role": current_role(), "plan_id": plan["id"],
                      "workspace_id": (ws or {}).get("id"), "workspace_name": (ws or {}).get("name") or "",
                      "can_manage": admin, "colorbox": tenancy.is_colorbox(uid),
                      "platform_admin": plan_requests.is_platform_admin((actor or {}).get("email"))},
             "plan": {"id": plan["id"], "name": plan["name"]},
-            "limits": {**plan_view(plan), "max_members": workspace.max_members(plan)},
+            "limits": {**plan_view(plan), "max_seats": sub_limits["max_seats"],
+                       "allowed_model_tiers": sub_limits["allowed_model_tiers"],
+                       "storage_quota_bytes": sub_limits["storage_quota_bytes"]},
             "seats": workspace.seats(nm, plan),
-            "usage": {"tokens_month": await engine.tokens_month(uid), "bots": nb, "groups": ng,
+            "usage": {"tokens_month": tokens, "bots": nb, "groups": ng,
                       "active_runs": await engine.active_runs(uid), "members": nm,
                       "period_end": month["period"]["end"],
+                      "credit_percent": subscription.compute_credit_percent(
+                          tokens, sub_limits["monthly_tokens"], month.get("percent")),
+                      "storage": await subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
                       **{k: month[k] for k in ("cost", "limit", "remaining", "percent", "state", "basis")}}}
+
+
+@api.get("/subscription/status")
+async def get_subscription_status():
+    return await subscription.subscription_status(current_user())
 
 
 def plan_view(plan: dict) -> dict:
@@ -346,7 +364,7 @@ def plan_view(plan: dict) -> dict:
 @public.get("/plans")
 async def plans():
     """The plan cards shown on the signup screen and in the plan dialog; no private data."""
-    return [{**plan_view(p), "max_members": workspace.max_members(p)}
+    return [{**plan_view(p), "max_seats": subscription.plan_limits(p)["max_seats"]}
             for p in await db.q("select * from plans order by sort")]
 
 
@@ -494,7 +512,7 @@ async def list_bots():
 
 @api.post("/bots", status_code=201, dependencies=[Depends(admin_only)])
 async def create_bot(request: Request):
-    return await bots.create_bot(current_user(), await body_of(request))
+    return await bots.create_bot(require_admin(), await body_of(request))
 
 
 @api.get("/bots/{bot_id}")
@@ -504,7 +522,7 @@ async def get_bot(bot_id: str):
 
 @api.patch("/bots/{bot_id}", dependencies=[Depends(admin_only)])
 async def update_bot(bot_id: str, request: Request):
-    return await bots.update_bot(current_user(), bot_id, await body_of(request))
+    return await bots.update_bot(require_admin(), bot_id, await body_of(request))
 
 
 @api.get("/tools")
@@ -563,7 +581,7 @@ async def agent_skills(slug: str):
 @api.put("/agents/{slug}/skills", dependencies=[Depends(admin_only)])
 async def agent_skill_set(slug: str, request: Request):
     b = await body_of(request)
-    return {"skills": await apps.set_skill(current_user(), slug, b.get("name"), b.get("enabled") is True)}
+    return {"skills": await apps.set_skill(require_admin(), slug, b.get("name"), b.get("enabled") is True)}
 
 
 # ---- R5: Custom SKILL.md files per agent (Hermes profile skills/<cat>/<name>/SKILL.md) ----
@@ -648,7 +666,7 @@ async def agent_telegram_delete(slug: str):
 
 @api.delete("/bots/{bot_id}", status_code=204, dependencies=[Depends(admin_only)])
 async def delete_bot(bot_id: str):
-    await bots.delete_bot(current_user(), bot_id)
+    await bots.delete_bot(require_admin(), bot_id)
 
 
 async def _owned_session(bot_id: str, sid: str) -> None:
@@ -926,6 +944,20 @@ async def get_artifact(aid: str, request: Request, download: bool = False):
 @api.post("/artifacts/{aid}/link")
 async def link_artifact(aid: str):
     return await artifacts.mint_stream_link(aid, current_user())
+
+
+@api.post("/stt/transcribe")
+async def transcribe_voice(
+    file: UploadFile = File(...),
+    language: str = Form(""),
+):
+    data = await file.read()
+    return await stt.transcribe_audio(
+        data,
+        content_type=file.content_type,
+        filename=file.filename,
+        language=language,
+    )
 
 
 @public.get("/artifacts/{aid}/stream")
