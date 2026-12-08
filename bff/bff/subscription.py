@@ -111,8 +111,8 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
         user_id,
     )
     kb_row = await db.q1(
-        "SELECT coalesce(sum(coalesce(octet_length(original_bytes), octet_length(content), 0)), 0)::bigint AS n "
-        "FROM kb_items WHERE user_id = %s",
+        "SELECT coalesce(sum(coalesce(octet_length(f.data), octet_length(k.content), 0)), 0)::bigint AS n "
+        "FROM kb_items k LEFT JOIN kb_files f ON f.item_id = k.id WHERE k.user_id = %s",
         user_id,
     )
     art_bytes = int((art_row or {}).get("n") or 0)
