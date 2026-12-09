@@ -47,14 +47,15 @@ export function BusinessProfileForm({ submitLabel = 'Simpan Profil Bisnis', intr
   const [problem, setProblem] = useState('')
   const [saved, setSaved] = useState(false)
   const prefilled = useRef(false)
-
-  useEffect(() => {
-    if (read.state === 'ok' && read.data) {
-      setValues(read.data.values)
-      setTried(false)
-      setSaved(false)
-    }
-  }, [read.state, read.data])
+  // Fresh data from the server resets the form in the same render (not in an effect, which could run after a fast
+  // first submit and wipe its validation messages).
+  const [seen, setSeen] = useState<BusinessProfile | undefined>()
+  if (read.state === 'ok' && read.data && read.data !== seen) {
+    setSeen(read.data)
+    setValues(read.data.values)
+    setTried(false)
+    setSaved(false)
+  }
 
   // The account already has a company name; offer it as the brand name until the owner types their own.
   useEffect(() => {
