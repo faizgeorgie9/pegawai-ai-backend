@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, group_sync, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -1773,6 +1773,21 @@ async def revise_plan(gid: str, message_id: int, request: Request):
 @api.post("/groups/{gid}/stop")
 async def stop_group(gid: str):
     return await groups.stop(current_user(), _uuid(gid), current_actor(), is_admin())
+
+
+@api.get("/groups/{gid}/links")
+async def list_group_links(gid: str):
+    return await group_sync.list_links(current_user(), _uuid(gid), current_actor(), is_admin())
+
+
+@api.post("/groups/{gid}/links/telegram/start", status_code=201, dependencies=[Depends(admin_only)])
+async def start_group_telegram_link(gid: str):
+    return await group_sync.start_telegram_pairing(current_user(), _uuid(gid))
+
+
+@api.delete("/groups/{gid}/links/{link_id}", status_code=204, dependencies=[Depends(admin_only)])
+async def delete_group_link(gid: str, link_id: str):
+    await group_sync.unlink(current_user(), _uuid(gid), link_id)
 
 
 # ---------- tasks ----------
