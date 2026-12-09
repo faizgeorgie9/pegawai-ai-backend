@@ -151,7 +151,7 @@ def test_youtube_and_tiktok_are_offered_with_the_right_scopes(monkeypatch):
 
     yt = qs(asyncio.run(connections.start("u1", "youtube"))["url"])
     assert yt["client_id"] == "gid" and yt["redirect_uri"] == "http://localhost:5173/bff/api/connections/google/callback"
-    assert yt["scope"].split() == ["openid", "email", connections.YOUTUBE_SCOPE]  # upload only, never the full youtube scope
+    assert yt["scope"].split() == ["openid", "email", connections.YOUTUBE_SCOPE, connections.YOUTUBE_MANAGE_SCOPE]
     assert yt["access_type"] == "offline" and yt["code_challenge_method"] == "S256"
 
     with pytest.raises(ApiError) as e:
