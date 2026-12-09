@@ -19,7 +19,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from . import connections, db
+from . import artifacts, connections, db, plan_schema
 from .errors import ApiError
 
 log = logging.getLogger("bff.group_sync")
@@ -246,6 +246,56 @@ async def find_telegram_link(chat_id: int, thread_id: Optional[int] = None) -> O
     return dict(row) if row else None
 
 
+async def _rewrite_telegram_bot_mentions(gid: str, text: str) -> str:
+    """Rewrite `@bot_telegram_username` mentions (e.g. `@bimo_try_bot`) into `@BotName` so `groups._mentioned` matches."""
+    if "@" not in text:
+        return text
+    from . import groups
+
+    try:
+        mems = await groups.members(gid)
+        if not mems:
+            return text
+        by_id = {m["bot_id"]: (m.get("name") or m["bot_id"]).strip() for m in mems}
+        rows = await db.q(
+            "select bot_id, username from bot_channels "
+            "where bot_id = any(%s) and platform = 'telegram' and username is not null",
+            list(by_id.keys()),
+        )
+    except Exception:
+        return text
+
+    rewritten = text
+    for row in rows:
+        uname = (row.get("username") or "").strip().lstrip("@")
+        target = by_id.get(row.get("bot_id"))
+        if uname and target:
+            rewritten = re.sub(rf"@{re.escape(uname)}\b", f"@{target}", rewritten, flags=re.IGNORECASE)
+    return rewritten
+
+
+def _clean_outbound_text(text: str) -> str:
+    """Strip internal `<MEDIA:...>` tags and replace raw plan JSON fences with a readable Telegram note."""
+    cleaned = artifacts.strip_media_tags(text or "").strip()
+    plan, _ = plan_schema.parse(cleaned)
+    if plan:
+        body = plan_schema.strip(cleaned)
+        title = plan.get("title") or "Rencana konten"
+        days = len(plan.get("days") or [])
+        note = f"Rencana **{title}** ({days} hari) menunggu persetujuan di dasbor Pegawai AI."
+        cleaned = f"{body}\n\n{note}" if body else note
+    return cleaned
+
+
+def _send_result_ok(res: Any) -> bool:
+    if not isinstance(res, dict) or not res.get("ok"):
+        return False
+    chunks = res.get("chunks")
+    if isinstance(chunks, list) and chunks:
+        return all(isinstance(c, dict) and bool(c.get("ok")) for c in chunks)
+    return True
+
+
 # ---------- Inbound Telegram group handler ----------
 
 
@@ -331,11 +381,12 @@ async def handle_telegram_group_message(message: dict[str, Any]) -> dict[str, An
         "id": f"tg:{tg_uid}" if tg_uid is not None else "tg:unknown",
         "name": sender_name,
     }
+    normalized_text = await _rewrite_telegram_bot_mentions(link["group_id"], text)
     try:
         res = await groups.send(
             link["user_id"],
             link["group_id"],
-            text,
+            normalized_text,
             "queue",
             sender=sender_payload,
             source_channel="telegram",
@@ -414,19 +465,26 @@ async def mirror_to_external(
     from . import telegram
 
     src_tid = _norm_thread(source_thread_id) or 0
+    clean_text = _clean_outbound_text(text)
+    if not clean_text:
+        return 0
+
     token: Optional[str] = None
-    outbound_text = text
+    bot_name = bot_id or "Pegawai AI"
+    outbound_text = clean_text
+    fallback_text = clean_text
 
     if author == "bot" and bot_id:
         try:
             token, bot_name = await _resolve_bot_telegram(bot_id)
         except Exception:
             token, bot_name = None, bot_id
-        if not token:
-            outbound_text = f"**{bot_name}**\n{text}"
+        fallback_text = f"**{bot_name}**\n{clean_text}"
+        outbound_text = clean_text if token else fallback_text
     elif author == "user":
         sender_name = ((sender or {}).get("name") or "Tim").strip()
-        outbound_text = f"**[{sender_name}]**\n{text}"
+        outbound_text = f"**[{sender_name}]**\n{clean_text}"
+        fallback_text = outbound_text
 
     sent_count = 0
     for link in links:
@@ -440,13 +498,28 @@ async def mirror_to_external(
         ):
             continue
         try:
-            await telegram.send_telegram_message(
+            res = await telegram.send_telegram_message(
                 chat_id,
                 outbound_text,
                 token=token,
                 message_thread_id=tid,
             )
-            sent_count += 1
+            if token and not _send_result_ok(res):
+                log.warning(
+                    "Per-bot Telegram send failed for bot=%s chat=%s; falling back to coordinator bot",
+                    bot_id,
+                    chat_id,
+                )
+                res = await telegram.send_telegram_message(
+                    chat_id,
+                    fallback_text,
+                    token=None,
+                    message_thread_id=tid,
+                )
+            if _send_result_ok(res):
+                sent_count += 1
+            else:
+                log.warning("Telegram mirror returned not-ok for group %s chat %s", gid, chat_id)
         except Exception as e:
             log.warning("Failed mirroring group %s to Telegram chat %s: %s", gid, chat_id, type(e).__name__)
     return sent_count

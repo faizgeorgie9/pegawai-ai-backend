@@ -97,6 +97,13 @@ class _FakeSyncStore:
         if "from external_group_links" in s and "where group_id = %s" in s:
             gid = str(args[0])
             return [dict(r) for r in self.links.values() if r["group_id"] == gid]
+        if "select bot_id, username from bot_channels" in s:
+            wanted = set(args[0] or [])
+            return [
+                {"bot_id": bid, "username": ch["username"]}
+                for bid, ch in self.bot_channels.items()
+                if bid in wanted and ch.get("username")
+            ]
         return []
 
     async def ex(self, sql: str, *args):
@@ -435,3 +442,77 @@ async def test_group_links_endpoints_enforce_rbac(sync_env, monkeypatch):
         r_del = await client.delete(f"/api/groups/{GID}/links/egl_1", headers=hdr_owner)
         assert r_del.status_code == 204
         assert not store.links
+
+
+@pytest.mark.anyio
+async def test_per_bot_send_failure_falls_back_to_coordinator_and_strips_plan_json(sync_env, monkeypatch):
+    store, sent, routed = sync_env
+    store.links["egl_1"] = {
+        "id": "egl_1",
+        "group_id": GID,
+        "user_id": "owner_1",
+        "channel": "telegram",
+        "external_chat_id": -100777888,
+        "thread_id": None,
+        "title": "Grup Fallback",
+        "created_at": datetime.now(timezone.utc),
+    }
+    store.bot_channels["siti"] = {"token_enc": "enc_siti", "username": "siti_try_bot"}
+    monkeypatch.setattr(connections, "decrypt", lambda v: "123456:SITI_OWN_TOKEN" if v == "enc_siti" else "")
+
+    async def fake_tg_send_with_403(chat_id, text, parse_mode="HTML", mock=False, *, token=None, message_thread_id=None):
+        sent.append({"chat_id": chat_id, "text": text, "token": token, "message_thread_id": message_thread_id})
+        if token is not None:
+            return {"ok": True, "parts_sent": 1, "chunks": [{"ok": False, "error_code": 403, "description": "Forbidden"}]}
+        return {"ok": True, "parts_sent": 1, "chunks": [{"ok": True}]}
+
+    monkeypatch.setattr(telegram, "send_telegram_message", fake_tg_send_with_403)
+
+    # 1. Per-bot token gets 403 (bot not in Telegram group) -> automatically falls back to coordinator bot with **Siti**
+    plan_msg = (
+        "Ini draf rencana minggu ini.\n\n"
+        '```json\n{"plan":{"title":"Promo Hoodie","days":[{"date":"2026-12-12","theme":"Story","products":["Hoodie"],"brief":"3 gaya","time":"09:00"}]}}\n```'
+    )
+    n = await group_sync.mirror_to_external(GID, "bot", plan_msg, bot_id="siti")
+    assert n == 1
+    assert len(sent) == 2
+    assert sent[0]["token"] == "123456:SITI_OWN_TOKEN"
+    assert sent[1]["token"] is None
+    assert sent[1]["text"].startswith("**Siti**\nIni draf rencana minggu ini.")
+    assert "```json" not in sent[1]["text"]
+    assert "Promo Hoodie" in sent[1]["text"]
+
+    # 2. Inbound @siti_try_bot mention is rewritten to @Siti so groups._mentioned matches
+    res = await telegram.process_telegram_update(
+        {
+            "update_id": 9101,
+            "message": {
+                "chat": {"id": -100777888, "type": "supergroup", "title": "Grup Fallback"},
+                "from": {"id": 99, "first_name": "Faiz", "is_bot": False},
+                "text": "@siti_try_bot cek pesanan terbaru",
+            },
+        },
+        SECRET,
+    )
+    assert res["status"] == "group_message_routed"
+    assert routed[-1]["text"] == "@Siti cek pesanan terbaru"
+
+
+def test_bot_channels_locks_per_agent_hermes_bots_to_dms_only(tmp_path, monkeypatch):
+    from bff import bot_channels, harden, hermes
+
+    prof = tmp_path / "bimo"
+    prof.mkdir()
+    monkeypatch.setattr(hermes, "profile_dir", lambda slug: prof)
+    monkeypatch.setattr(harden, "harden_telegram", lambda slug: None)
+
+    bot_channels._sync_profile_telegram_env("bimo", "123456:TOKEN", [42])
+    env_text = (prof / ".env").read_text(encoding="utf-8")
+    assert "TELEGRAM_ALLOWED_CHATS=0" in env_text
+    assert "TELEGRAM_GUEST_MODE=false" in env_text
+
+    bot_channels._sync_profile_telegram_env("bimo", None, [])
+    env_cleared = (prof / ".env").read_text(encoding="utf-8")
+    assert "TELEGRAM_ALLOWED_CHATS" not in env_cleared
+    assert "TELEGRAM_GUEST_MODE" not in env_cleared
+
