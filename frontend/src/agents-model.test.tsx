@@ -64,12 +64,12 @@ const bot = (id: string, name: string, model: string, provider: string): Bot => 
 
 const catalog: ModelCatalog = {
   default: { model: 'deepseek-v4.1-flash', provider: 'opencode-go', reasoning_effort: 'medium' },
-  plan: { id: 'pro', name: 'Pro', allowed_tiers: ['fast', 'balanced'], default_model: 'anthropic|claude-sonnet-5' },
-  default_model: 'anthropic|claude-sonnet-5',
+  plan: { id: 'pro', name: 'Pro', allowed_tiers: ['fast', 'balanced'], default_model: 'opencode-zen|anthropic/claude-sonnet-5' },
+  default_model: 'opencode-zen|anthropic/claude-sonnet-5',
   models: [
-    { provider: 'opencode-go', provider_name: 'OpenCode Go', model: 'deepseek-v4.1-flash', key: 'opencode-go|deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', tier: 'fast', plain: 'Cepat & hemat', allowed: true, locked_reason: '' },
-    { provider: 'anthropic', provider_name: 'Claude (Anthropic)', model: 'claude-sonnet-5', key: 'anthropic|claude-sonnet-5', label: 'Claude Sonnet 5', tier: 'balanced', plain: 'Seimbang', allowed: true, locked_reason: '' },
-    { provider: 'anthropic', provider_name: 'Claude (Anthropic)', model: 'claude-opus-5', key: 'anthropic|claude-opus-5', label: 'Claude Opus 5', tier: 'advanced', plain: 'Paling pintar', allowed: false, locked_reason: 'Tersedia di paket Bisnis' },
+    { provider: 'opencode-zen', provider_name: 'DeepSeek', brand: 'DeepSeek', model: 'deepseek-v4.1-flash', key: 'opencode-zen|deepseek-v4.1-flash', label: 'DeepSeek Flash', tier: 'fast', plain: 'Cepat & hemat', allowed: true, locked_reason: '' },
+    { provider: 'opencode-zen', provider_name: 'Claude', brand: 'Claude', model: 'anthropic/claude-sonnet-5', key: 'opencode-zen|anthropic/claude-sonnet-5', label: 'Claude Sonnet', tier: 'balanced', plain: 'Seimbang', allowed: true, locked_reason: '' },
+    { provider: 'opencode-zen', provider_name: 'Claude', brand: 'Claude', model: 'anthropic/claude-opus-5.5', key: 'opencode-zen|anthropic/claude-opus-5.5', label: 'Claude Opus', tier: 'advanced', plain: 'Paling pintar', allowed: false, locked_reason: 'Tersedia di paket Bisnis' },
   ],
   providers: [],
 }
@@ -87,7 +87,7 @@ const emptyArchive: ArchivedView = {
 beforeEach(() => {
   vi.clearAllMocks()
   h.admin = true
-  h.bots = [bot('rian', 'Rian', 'deepseek-v4.1-flash', 'opencode-go'), bot('siti', 'Siti', '', '')]
+  h.bots = [bot('rian', 'Rian', 'deepseek-v4.1-flash', 'opencode-zen'), bot('siti', 'Siti', '', '')]
   h.models.mockResolvedValue(catalog)
   h.archive.mockResolvedValue(emptyArchive)
   h.refreshBots.mockResolvedValue([])
@@ -100,12 +100,12 @@ describe('Pegawai AI list > Model AI', () => {
 
     expect(screen.getByRole('columnheader', { name: 'Model AI' })).toBeTruthy()
     const picker = (await screen.findByRole('combobox', { name: 'Model AI Rian' })) as HTMLSelectElement
-    expect(picker.value).toBe('opencode-go|deepseek-v4.1-flash')
+    expect(picker.value).toBe('opencode-zen|deepseek-v4.1-flash')
 
-    fireEvent.change(picker, { target: { value: 'anthropic|claude-sonnet-5' } })
-    expect(picker.value).toBe('anthropic|claude-sonnet-5') // optimistic, before the save lands
+    fireEvent.change(picker, { target: { value: 'opencode-zen|anthropic/claude-sonnet-5' } })
+    expect(picker.value).toBe('opencode-zen|anthropic/claude-sonnet-5') // optimistic, before the save lands
 
-    await waitFor(() => expect(h.updateBot).toHaveBeenCalledWith('rian', { provider: 'anthropic', model: 'claude-sonnet-5' }))
+    await waitFor(() => expect(h.updateBot).toHaveBeenCalledWith('rian', { provider: 'opencode-zen', model: 'anthropic/claude-sonnet-5' }))
     expect(await screen.findByRole('status', { name: '' }, { timeout: 2000 }).catch(() => null)).toBeTruthy()
     expect(await screen.findByText('Tersimpan')).toBeTruthy()
     expect(h.flash).toHaveBeenCalledWith('Model Rian disimpan')
@@ -117,10 +117,10 @@ describe('Pegawai AI list > Model AI', () => {
     render(<AgentList />)
 
     const picker = (await screen.findByRole('combobox', { name: 'Model AI Rian' })) as HTMLSelectElement
-    fireEvent.change(picker, { target: { value: 'anthropic|claude-sonnet-5' } })
+    fireEvent.change(picker, { target: { value: 'opencode-zen|anthropic/claude-sonnet-5' } })
 
     expect(await screen.findByText('Model itu tidak tersedia di provider yang dipilih')).toBeTruthy()
-    await waitFor(() => expect(picker.value).toBe('opencode-go|deepseek-v4.1-flash'))
+    await waitFor(() => expect(picker.value).toBe('opencode-zen|deepseek-v4.1-flash'))
     expect(h.flash).not.toHaveBeenCalled()
   })
 
@@ -130,7 +130,7 @@ describe('Pegawai AI list > Model AI', () => {
 
     expect(screen.getByRole('columnheader', { name: 'Model AI' })).toBeTruthy()
     expect(screen.queryByRole('combobox', { name: 'Model AI Rian' })).toBeNull()
-    expect(await screen.findByText('DeepSeek V4.1 Flash')).toBeTruthy()
+    expect(await screen.findByText('DeepSeek Flash')).toBeTruthy()
     expect(screen.getByText('Bawaan')).toBeTruthy() // Siti follows the account's default
     expect(h.updateBot).not.toHaveBeenCalled()
   })

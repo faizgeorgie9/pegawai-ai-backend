@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, errText } from './bff'
+import { api } from './bff'
 import { Spinner } from './ui-basic'
 import type { Clarify, ModelCatalog, ModelChoices, ModelOption } from './bff'
 import './action-card.css'
@@ -13,41 +13,6 @@ export const modelKey = (provider: string | null | undefined, model: string | nu
 export const splitModel = (v: string): { provider: string | null; model: string | null } => {
   const i = v.indexOf('|')
   return i < 0 ? { provider: null, model: null } : { provider: v.slice(0, i), model: v.slice(i + 1) }
-}
-
-export function ModelSelect({ value, onChange, disabled, label = 'Model' }: { value: string; onChange: (v: string) => void; disabled?: boolean; label?: string }) {
-  const [cat, setCat] = useState<Awaited<ReturnType<typeof api.models>> | null>(null)
-  const [err, setErr] = useState('')
-  useEffect(() => {
-    let live = true
-    api.models().then(
-      (c) => live && setCat(c),
-      (e) => live && setErr(errText(e)),
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  const known = !value || !!cat?.providers.some((p) => p.models.some((m) => modelKey(p.slug, m) === value))
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{defaultModelLabel(cat)}</option>
-        {!known && <option value={value}>{splitModel(value).model}</option>}
-        {cat?.providers.map((p) => (
-          <optgroup key={p.slug} label={p.name}>
-            {p.models.map((m) => (
-              <option key={m} value={modelKey(p.slug, m)}>
-                {m}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-      {err && <small className="err" role="alert">{err}</small>}
-    </label>
-  )
 }
 
 // ---------- the plan-aware model picker ----------
@@ -77,26 +42,31 @@ export function useModelChoices(): ModelChoices | null {
 export const modelChoiceOf = (choices: ModelChoices | null, key: string): ModelOption | undefined =>
   key ? choices?.models.find((m) => m.key === key) : undefined
 
-// The name to show for a stored model: its label when the catalog knows it, else the id, else "Bawaan".
+// The name to show for a stored model: its curated label, "Model khusus" for one outside the list, else "Bawaan".
+// While the catalog is still loading the raw id is the only thing known; it is replaced as soon as the list lands.
 export function modelChoiceLabel(choices: ModelChoices | null, key: string): string {
   if (!key) return 'Bawaan'
-  return modelChoiceOf(choices, key)?.label ?? splitModel(key).model ?? key
+  const known = modelChoiceOf(choices, key)
+  if (known) return known.label
+  return choices ? 'Model khusus' : (splitModel(key).model ?? key)
 }
 
-// Models grouped by the brand that serves them, in catalog order: Claude, GPT, Gemini, OpenCode Go, ...
-function byProvider(models: ModelOption[]): { name: string; models: ModelOption[] }[] {
+// Models grouped by the brand the owner knows, in catalog order: DeepSeek, Gemini, Claude, GPT.
+function byBrand(models: ModelOption[]): { name: string; models: ModelOption[] }[] {
   const groups: { name: string; models: ModelOption[] }[] = []
   for (const m of models) {
-    const g = groups.find((x) => x.name === m.provider_name)
+    const brand = m.brand ?? m.provider_name
+    const g = groups.find((x) => x.name === brand)
     if (g) g.models.push(m)
-    else groups.push({ name: m.provider_name, models: [m] })
+    else groups.push({ name: brand, models: [m] })
   }
   return groups
 }
 
-// The model of one employee. Grouped by provider, the tier in plain words beside the name, and a model the plan
-// does not cover stays visible but disabled with the package that unlocks it. `compact` drops the label and sits
-// inside a table cell; the caller still passes its own label for screen readers.
+// The model of one employee. Grouped by brand, the tier in plain words beside the name, and a model the plan
+// does not cover stays visible but disabled with the package that unlocks it. A model stored before it was curated
+// (or chosen from another installation) stays selectable as "Model khusus". `compact` drops the label and sits inside
+// a table cell; the caller still passes its own label for screen readers.
 export function ModelPicker({
   value,
   onChange,
@@ -113,7 +83,7 @@ export function ModelPicker({
   disabled?: boolean
 }) {
   const chosen = modelChoiceOf(choices, value)
-  const groups = byProvider(choices?.models ?? [])
+  const groups = byBrand(choices?.models ?? [])
   const select = (
     <select
       value={value}
@@ -124,7 +94,7 @@ export function ModelPicker({
     >
       {/* An empty value means the employee follows its own profile, which may not be the plan's default model. */}
       <option value="">{choices ? 'Bawaan' : 'Memuat pilihan model…'}</option>
-      {value && !chosen && <option value={value}>{splitModel(value).model ?? value}</option>}
+      {value && !chosen && <option value={value}>Model khusus</option>}
       {groups.map((g) => (
         <optgroup key={g.name} label={g.name}>
           {g.models.map((m) => (
@@ -182,14 +152,13 @@ const TOOLSET_TEXT: Record<string, [string, string]> = {
 export const toolsetText = (name: string, label: string, description: string): [string, string] => TOOLSET_TEXT[name] ?? [label || name, description]
 // What "Default" resolves to, shown next to the word everywhere: the profile's own value, else "ikut bawaan penyedia" (value unknown).
 export const defaultEffortLabel = (cat?: { default: { reasoning_effort?: string | null } } | null) => `Bawaan (${effortWord(cat?.default.reasoning_effort) || 'ikut bawaan penyedia'})`
-export const defaultModelLabel = (cat?: { default: { model: string | null } } | null) => `Bawaan${cat?.default.model ? ` (${cat.default.model})` : ''}`
 const EFFORT_MAIN: [string, string][] = [['low', 'Rendah'], ['medium', 'Sedang'], ['high', 'Tinggi']]
 const EFFORT_ADV: [string, string][] = [['none', 'Tidak berpikir'], ['minimal', 'Minimal'], ['xhigh', 'Sangat tinggi']]
 export function EffortSelect({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const [cat, setCat] = useState<Awaited<ReturnType<typeof api.models>> | null>(null)
   useEffect(() => {
     let live = true
-    api.models().then((c) => live && setCat(c), () => {}) // the label then says "ikut provider"; ModelSelect shows the error
+    api.models().then((c) => live && setCat(c), () => {}) // the label then says "ikut bawaan penyedia"
     return () => {
       live = false
     }

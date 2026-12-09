@@ -39,9 +39,9 @@ vi.mock('./bff', async (importOriginal) => {
 const CHOICES: ModelChoices = {
   default_model: 'opencode-go|cepat-1',
   models: [
-    { id: 'cepat-1', provider: 'opencode-go', provider_name: 'OpenCode Go', model: 'cepat-1', key: 'opencode-go|cepat-1', label: 'Cepat Satu', tier: 'fast', plain: 'Cepat & hemat', allowed: true, locked_reason: '' },
-    { id: 'seimbang-1', provider: 'opencode-go', provider_name: 'OpenCode Go', model: 'seimbang-1', key: 'opencode-go|seimbang-1', label: 'Seimbang Satu', tier: 'balanced', plain: 'Seimbang', allowed: true, locked_reason: '' },
-    { id: 'opus-1', provider: 'anthropic', provider_name: 'Claude', model: 'opus-1', key: 'anthropic|opus-1', label: 'Paling Pintar', tier: 'advanced', plain: 'Paling pintar', allowed: false, locked_reason: 'Tersedia di paket Pro' },
+    { id: 'cepat-1', provider: 'opencode-go', provider_name: 'DeepSeek', brand: 'DeepSeek', model: 'cepat-1', key: 'opencode-go|cepat-1', label: 'Cepat Satu', tier: 'fast', plain: 'Cepat & hemat', allowed: true, locked_reason: '' },
+    { id: 'seimbang-1', provider: 'opencode-go', provider_name: 'DeepSeek', brand: 'DeepSeek', model: 'seimbang-1', key: 'opencode-go|seimbang-1', label: 'Seimbang Satu', tier: 'balanced', plain: 'Seimbang', allowed: true, locked_reason: '' },
+    { id: 'opus-1', provider: 'anthropic', provider_name: 'Claude', brand: 'Claude', model: 'opus-1', key: 'anthropic|opus-1', label: 'Paling Pintar', tier: 'advanced', plain: 'Paling pintar', allowed: false, locked_reason: 'Tersedia di paket Pro' },
   ],
 }
 let choices: ModelChoices | null = CHOICES
