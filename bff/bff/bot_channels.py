@@ -90,6 +90,11 @@ def _sync_profile_telegram_env(slug: str, token: Optional[str], allowed_user_ids
     env_path = profile_dir / ".env"
     if token:
         ai_accounts._set_env_var(env_path, "TELEGRAM_BOT_TOKEN", token)
+        # Keep Hermes per-agent polling strictly for 1-on-1 DMs. Group chats are coordinated
+        # centrally by BFF `group_sync` + `groups.py` so per-agent bots never spam `/link`,
+        # `No home channel`, or duplicate/rogue replies in Telegram groups.
+        ai_accounts._set_env_var(env_path, "TELEGRAM_ALLOWED_CHATS", "0")
+        ai_accounts._set_env_var(env_path, "TELEGRAM_GUEST_MODE", "false")
         if allowed_user_ids:
             ai_accounts._set_env_var(env_path, "TELEGRAM_ALLOWED_USERS", ",".join(str(x) for x in allowed_user_ids))
         else:
@@ -98,6 +103,8 @@ def _sync_profile_telegram_env(slug: str, token: Optional[str], allowed_user_ids
     else:
         ai_accounts._remove_env_var(env_path, "TELEGRAM_BOT_TOKEN")
         ai_accounts._remove_env_var(env_path, "TELEGRAM_ALLOWED_USERS")
+        ai_accounts._remove_env_var(env_path, "TELEGRAM_ALLOWED_CHATS")
+        ai_accounts._remove_env_var(env_path, "TELEGRAM_GUEST_MODE")
 
 
 def _control_socket_mod():
