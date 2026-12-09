@@ -8,8 +8,13 @@ import { ApiError, api, errText } from './bff'
 import type { Bot, MemoryItem } from './bff'
 import { useIsAdmin } from './adminMode'
 import { ErrorLine } from './ui'
-import { Empty, Loading, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty, useLoad } from './ui-basic'
 import './memory.css'
+
+// A line that came from a technical run (a filesystem path, a script or a data file), not from the business
+// conversation. Owners never see it; admins can still read and delete it behind the quiet disclosure below.
+const TECH_NOTE = /(^|\s)([A-Za-z]:\\|\/Users\/|\/home\/|~\/|skills\/|research\/)|\.(?:py|md|json|ya?ml|toml|sh|ts|tsx|js|jsx)\b/i
 
 // One group: its heading, its capacity sentence and calm bar, then its notes. The sentence carries the
 // meaning, so the bar never has to do it alone.
@@ -45,6 +50,22 @@ function Group({
   // Share of the group's capacity as a whole percent; display only, never a limit check.
   const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0
   const cap = `Ingatan terisi ${pct}%`
+  const technical = items.filter((item) => TECH_NOTE.test(item.text))
+  const plain = items.filter((item) => !TECH_NOTE.test(item.text))
+  const row = (item: MemoryItem) => (
+    <MemRow
+      key={item.id}
+      item={item}
+      name={name}
+      readOnly={readOnly}
+      asking={askId === item.id}
+      busy={busy === item.id}
+      anyBusy={anyBusy}
+      onAsk={() => onAsk(item.id)}
+      onCancel={onCancel}
+      onDelete={() => void onDelete(item)}
+    />
+  )
   return (
     <div className="mem-group">
       <div className="mem-group-head">
@@ -54,25 +75,13 @@ function Group({
       <span className="set-meter" role="progressbar" aria-label={cap} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
         <span style={{ width: `${pct}%` }} />
       </span>
-      {items.length === 0 ? (
-        <p className="quiet small">{empty}</p>
-      ) : (
-        <ul className="mem-list">
-          {items.map((item) => (
-            <MemRow
-              key={item.id}
-              item={item}
-              name={name}
-              readOnly={readOnly}
-              asking={askId === item.id}
-              busy={busy === item.id}
-              anyBusy={anyBusy}
-              onAsk={() => onAsk(item.id)}
-              onCancel={onCancel}
-              onDelete={() => void onDelete(item)}
-            />
-          ))}
-        </ul>
+      {plain.length === 0 && technical.length === 0 && <p className="empty-box quiet small">{empty}</p>}
+      {plain.length > 0 && <ul className="mem-list">{plain.map(row)}</ul>}
+      {!readOnly && technical.length > 0 && (
+        <details className="mem-tech">
+          <summary>Catatan teknis ({technical.length})</summary>
+          <ul className="mem-list">{technical.map(row)}</ul>
+        </details>
       )}
     </div>
   )
@@ -223,7 +232,7 @@ export function AgentMemory({ bot }: { bot: Bot }) {
         </p>
       )}
 
-      {mem.state === 'loading' && <Loading text={`Memuat ingatan ${bot.name}...`} shape="lines" rows={3} />}
+      {mem.state === 'loading' && <Preparing what={`ingatan ${bot.name}`} min={200} />}
       {mem.state === 'error' && <ErrorLine text={mem.error} onRetry={mem.retry} />}
 
       {d && total === 0 && (

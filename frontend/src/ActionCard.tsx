@@ -1,24 +1,12 @@
 import { Suspense, lazy, useState } from 'react'
 import { api, errText, isSocialAction } from './bff'
 import type { PendingAction } from './bff'
+import { Preparing } from './ai-alive'
 import './action-card.css'
 
 // The Instagram/Canva card is only needed once a publish request is on screen. Loading it lazily also keeps
 // social-ui, attachments and their two stylesheets out of the first load (they were 20 KB JS + 11 KB CSS there).
 const PostApprovalCard = lazy(() => import('./social-ui').then((m) => ({ default: m.PostApprovalCard })))
-
-// The pending card is a preview block plus two buttons; the skeleton reserves the same height so the list
-// below it does not jump when the chunk arrives.
-const SocialCardSkeleton = () => (
-  <div className="approval action-card action-skel" data-s="pending" role="status" aria-busy="true">
-    <span className="sr">Memuat kartu unggahan...</span>
-    <div className="skel-body" aria-hidden="true">
-      <i className="skel-bar w40" />
-      <i className="skel-block" />
-      <div className="skel-two"><i className="skel-bar w15" /><i className="skel-bar w15" /></div>
-    </div>
-  </div>
-)
 
 // An email card shows what is stored for sending (recipients, subject, full body), never the agent's own description of it.
 function emailOf(a: PendingAction) {
@@ -37,7 +25,7 @@ function emailOf(a: PendingAction) {
 export function ActionCard({ action }: { action: PendingAction }) {
   if (isSocialAction(action))
     return (
-      <Suspense fallback={<SocialCardSkeleton />}>
+      <Suspense fallback={<div className="approval action-card"><Preparing what="kartu unggahan" size="sm" min={216} /></div>}>
         <PostApprovalCard action={action} />
       </Suspense>
     )

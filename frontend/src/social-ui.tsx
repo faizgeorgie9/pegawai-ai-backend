@@ -8,7 +8,8 @@ import { api, errText } from './bff'
 import type { Attachment, PendingAction, SocialActionPayload, SocialPost } from './bff'
 import { attachmentKind, AttachmentCard, useArtifactSrc } from './attachments'
 import { ago, stamp, ErrorLine } from './ui'
-import { Loading, ProgressLine, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { ProgressLine, useLoad } from './ui-basic'
 import { botPath } from './router'
 import './social.css'
 
@@ -579,7 +580,7 @@ export function SocialPostList() {
     <div id="ig-posts" className="social-posts">
       <h3>Posting Instagram{d.state === 'ok' ? ` · ${items.length}` : ''}</h3>
       {d.state === 'loading' ? (
-        <Loading text="Memuat daftar posting…" shape="lines" rows={2} />
+        <Preparing what="daftar posting" size="sm" min={160} />
       ) : d.state === 'error' ? (
         <ErrorLine text="Daftar posting belum bisa dimuat. Coba lagi sebentar." onRetry={d.retry} />
       ) : items.length === 0 ? (

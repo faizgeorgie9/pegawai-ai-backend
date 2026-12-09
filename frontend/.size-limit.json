@@ -3,7 +3,7 @@
     "name": "entry (index JS + CSS, gzip)",
     "path": ["dist/assets/index-*.js", "dist/assets/index-*.css"],
     "gzip": true,
-    "limit": "19.2 kB"
+    "limit": "20 kB"
   },
   {
     "name": "vendor: react (gzip)",

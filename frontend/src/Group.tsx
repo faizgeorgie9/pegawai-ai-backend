@@ -16,6 +16,7 @@ import { GmailDraftButton } from './gmail-ui'
 import { RUNNING_HINT, RUNNING_PLACEHOLDER, STEER_KEY, STEER_TIP, isSteerKey } from './composerKeys'
 import { KbAttach, KbLines, KbTrayView, asksToSave, useKbTray } from './kb-ui'
 import { groupPath } from './router'
+import { Preparing } from './ai-alive'
 import { CopyButton } from './ui-basic'
 import { AgentPill } from './a2a-ui'
 import { BotAvatar, CLOSE, DOTS, ErrorLine, PENCIL, Icon, ThinkingBlock, botColor, cleanTaskText, clock, isTaskPrompt, roleLabel, useMedia } from './ui'
@@ -338,7 +339,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
         <div className="page-state">
           <h2 className="sr">Grup</h2>
           {loadState === 'loading' ? (
-            <p className="quiet">Memuat grup...</p>
+            <Preparing what="grup" min={240} />
           ) : loadState === 'error' ? (
             <ErrorLine text="Grup belum bisa dimuat." onRetry={reload} />
           ) : (
@@ -703,9 +704,9 @@ function LiveBubble({ t, bot }: { t: Turn; bot?: Bot }) {
           {bot?.role && <span>{roleLabel(bot.role)}</span>}
         </p>
         <LiveSteps tools={t.tools} running writing={!waiting} />
-        <ThinkingBlock text={t.reasoning} running={waiting} />
+        {t.reasoning.trim() ? <ThinkingBlock text={t.reasoning} running={waiting} /> : null}
         {!waiting && (
-          <div className="bubble">
+          <div className={sm.text.length < 6000 ? 'bubble answer-live' : 'bubble'}>
             <Md text={sm.text} caret={sm.caret} />
           </div>
         )}

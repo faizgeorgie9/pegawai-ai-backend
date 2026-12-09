@@ -1,7 +1,7 @@
 // Daftar (signup): name, business, email, password of at least 8 characters, and a plan chosen from the
 // cards the BFF serves. The screen may not send a signup without a plan, and a refused signup shows the
 // BFF's plain sentence.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as BffModule from './bff'
 import type { Plan } from './bff'
@@ -93,9 +93,10 @@ describe('Daftar (signup)', () => {
 
   it('shows the plan limits as cards and tells employees they need an invite, not an account', async () => {
     await openSignup()
-    expect(screen.getAllByRole('radio')).toHaveLength(3)
-    expect(screen.getAllByText(/pegawai AI/)).toHaveLength(3)
-    expect(screen.getAllByText(/kursi/)).toHaveLength(3)
+    const plans = screen.getByRole('radiogroup', { name: 'Pilih paket' })
+    expect(within(plans).getAllByRole('radio')).toHaveLength(3)
+    expect(within(plans).getAllByText(/pegawai AI/)).toHaveLength(3)
+    expect(within(plans).getAllByText(/kursi/)).toHaveLength(3)
     expect(
       screen.getByText('Karyawan? Tidak perlu daftar. Minta pemilik usaha mengirim tautan undangan.'),
     ).toBeTruthy()

@@ -1,0 +1,79 @@
+/* Beranda: the owner's morning greeting, the plan's usage as one quiet line, and the day's work.
+   Tokens from styles.css, motion from motion.css (Motion B: a staggered entrance once, lifts on the panels).
+   Kept out of pages.css on purpose: the shell stays Work's, this screen's composition is here. */
+
+.page.dash { gap: var(--s-5); }
+
+/* ---- greeting (the page's one large line; "Beranda" stays in its accessible name) ---- */
+.dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; min-width: 0; }
+.dash-hello { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dash-greet { font-family: var(--font-display); font-size: clamp(23px, 2.1vw, 28px); line-height: 1.15; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-wrap: balance; }
+.dash-hello .quiet { font-size: var(--t-body); text-wrap: pretty; }
+.dash-head > .btn { flex: none; }
+
+/* ---- Pemakaian paket: one status line, no card that has to fill a neighbour ---- */
+.dash-plan { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-4); min-width: 0; padding: 10px var(--s-4); border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--raised); transition: border-color 200ms var(--ease); }
+.dash-plan[data-loading] { min-height: 46px; }
+.dash-plan-label { padding: 0; font-family: var(--font-body); font-size: var(--t-small); font-weight: 600; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+.dash-plan-amount { display: inline-flex; align-items: baseline; gap: 0; min-width: 0; }
+.dash-plan-amount b { font-size: 18px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.dash-plan-amount .usd-note { margin-left: 6px; font-size: 12px; color: var(--faint); }
+.dash-plan-meter { flex: 1 1 180px; max-width: 340px; min-width: 120px; }
+.dash-plan-meter .set-meter { margin-top: 0; }
+.dash-plan-note { min-width: 0; font-size: var(--t-small); color: var(--muted); }
+.dash-plan-note .num { color: var(--text); font-weight: 600; }
+.dash-plan-more { margin-left: auto; flex: none; min-height: 32px; }
+.dash-plan[data-state="warning"] { border-color: var(--warn-line); }
+.dash-plan[data-state="warning"] .set-meter span { background: var(--warn-line); }
+.dash-plan[data-state="exceeded"] { border-color: var(--bad-ink); }
+.dash-plan[data-state="exceeded"] .set-meter span { background: var(--bad-ink); }
+
+/* The quota warning under the line is an alert, not a panel: keep it to the reading width of the sentence. */
+.dash .plan-quota { max-width: 100%; margin: var(--s-2) 0 0; }
+.dash .plan-quota .btn.link { height: auto; padding: 0; }
+
+/* ---- the day's cards: they enter together once, then stay still while the data changes ---- */
+.dash-flow { display: contents; }
+.dash-card { min-width: 0; }
+.dash-card > .ledger { margin-top: var(--s-1); }
+.dash-card > .btn.link.small { align-self: flex-start; min-height: 40px; padding-top: var(--s-2); }
+
+/* ---- "Lengkapi Profil Bisnis": a quiet two-part row, not a tall block ---- */
+.dash-remind { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-5); row-gap: var(--s-2); padding: var(--s-4) var(--s-5); }
+.dash-remind h2 { padding-bottom: 4px; font-size: var(--t-lead); line-height: 1.3; white-space: normal; }
+.dash-remind-text { min-width: 0; }
+.dash-remind-text .quiet { max-width: 66ch; }
+.dash-remind-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.dash-remind-actions .btn { margin-top: 0; }
+
+/* ---- onboarding checklist: one progress line under the bar, steps stagger when opened ---- */
+.dash-onb { padding-bottom: var(--s-4); }
+.onb-rail { display: block; height: 3px; margin-top: var(--s-2); overflow: hidden; border-radius: 999px; background: var(--accent-track); }
+.onb-rail i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transform-origin: left center; transition: transform 320ms var(--page-ease); }
+.dash-onb .onb-list { margin-top: var(--s-2); border-top: 0; }
+.dash-onb .onb-step[data-done] .onb-mark { animation: dash-onb-pop 480ms var(--spring) both; }
+@keyframes dash-onb-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+@media (max-width: 1023px) {
+  .dash-remind { grid-template-columns: minmax(0, 1fr); }
+  .dash-remind-actions { justify-content: flex-start; }
+}
+
+@media (max-width: 640px) {
+  .page.dash { gap: var(--s-4); }
+  .dash-head { align-items: flex-start; }
+  .dash-head > .btn { min-height: 40px; }
+  .dash-greet { font-size: 23px; }
+  .dash-plan { padding: var(--s-2) var(--s-3); gap: 4px var(--s-3); }
+  .dash-plan-label { flex-basis: auto; }
+  .dash-plan-meter { flex-basis: 100%; max-width: none; }
+  .dash-plan-note { flex: 1 1 140px; }
+  .dash-plan-more { margin-left: auto; min-height: 40px; }
+  .dash-remind { padding: var(--s-4); }
+  .dash-remind-actions .btn { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-rail i { transition: none !important; }
+  .dash-onb .onb-step[data-done] .onb-mark { animation: none !important; }
+}

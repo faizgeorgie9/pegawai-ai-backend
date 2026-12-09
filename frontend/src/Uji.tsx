@@ -13,13 +13,15 @@ import type { RunResult } from './results'
 import { SCENARIOS, joinTurns } from './scenarios'
 import type { Scenario } from './scenarios'
 import { ErrorLine, roleLabel } from './ui'
-import { Empty, Loading, PageHead, Opt, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty, PageHead, Opt, useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
 import { go, useRoute } from './router'
 import { useFollow, useRun } from './useRun'
 import type { RunStatus } from './useRun'
 import { OpenInChat, RunBar } from './ws-common'
+import { TabTrack } from './tabs'
 
 const ROUTE = 'Tampilan → layanan → mesin agen'
 const VERDICT_LABEL = { pass: 'Lulus', fail: 'Gagal', blocked: 'Nonaktif' } as const
@@ -300,13 +302,13 @@ function UjiPage() {
       </a>
       <PageHead title="Evaluasi mutu" sub="Jalankan skenario uji, bandingkan hasil, lalu beri nilai 1–5." />
 
-      <div className="tabs" role="tablist" aria-label="Bagian Evaluasi">
+      <TabTrack active={tab === 'uji' ? 0 : tab === 'bandingkan' ? 1 : 2} label="Bagian Evaluasi" className="tabs">
         {([['uji', 'Uji'], ['bandingkan', 'Bandingkan'], ['ringkasan', 'Ringkasan']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={busy && tab !== k} onClick={() => setTab(k)}>
             {l}
           </button>
         ))}
-      </div>
+      </TabTrack>
 
       {tab === 'ringkasan' && (
         <>
@@ -314,7 +316,7 @@ function UjiPage() {
           {summary.state === 'error' && <ErrorLine text={summary.error} onRetry={summary.retry} />}
           <div className="block">
             <header><h2>Riwayat evaluasi</h2></header>
-            {log.state === 'loading' && <Loading text="Memuat riwayat evaluasi..." shape="table" />}
+            {log.state === 'loading' && <Preparing what="riwayat evaluasi" min={240} />}
             {log.state === 'error' && <ErrorLine text={log.error} onRetry={log.retry} />}
             {log.state === 'ok' && (log.data?.length ?? 0) > 0 && <LogTable rows={log.data ?? []} />}
             {log.state === 'ok' && (log.data?.length ?? 0) === 0 && (
@@ -335,13 +337,13 @@ function UjiPage() {
             <section className="pick-list" aria-labelledby="cases-h">
               <header className="pick-head">
                 <h2 id="cases-h">Kasus uji</h2>
-                <div className="seg" role="tablist" aria-label="Kelompok skenario">
+                <TabTrack active={group === 'all' ? 0 : group === 'marketing' ? 1 : 2} label="Kelompok skenario" className="seg">
                   {(['all', 'marketing', 'cs'] as const).map((g) => (
                     <button key={g} role="tab" aria-selected={group === g} onClick={() => setGroup(g)}>
                       {g === 'all' ? 'Semua' : g === 'marketing' ? 'Marketing' : 'CS'}
                     </button>
                   ))}
-                </div>
+                </TabTrack>
               </header>
               <ul className="cases">
                 {shownRows.map((s) => (
@@ -403,10 +405,10 @@ function UjiPage() {
                   <div className="cmp-opts">
                     <div className="cmp-kind">
                       <span className="field-label" id="cmp-kind-label">Cara membandingkan</span>
-                      <div className="seg" role="tablist" aria-labelledby="cmp-kind-label">
+                      <TabTrack active={kind === 'repeat' ? 0 : 1} labelledBy="cmp-kind-label" className="seg">
                         <button role="tab" aria-selected={kind === 'repeat'} disabled={busy} onClick={() => setKind('repeat')}>Diulang beberapa kali</button>
                         <button role="tab" aria-selected={kind === 'agents'} disabled={busy} onClick={() => setKind('agents')}>Dua agen</button>
-                      </div>
+                      </TabTrack>
                     </div>
                     {kind === 'repeat' ? (
                       <label className="field">

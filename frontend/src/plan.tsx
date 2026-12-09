@@ -3,8 +3,10 @@ import { api, errText } from './bff'
 import type { ArchivedView, LimitInfo, Me, Plan, PlanOptions } from './bff'
 import { useData } from './data'
 import { ErrorLine, nf } from './ui'
-import { Loading, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { useLoad } from './ui-basic'
 import { useRp } from './rupiah'
+import { StaggerUl } from './stagger'
 import './plan.css'
 
 // Pengaturan > Paket & pemakaian: the owner asks for a package; the platform team answers. Nothing switches
@@ -33,7 +35,7 @@ export function PaketChoices({ me }: { me: Me }) {
   const [busy, setBusy] = useState('')
   const [problem, setProblem] = useState('')
 
-  if (o.state === 'loading' && !o.data) return <Loading text="Memuat paket..." />
+  if (o.state === 'loading' && !o.data) return <Preparing what="paket" min={200} />
   if (o.state === 'error' && !o.data) return <ErrorLine text={o.error} onRetry={o.retry} />
   const data = o.data
   if (!data) return null
@@ -163,7 +165,7 @@ export function PaketChoices({ me }: { me: Me }) {
           </div>
         </div>
       ) : (
-        <ul className="plan-grid">
+        <StaggerUl className="plan-grid">
           {d.plans.map((p) => {
             const current = me.plan.id === p.id
             return (
@@ -184,7 +186,7 @@ export function PaketChoices({ me }: { me: Me }) {
               </li>
             )
           })}
-        </ul>
+        </StaggerUl>
       )}
     </section>
   )

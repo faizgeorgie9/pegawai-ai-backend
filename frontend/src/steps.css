@@ -2,11 +2,23 @@
    component, which chat, group chat, Marketing and Customer Service all use. */
 
 .steps { display: flex; flex-direction: column; gap: 4px; max-height: 176px; overflow-y: auto; color: var(--muted); font-size: 13px; }
-.step { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1.4; }
+.step { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 1.4; animation: step-in 220ms var(--page-ease) both; }
 .step-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: none; color: var(--st-done); }
 .step .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .step[data-s="run"] { color: var(--text); }
+.step[data-s="run"] .ai-glyph { color: var(--st-run); }
 .step[data-s="run"] .dot { background: var(--st-run); animation: pulse 1.4s ease-in-out infinite; }
+.step[data-s="done"] .step-mark svg { animation: step-pop 260ms var(--spring) both; }
+
+/* the one live line: "Sedang berpikir" with the living mark, or the turning glyph and the timer while tools work */
+.steps-live { display: flex; flex-direction: column; gap: 6px; }
+.steps-status { display: flex; align-items: center; min-height: 20px; font-size: 13px; color: var(--muted); }
+.steps-status-line { display: inline-flex; align-items: center; gap: 7px; }
+.steps-status-line .ai-glyph { color: var(--text); }
+.steps-status-line .num { font-size: 13px; color: var(--faint); }
+
+@keyframes step-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes step-pop { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
 .step[data-s="bad"] .dot { background: var(--st-fail); }
 .step-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .step-note { color: var(--st-fail-ink); font-size: 12px; }
@@ -20,6 +32,7 @@
 @keyframes caret { 50% { opacity: 0; } }
 .draft-text[data-caret]::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; background: var(--accent); animation: caret 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) {
+  .step, .step[data-s="done"] .step-mark svg { animation: none; }
   .step[data-s="run"] .dot { animation: none; }
   .draft-text[data-caret]::after { content: none; }
 }

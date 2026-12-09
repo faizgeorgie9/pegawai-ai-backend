@@ -5,7 +5,8 @@ import { useAdminMode, useIsAdmin } from './adminMode'
 import { probeFeature, useFeatureState } from './features'
 import { Dialog, ErrorLine } from './ui'
 import { toolsetText } from './ui-extra'
-import { Loading, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { useLoad } from './ui-basic'
 import { cachedRead, forgetReads } from './session-cache'
 import { CustomSkills } from './custom-skills'
 
@@ -84,7 +85,7 @@ export function AgentSkills({ slug, packageCode = '' }: { slug: string; packageC
   if (r.state === 'loading') {
     return (
       <>
-        <Loading text="Memuat kemampuan..." shape="lines" />
+        <Preparing what="daftar kemampuan" min={200} />
         {custom}
       </>
     )
@@ -102,34 +103,6 @@ export function AgentSkills({ slug, packageCode = '' }: { slug: string; packageC
       <SkillSwitches slug={slug} skills={local ?? r.data} onChange={setLocal} />
       {custom}
     </>
-  )
-}
-
-// Card shapes of the loaded grid; the third line is the "Dipakai" line, so the grid height does not jump.
-function SkillsSkeleton() {
-  return (
-    <div className="skel skel-skills" role="status" aria-busy="true">
-      <span className="sr">Memuat kemampuan pegawai…</span>
-      <div className="skel-body" aria-hidden="true">
-        <ul className="app-grid app-mini-grid">
-          {Array.from({ length: 12 }, (_, i) => (
-            <li key={i} className="app-card app-mini skel-skill-card">
-              <span className="skel-head">
-                <i className="skel-bar w40" />
-              </span>
-              <i className="skel-btn sm" />
-              <span className="skel-desc">
-                <i className="skel-bar w70 thin" />
-                <i className="skel-bar w40 thin" />
-              </span>
-              <span className="skel-who">
-                <i className="skel-bar w60 thin" />
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
   )
 }
 
@@ -152,17 +125,9 @@ export function SkillsSection({ q = '' }: { q?: string }) {
         <h2 id="g-skills" className="sr">
           Keahlian pegawai
         </h2>
-        <p className="quiet small">
-          Kemampuan bawaan yang bisa dinyalakan atau dimatikan untuk tiap pegawai.
-          {r.state === 'loading' && !r.data && (
-            <span className="slow-note" aria-hidden="true">
-              {' '}
-              Sedang memuat daftar kemampuan…
-            </span>
-          )}
-        </p>
+        <p className="quiet small">Kemampuan bawaan yang bisa dinyalakan atau dimatikan untuk tiap pegawai.</p>
       </header>
-      {r.state === 'loading' && !r.data && <SkillsSkeleton />}
+      {r.state === 'loading' && !r.data && <Preparing what="daftar kemampuan" min={280} />}
       {r.state === 'error' && !r.data && <ErrorLine text="Daftar kemampuan belum bisa dimuat. Coba lagi sebentar." onRetry={r.retry} />}
       {names.size > 0 && (
         <ul className="app-grid app-mini-grid">

@@ -71,13 +71,33 @@ describe('Pengaturan > Bisnis', () => {
 })
 
 describe('Pengaturan > Kunci layanan AI', () => {
-  it('no longer lives in Pengaturan; the old address falls back and reads nothing', async () => {
+  it('is the owner’s section, with the plain intro, and reads the keys it can save', async () => {
     h.isAdmin = true
     h.aiAccounts = true
     render(<Settings section="akun-ai" />)
 
+    expect(screen.getByRole('link', { name: 'Kunci layanan AI' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Kunci layanan AI' })).toBeTruthy()
+    expect(screen.getByText(/Opsional\. Pakai akun AI milik usaha Anda sendiri\./)).toBeTruthy()
+    expect(h.aiAccountList).toHaveBeenCalled()
+  })
+
+  it('is not offered to staff, and reads nothing for them', async () => {
+    h.isAdmin = false
+    render(<Settings section="akun-ai" />)
+
+    expect(screen.getByRole('heading', { name: 'Akun' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Kunci layanan AI' })).toBeNull()
+    expect(screen.queryByText(/Opsional\. Pakai akun AI milik usaha Anda sendiri\./)).toBeNull()
+    expect(h.aiAccountList).not.toHaveBeenCalled()
+  })
+
+  it('is hidden when the BFF does not serve keys', () => {
+    h.isAdmin = true
+    h.aiAccounts = false
+    render(<Settings section="akun-ai" />)
+
     expect(screen.getByRole('heading', { name: 'Bisnis' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Kunci layanan AI' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Kunci layanan AI' })).toBeNull()
     expect(h.aiAccountList).not.toHaveBeenCalled()
   })

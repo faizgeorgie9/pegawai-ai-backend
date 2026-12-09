@@ -230,10 +230,14 @@ def _load_package(folder: Path) -> Package | None:
 
 
 _cache: dict[str, tuple[int, dict[str, Package]]] = {}
+_sector_cache: list[dict] | None = None
+MAPPING_FILE = "industry_mapping.json"
 
 
 def clear_cache() -> None:
+    global _sector_cache
     _cache.clear()
+    _sector_cache = None
 
 
 def _root() -> Path:
@@ -360,14 +364,29 @@ def _plain_role_default(text: str) -> str:
     return plain.replace("{{", "").replace("}}", "").replace("`", "").strip()
 
 
-def template_view(pkg: Package) -> dict:
+def _default_name(code: str, taken: frozenset[str]) -> tuple[str, list[str]]:
+    """The human name an owner sees prefilled for this role, and the next alternates.
+
+    `taken` holds the names this workspace already uses (lower case). The first free name wins, so a second
+    Customer Service hire is offered "Putri" instead of clashing with an existing "Siti".
+    """
+    primary, alternates = package_data.DEFAULT_NAMES.get(code, ("", ()))
+    choices = [primary, *alternates] if primary else []
+    free = next((n for n in choices if n.lower() not in taken), choices[0] if choices else "")
+    return free, list(alternates)
+
+
+def template_view(pkg: Package, taken: frozenset[str] = frozenset()) -> dict:
     _supported, unavailable = _tools(pkg)
+    default_name, alternates = _default_name(pkg.code, taken)
     return {
         "id": pkg.code, "kind": "package", "code": pkg.code,
         "name": pkg.title, "role": pkg.title, "team": pkg.division_name,
         "color": pkg.color, "description": pkg.summary,
         "division": {"id": pkg.division_id, "name": pkg.division_name},
         "title": pkg.title, "summary": pkg.summary,
+        "default_name": default_name,
+        "name_alternates": alternates,
         "skills": [{"name": s.name, "title": s.title, "description": s.description} for s in pkg.skills],
         "fields": [{**f, "default": _plain_role_default(f["default"])} for f in pkg.fields],
         "channels": _channels(pkg),
@@ -380,17 +399,66 @@ def template_view(pkg: Package) -> dict:
     }
 
 
-def list_templates() -> list[dict]:
-    return [template_view(p) for p in load_all().values()]
+def list_templates(taken: frozenset[str] = frozenset()) -> list[dict]:
+    return [template_view(p, taken) for p in load_all().values()]
 
 
 def builtin_template_view(row: dict, description: str) -> dict:
     """The five builtin employees keep their old shape; package fields are empty."""
     return {"id": row["id"], "kind": "builtin", "name": row["name"], "role": row["role"],
             "team": row["team"], "color": row["color"], "description": description,
-            "code": "", "division": None, "title": row["role"], "summary": description, "skills": [],
+            "code": "", "division": None, "title": row["role"], "summary": description,
+            "default_name": row["name"], "name_alternates": [], "skills": [],
             "fields": [], "channels": [], "schedules": [], "approvals": [], "human_only": [],
             "knowledge": {"allowed": [], "denied": []}, "model_tier": "", "tools_unavailable": []}
+
+
+# ---------- business sectors (onboarding) ----------
+# The sectors come from the Master Catalog v2.0 file the team keeps on the shared Drive (schema 1.1.0,
+# catalog 2.0): 01-12 from the catalog, 13-18 from Kak Khrisna's mapping, 19-22 from an R&D proposal. It
+# ships beside the packages and is served through GET /templates, so a new owner's onboarding needs no extra
+# request and no second source of truth. Only `sectors` is served; `backlog_sector_ideas` at the top level is
+# a private idea list, not an offer, and never reaches the owner.
+
+def _sector_roles(raw, known: dict[str, Package]) -> list[str]:
+    """Catalog order, limited to roles this release can actually hire (all 20 today, never a dead row)."""
+    return [c for c in raw or [] if isinstance(c, str) and c in known]
+
+
+def sectors() -> list[dict]:
+    """The sectors an owner chooses from, each with its core roles and relevance groups."""
+    global _sector_cache
+    if _sector_cache is not None:
+        return _sector_cache
+    path = _root() / MAPPING_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log.exception("daftar bidang usaha %s tidak terbaca", path)
+        raise ApiError(500, "Daftar bidang usaha belum bisa dibaca. Coba lagi sebentar.")
+    known = load_all()
+    out: list[dict] = []
+    for sector in data.get("sectors") or []:
+        relevance = sector.get("template_relevance") or {}
+        groups = {key: _sector_roles(relevance.get(key), known)
+                  for key in ("sangat_relevan", "relevan", "opsional")}
+        chosen = _sector_roles(sector.get("onboarding_auto_select_roles"), known)
+        if not chosen:  # a catalog drift must not leave the owner with nothing ticked
+            chosen = groups["sangat_relevan"][:6]
+        if not sector.get("id") or not sector.get("name_id"):
+            continue
+        out.append({
+            "id": str(sector["id"]),
+            "name_id": str(sector["name_id"]),
+            "example_needs_id": str(sector.get("example_needs_id") or ""),
+            "special_boundary_id": str(sector.get("special_boundary_id") or ""),
+            "onboarding_auto_select_roles": chosen,
+            "template_relevance": groups,
+        })
+    if not out:
+        raise ApiError(500, "Daftar bidang usaha kosong. Coba lagi sebentar.")
+    _sector_cache = out
+    return out
 
 
 # ---------- business profile ----------

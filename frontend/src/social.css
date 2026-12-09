@@ -17,7 +17,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--raised);
   color: var(--text);
   font-size: 13px;
@@ -108,7 +108,7 @@
   padding: var(--s-2) 0;
 }
 .sp-row + .sp-row { border-top: 1px solid var(--rule); }
-.sp-thumb { display: block; flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: var(--raised); }
+.sp-thumb { display: block; flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-sm); background: var(--raised); }
 .sp-thumb-empty { background: var(--raised); }
 .sp-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sp-cap { margin: 0; font-size: 14px; }

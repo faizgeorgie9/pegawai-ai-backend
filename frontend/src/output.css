@@ -23,14 +23,6 @@
 .out-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 .out-tile .out-skel { width: 100%; aspect-ratio: 4 / 3; height: auto; border-radius: 0; }
-/* The skeleton repeats the real tile's boxes (media, three text lines, two buttons) so the grid does not
-   jump when the files arrive; line boxes use the same 21/19 px heights as the text they stand in for. */
-.out-tile.skel .out-body { gap: 2px; }
-.out-tile.skel .out-body .skel-bar { height: 21px; }
-.out-tile.skel .out-body .skel-bar + .skel-bar { height: 19px; }
-.out-tile.skel .out-foot .skel-block { height: 36px; border-radius: var(--radius-control); }
-.out-tile.skel .skel-bar,
-.out-tile.skel .skel-block { animation: skel 1.6s ease-in-out infinite; }
 
 .out-play { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
 
@@ -59,13 +51,10 @@
   .out-page .btn { min-height: 40px; }
   .out-chip { height: 40px; }
   .out-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-  /* A 167 px tile wraps most file names and some "name · time" lines; both reserve two lines, so the
-     skeleton and every real tile share one height and nothing jumps when the files arrive. */
+  /* A 167 px tile wraps most file names and some "name · time" lines; both reserve two lines, so every
+     real tile shares one height and nothing jumps when the files arrive. */
   .out-name { min-height: 42px; }
   .out-who { min-height: 39px; }
-  .out-tile.skel .out-body .skel-bar:first-child { height: 42px; }
-  .out-tile.skel .out-body .skel-bar:last-child { height: 39px; }
-  .out-tile.skel .out-foot .skel-block { height: 40px; }
   .out-play { width: 32px; height: 32px; }
   .out-foot .btn.sm { height: 40px; padding: 0 var(--s-2); }
   /* A 375 px tile is 167 px wide: "Mengunduh…" needs the whole footer while the file is being fetched. */

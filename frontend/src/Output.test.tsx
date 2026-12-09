@@ -54,6 +54,6 @@ describe('Output filters', () => {
 
     expect(h.outputs).toHaveBeenCalledTimes(2)
     expect(screen.getByText('foto.png')).toBeTruthy()
-    expect(screen.queryByText('Memuat hasil…')).toBeNull()
+    expect(screen.queryByText('Sedang menyiapkan hasil kerja…')).toBeNull()
   })
 })

@@ -3,7 +3,7 @@ import { api, errText } from './bff'
 import type { ConnProvider, ImportResult, PickItem } from './bff'
 import { useConnections } from './connections-data'
 import { Dialog, ErrorLine } from './ui'
-import { Loading } from './ui-basic'
+import { Preparing } from './ai-alive'
 
 // One picker for Google Drive files: search, tick, import into the Knowledge Base (BFF does the reading).
 const COPY = {
@@ -69,7 +69,7 @@ export function SourcePicker({ provider, onClose, onDone }: { provider: Extract<
   return (
     <Dialog title={t.title} onClose={onClose} wide>
       <div className="dlg-body src-picker">
-        {conns.state === 'loading' && !conns.data && <Loading text="Memeriksa sambungan..." shape="lines" />}
+        {conns.state === 'loading' && !conns.data && <Preparing what="sambungan" size="sm" min={140} />}
         {conns.state === 'error' && !conns.data && <ErrorLine text={conns.error} onRetry={conns.retry} />}
         {status && status !== 'connected' && (
           <div className="state" role="status">
@@ -103,7 +103,7 @@ export function SourcePicker({ provider, onClose, onDone }: { provider: Extract<
               </button>
             </form>
             {load === 'error' && <ErrorLine text={error} onRetry={() => void fetchPage(term, null)} />}
-            {load === 'loading' && !items.length && <Loading text={`Memuat ${t.what}...`} shape="lines" />}
+            {load === 'loading' && !items.length && <Preparing what={t.what} size="sm" min={140} />}
             {load !== 'loading' && load !== 'error' && !items.length && (
               <p className="quiet">
                 {term ? `Tidak ada ${t.what} yang cocok dengan "${term}".` : 'Belum ada berkas yang bisa dipilih.'}

@@ -3,7 +3,8 @@ import { api, errText } from './bff'
 import type { PlanRequest } from './bff'
 import { useData } from './data'
 import { ErrorLine } from './ui'
-import { Loading, PageHead, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { PageHead, useLoad } from './ui-basic'
 import './pages.css'
 import './plan.css'
 
@@ -16,7 +17,7 @@ const stamp = (iso: string | null) =>
 export default function PermintaanPaket() {
   const fn = useCallback(() => api.platformPlanRequests(), [])
   const list = useLoad(fn)
-  if (list.state === 'loading' && !list.data) return <Loading text="Memuat permintaan paket..." />
+  if (list.state === 'loading' && !list.data) return <Preparing what="permintaan paket" min={240} />
   if (list.state === 'error' && !list.data) return <ErrorLine text={list.error} onRetry={list.retry} />
   const d = list.data
   return (

@@ -1,22 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api, errText } from './bff'
 import type { Bot, Template } from './bff'
 import { BusinessProfileForm } from './business-profile'
 import { useData } from './data'
 import { agenPath } from './router'
-import { INDUSTRIES, industryById } from './industry-catalog'
+import { divisionSections, freeDefaultName, roleSections, sectorMatches, splitSectorName, suggestedCount } from './industry-catalog'
+import type { RoleRow as SectorRole } from './industry-catalog'
 import { settleStart } from './onboarding-start'
-import type { CatalogDivision, CatalogEmployee } from './industry-catalog'
+import { StaggerUl } from './stagger'
 import { BotAvatar, ErrorLine, roleLabel } from './ui'
-import { Empty, Loading, PageHead, useLoad } from './ui-basic'
+import { Empty, useLoad } from './ui-basic'
+import { AiGlyph, Preparing } from './ai-alive'
+import { ModelPicker, modelChoiceLabel, splitModel, useModelChoices } from './ui-extra'
+import { useCountUp } from './motion'
 import './pages.css'
 import './start.css'
 
-// Onboarding by business type (#/mulai, owner only): pick the kind of business, tick the suggested employees,
-// then the page creates them one by one and puts each division's team together. Non-technical language only.
+// Onboarding by business sector (#/mulai, owner only): pick one of the sectors the catalog ships (22 today, or
+// "Usaha lain" to pick the employees yourself), the page ticks the core roles for it, and the owner renames /
+// unticks / adds roles, chooses one model for the team, then the page creates the employees and puts each
+// division's team together. Plain Indonesian only, no dead rows: every role listed comes from the package
+// catalog, so every one of them can be hired.
 
 type Step = 'profil' | 'usaha' | 'pilih' | 'proses' | 'selesai'
-type PickState = { on: boolean; name: string; values: Record<string, string> }
+type PickState = { on: boolean; name: string; model: string; values: Record<string, string> }
 type RunStatus = 'wait' | 'doing' | 'done' | 'error'
 
 interface RunRow {
@@ -32,6 +39,8 @@ interface RunRow {
   error: string
   bot: Bot | null
   values: Record<string, string>
+  model: string
+  provider: string
 }
 
 interface TeamRow {
@@ -42,27 +51,39 @@ interface TeamRow {
 }
 
 interface Choice {
-  key: string
-  div: CatalogDivision
-  emp: CatalogEmployee
+  code: string
   tpl: Template
 }
 
-// Planned employees have no template id yet, so they are keyed by their plan code and title instead.
-const empKey = (emp: CatalogEmployee) => emp.template || `plan-${emp.plan}-${emp.title}`.replace(/\W+/g, '-')
-const pickKey = (div: CatalogDivision, emp: CatalogEmployee) => `${div.id}:${empKey(emp)}`
-const nameFieldId = (div: CatalogDivision, emp: CatalogEmployee) => `nm-${div.id}-${empKey(emp)}`
+// Satu kelompok baris pegawai: kelompok relevansi sebuah sektor, atau kelompok divisi pada pilihan "Usaha lain".
+type Section = { key: string; label: string; hint: string; collapsed: boolean; rows: SectorRole[] }
 
 const statusWantsProfile = (e: unknown) => e instanceof ApiError && e.status === 409
 
 const STATUS_PILL: Record<RunStatus, string> = { wait: 'idle', doing: 'run', done: 'ok', error: 'bad' }
 const STATUS_TEXT: Record<RunStatus, string> = { wait: 'Menunggu', doing: 'Membuat…', done: 'Selesai', error: 'Gagal' }
 
+// The count in "N pegawai sudah bekerja" ticks once when the result screen opens. It is its own component so the
+// hook starts on that screen, not while the employees are still being made.
+function ReadyCount({ n }: { n: number }) {
+  const shown = useCountUp(n, 600)
+  return (
+    <b className="num start-ready-n">
+      {shown}
+    </b>
+  )
+}
+
 export default function Mulai() {
   const { bots, me, settings, setDialog, flash, refreshBots, refreshGroups, refreshMe } = useData()
   const [step, setStep] = useState<Step>('profil')
-  const [industryId, setIndustryId] = useState('')
+  const [sectorId, setSectorId] = useState('')
+  const [manual, setManual] = useState(false)
+  const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<Record<string, PickState>>({})
+  const [teamModel, setTeamModel] = useState('')
+  const [modelTouched, setModelTouched] = useState(false)
+  const [modelRow, setModelRow] = useState('')
   const [rows, setRows] = useState<RunRow[]>([])
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [progress, setProgress] = useState(0)
@@ -77,15 +98,27 @@ export default function Mulai() {
   const prevStep = useRef<Step>(step)
   const [focusKey, setFocusKey] = useState('')
 
-  const tplFn = useCallback(() => api.templates(), [])
-  const tpls = useLoad(tplFn)
+  const catalogFn = useCallback(() => api.start(), [])
+  const catalog = useLoad(catalogFn)
+  const tpls = catalog.data?.templates ?? []
+  const sectors = catalog.data?.sectors ?? []
+  const byId = new Map(tpls.map((t) => [t.id, t]))
+  const sector = sectors.find((s) => s.id === sectorId)
+  // "Usaha lain": every role grouped by division. Built once per catalog load.
+  const manualSections = useMemo(() => divisionSections(tpls), [tpls])
+  const sections: Section[] = manual ? manualSections : roleSections(sector, byId)
+  const shownSectors = sectors.filter((s) => sectorMatches(s, query))
+  // One model control for the whole team: the plan's default until the owner changes it.
+  const choices = useModelChoices()
+  const teamChoice = modelTouched ? teamModel : (choices?.default_model ?? '')
+
   const profileFn = useCallback(() => api.businessProfile(), [])
   const profile = useLoad(profileFn)
   const profileChecked = useRef(false)
   const skipFocus = useRef(false)
   const [profileFilled, setProfileFilled] = useState(false)
   const hasProfile = profileFilled || (profile.state === 'ok' && profile.data?.complete === true)
-  // First load: a complete Profil Bisnis skips straight to the kind of business; a missing one is filled first.
+  // First load: a complete Profil Bisnis skips straight to the sector list; a missing one is filled first.
   // That move is the data answering, not the owner clicking "Lanjut": the heading must not take focus (a page-wide
   // focus ring around a heading nobody asked for).
   useEffect(() => {
@@ -95,39 +128,27 @@ export default function Mulai() {
     if (next !== step) skipFocus.current = true
     setStep(next)
   }, [profile.state, profile.data, step])
-  const byId = new Map((tpls.data ?? []).map((t) => [t.id, t]))
-  const industry = industryById(industryId)
 
-  const ready = (emp: CatalogEmployee) => emp.status === 'ready' && emp.template !== '' && byId.has(emp.template)
+  const preselect = new Set(sections.flatMap((s) => s.rows.filter((r) => r.preselect).map((r) => r.code)))
+  const takenNames = new Set(bots.map((b) => b.name.trim().toLowerCase()))
 
-  // A tick, a name, and the optional role fields per employee. Role fields start empty: the default is a hint
-  // (the field placeholder), never a submitted value, so the BFF can resolve {{…}} against the real profile.
-  // Until the owner touches a row, the suggestion in the catalog decides: preselected names stay ticked, and
-  // the name starts as the one the BFF gives a builtin employee ("Siti"). A package employee gets a blank
-  // name, because the owner names their own hire.
-  const entry = (div: CatalogDivision, emp: CatalogEmployee): PickState => {
-    const saved = picked[pickKey(div, emp)]
-    if (saved) return saved
-    const tpl = byId.get(emp.template)
-    return { on: emp.preselect && ready(emp), name: tpl?.kind === 'builtin' ? tpl.name : '', values: {} }
-  }
+  // A tick, a name, the model, and the optional role fields per employee. Role fields start empty: the default is
+  // a hint (the field placeholder), never a submitted value, so the BFF can resolve {{…}} against the real profile.
+  // Until the owner touches a row the sector decides: core roles are ticked, and the name is the one this workspace
+  // does not use yet.
+  const entry = (code: string, tpl: Template): PickState =>
+    picked[code] ?? { on: preselect.has(code), name: freeDefaultName(tpl, takenNames), model: '', values: {} }
 
-  const setEntry = (div: CatalogDivision, emp: CatalogEmployee, patch: Partial<PickState>) => {
-    const key = pickKey(div, emp)
-    setPicked((p) => ({ ...p, [key]: { ...entry(div, emp), ...patch } }))
-  }
+  const setEntry = (code: string, tpl: Template, patch: Partial<PickState>) =>
+    setPicked((p) => ({ ...p, [code]: { ...entry(code, tpl), ...patch } }))
 
   const selected: Choice[] = []
-  if (industry) {
-    for (const div of industry.divisions) {
-      for (const emp of div.employees) {
-        if (!ready(emp)) continue
-        if (entry(div, emp).on) selected.push({ key: pickKey(div, emp), div, emp, tpl: byId.get(emp.template)! })
-      }
+  for (const section of sections) {
+    for (const row of section.rows) {
+      if (entry(row.code, row.tpl).on) selected.push({ code: row.code, tpl: row.tpl })
     }
   }
   const n = selected.length
-  const anyReady = !!industry && industry.divisions.some((d) => d.employees.some(ready))
 
   const syncRows = (next: RunRow[]) => {
     rowsRef.current = next
@@ -148,23 +169,23 @@ export default function Mulai() {
     const errs: Record<string, string> = {}
     const seen = new Map<string, number>()
     for (const c of selected) {
-      const name = entry(c.div, c.emp).name.trim().toLowerCase()
+      const name = entry(c.code, c.tpl).name.trim().toLowerCase()
       if (name) seen.set(name, (seen.get(name) ?? 0) + 1)
     }
     const existing = new Set(bots.map((b) => b.name.trim().toLowerCase()))
     for (const c of selected) {
-      const name = entry(c.div, c.emp).name.trim()
+      const name = entry(c.code, c.tpl).name.trim()
       const low = name.toLowerCase()
-      if (!name) errs[c.key] = 'Nama wajib diisi.'
-      else if (name.length > 40) errs[c.key] = 'Nama maksimal 40 karakter.'
-      else if (!/\p{L}/u.test(name)) errs[c.key] = 'Nama harus memuat huruf.'
-      else if (existing.has(low) || (seen.get(low) ?? 0) > 1) errs[c.key] = 'Nama ini dipakai dua pegawai.'
+      if (!name) errs[c.code] = 'Nama wajib diisi.'
+      else if (name.length > 40) errs[c.code] = 'Nama maksimal 40 karakter.'
+      else if (!/\p{L}/u.test(name)) errs[c.code] = 'Nama harus memuat huruf.'
+      else if (existing.has(low) || (seen.get(low) ?? 0) > 1) errs[c.code] = 'Nama ini dipakai dua pegawai.'
     }
     setFieldErr(errs)
-    const firstBad = selected.find((c) => errs[c.key])
-    if (firstBad) setFocusKey(firstBad.key)
+    const firstBad = selected.find((c) => errs[c.code])
+    if (firstBad) setFocusKey(firstBad.code)
 
-    const needsProfile = selected.some((c) => c.tpl.kind === 'package') && !hasProfile
+    const needsProfile = selected.length > 0 && !hasProfile
     const over = me ? Math.max(0, bots.length + n - me.limits.max_bots) : 0
     const next = over > 0 ? `Paket Anda memuat ${me!.limits.max_bots} pegawai. Kurangi ${over} pilihan.` : Object.keys(errs).length ? 'Periksa nama pegawai yang ditandai.' : ''
     setProfileBlocked(needsProfile)
@@ -173,22 +194,28 @@ export default function Mulai() {
   }
 
   const create = () => {
-    if (!industry || !validate()) return
+    if (n === 0 || !validate()) return
     setProfileBlocked(false)
-    const list: RunRow[] = selected.map((c) => ({
-      key: c.key,
-      name: entry(c.div, c.emp).name.trim(),
-      title: c.emp.title,
-      role: c.tpl.role || c.emp.title,
-      team: c.tpl.team || c.div.label,
-      templateId: c.tpl.id,
-      divisionId: c.div.id,
-      division: c.div.label,
-      status: 'wait',
-      error: '',
-      bot: null,
-      values: entry(c.div, c.emp).values,
-    }))
+    const list: RunRow[] = selected.map((c) => {
+      const e = entry(c.code, c.tpl)
+      const chosen = splitModel(e.model || teamChoice)
+      return {
+        key: c.code,
+        name: e.name.trim(),
+        title: c.tpl.title,
+        role: c.tpl.title,
+        team: c.tpl.division?.name || c.tpl.team,
+        templateId: c.tpl.id,
+        divisionId: c.tpl.division?.id || c.tpl.team,
+        division: c.tpl.division?.name || c.tpl.team,
+        status: 'wait',
+        error: '',
+        bot: null,
+        values: e.values,
+        model: chosen.model ?? '',
+        provider: chosen.provider ?? '',
+      }
+    })
     syncRows(list)
     syncTeams([])
     setProgress(1)
@@ -214,7 +241,14 @@ export default function Mulai() {
       patchRow(i, { status: 'doing', error: '' })
       try {
         const values = Object.fromEntries(Object.entries(row.values).filter(([, v]) => v.trim() !== ''))
-        const bot = await api.createBot({ name: row.name, role: row.role, team: row.team, template: row.templateId, ...(Object.keys(values).length ? { values } : {}) })
+        const bot = await api.createBot({
+          name: row.name,
+          role: row.role,
+          team: row.team,
+          template: row.templateId,
+          ...(Object.keys(values).length ? { values } : {}),
+          ...(row.model && row.provider ? { model: row.model, provider: row.provider } : {}),
+        })
         patchRow(i, { status: 'done', bot })
         successes.push({ divisionId: row.divisionId, division: row.division, botId: bot.id })
       } catch (e) {
@@ -300,37 +334,165 @@ export default function Mulai() {
     void runAll()
   }
 
+  // On "Usaha lain" there is no sector name to print; the sentences that mention the business fall back to
+  // "usaha Anda" so the result screen still reads as a finished sentence.
+  const businessLabel = sector?.name_id ?? 'usaha Anda'
+
   const sub =
     step === 'profil'
-      ? 'Langkah 1 dari 3: isi nama usaha dulu.'
+      ? 'Cukup nama usaha dulu, lalu pilih pegawai yang cocok.'
       : step === 'usaha'
-        ? hasProfile
-          ? 'Langkah 1 dari 2: pilih jenis usaha.'
-          : 'Langkah 2 dari 3: pilih jenis usaha.'
+        ? 'Pilih satu bidang, lalu lihat pegawai yang kami sarankan.'
         : step === 'pilih'
-          ? hasProfile
-            ? 'Langkah 2 dari 2: pilih pegawai.'
-            : 'Langkah 3 dari 3: pilih pegawai.'
+          ? 'Centang yang perlu, ubah nama dan modelnya bila suka.'
           : undefined
+
+  // The rail counts the questions, not the two closing states: 3 questions without a complete Profil Bisnis,
+  // 2 with one. It fills from the left as the owner moves.
+  const railSteps: Exclude<Step, 'proses' | 'selesai'>[] = hasProfile ? ['usaha', 'pilih'] : ['profil', 'usaha', 'pilih']
+  const railIndex = step === 'proses' || step === 'selesai' ? railSteps.length : Math.max(0, railSteps.indexOf(step))
+  const railFraction = (railIndex + (step === 'proses' || step === 'selesai' ? 0 : 1)) / railSteps.length
+  const railLabel =
+    step === 'proses' ? 'Menyiapkan tim' : step === 'selesai' ? 'Selesai' : `Langkah ${railIndex + 1} dari ${railSteps.length}`
+
   const failed = rows.filter((r) => r.status === 'error')
   const allDone = rows.length > 0 && failed.length === 0
   const allFailed = rows.length > 0 && failed.length === rows.length
   const madeTeams = teams.filter((t) => t.status === 'done')
   const teamFailed = teams.some((t) => t.status === 'error')
+  const runDone = rows.filter((r) => r.status === 'done').length
+
+  // One row of the suggested list: tick, editable name, the role it does, and (when something is chosen) the
+  // model it will use plus the optional role fields.
+  const roleRow = (row: SectorRole, i: number) => {
+    if (!byId.has(row.code)) return null
+    const e = entry(row.code, row.tpl)
+    const err = fieldErr[row.code]
+    const fieldId = `nm-${row.code}`
+    const rowModel = e.model || teamChoice
+    return (
+      <li key={row.code} className="start-emp" data-on={e.on || undefined} style={{ ['--i' as string]: i }}>
+        <div className="start-emp-row" onClick={(ev) => {
+          const t = ev.target as HTMLElement
+          if (t.closest('input, label, button, a, select')) return
+          setEntry(row.code, row.tpl, { on: !e.on })
+        }}>
+          <span className="start-emp-av" aria-hidden="true">
+            {((e.name || row.tpl.title).trim().charAt(0) || '?').toUpperCase()}
+          </span>
+          <span className="start-emp-id">
+            <input
+              className="start-emp-name"
+              ref={(el) => {
+                fieldRefs.current[row.code] = el
+              }}
+              value={e.name}
+              maxLength={40}
+              autoComplete="off"
+              placeholder="Tulis nama…"
+              aria-label={`Nama untuk ${row.tpl.title}`}
+              aria-invalid={err ? true : undefined}
+              aria-describedby={err ? `${fieldId}-err` : undefined}
+              onChange={(ev) => setEntry(row.code, row.tpl, { name: ev.target.value })}
+            />
+            <span className="start-emp-role">{row.tpl.title}</span>
+            <small className="start-emp-why quiet">{row.tpl.summary}</small>
+            {err && (
+              <small className="err" role="alert" id={`${fieldId}-err`}>
+                {err}
+              </small>
+            )}
+          </span>
+          <span className="start-emp-pick">
+            <input
+              className="start-emp-input"
+              type="checkbox"
+              checked={e.on}
+              aria-label={row.tpl.title}
+              onChange={(ev) => setEntry(row.code, row.tpl, { on: ev.target.checked })}
+            />
+            <span className="start-emp-check" aria-hidden="true" />
+          </span>
+        </div>
+        {e.on && choices !== null && (
+          <div className="start-emp-model">
+            <small className="quiet small">Model: {modelChoiceLabel(choices, rowModel)}</small>
+            <button
+              type="button"
+              className="btn link small"
+              aria-expanded={modelRow === row.code}
+              onClick={() => setModelRow(modelRow === row.code ? '' : row.code)}
+            >
+              {modelRow === row.code ? 'Tutup' : 'Ubah'}
+            </button>
+          </div>
+        )}
+        {e.on && modelRow === row.code && choices !== null && (
+          <div className="start-emp-fields">
+            <ModelPicker
+              compact
+              label={`Model untuk ${e.name || row.tpl.title}`}
+              choices={choices}
+              value={rowModel}
+              onChange={(v: string) => setEntry(row.code, row.tpl, { model: v })}
+            />
+          </div>
+        )}
+        {e.on && (row.tpl.fields ?? []).length > 0 && (
+          <details className="start-more start-emp-more">
+            <summary>Sesuaikan isian {row.tpl.title} (opsional)</summary>
+            <div className="start-emp-fields">
+              <div className="start-fields">
+                <p className="quiet small">Kosongkan untuk memakai isian bawaan.</p>
+                <div className="fields">
+                  {row.tpl.fields.map((f) => (
+                    <label className="field" key={f.key}>
+                      <span>{f.label}</span>
+                      <input
+                        value={e.values[f.key] ?? ''}
+                        maxLength={500}
+                        autoComplete="off"
+                        placeholder={f.default || undefined}
+                        onChange={(ev) => setEntry(row.code, row.tpl, { values: { ...e.values, [f.key]: ev.target.value } })}
+                      />
+                      {f.help && <small className="quiet">{f.help}</small>}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </details>
+        )}
+      </li>
+    )
+  }
 
   return (
-    <section className="page" data-step={step}>
-      <a className="back" href="#/">
-        ← Beranda
-      </a>
-      <PageHead title="Siapkan pegawai AI Anda" sub={sub} />
-      {step !== 'proses' && step !== 'selesai' && (
-        <p className="start-skip">
-          <a className="btn link" href="#/" onClick={settleStart}>
-            Lewati, saya tambah sendiri
-          </a>
-        </p>
-      )}
+    <section className="page start-page" data-step={step}>
+      <header className="start-head">
+        <a className="back" href="#/">
+          ← Beranda
+        </a>
+        <div className="start-head-row">
+          <div className="start-titles">
+            <h1>Siapkan pegawai AI Anda</h1>
+            {sub && <p className="quiet">{sub}</p>}
+          </div>
+          {step !== 'proses' && step !== 'selesai' && (
+            <p className="start-skip">
+              <a className="btn link" href="#/" onClick={settleStart}>
+                Lewati, saya tambah sendiri
+              </a>
+            </p>
+          )}
+        </div>
+        <div className="start-rail">
+          <span className="start-rail-track" aria-hidden="true">
+            <i className="start-rail-fill" style={{ transform: `scaleX(${railFraction})` }} />
+          </span>
+          <span className="start-rail-count num">{railLabel}</span>
+        </div>
+      </header>
 
       {step === 'profil' && (
         <div className="start-step">
@@ -382,21 +544,76 @@ export default function Mulai() {
           <h2 ref={headRef} tabIndex={-1}>
             Usaha Anda bergerak di bidang apa?
           </h2>
-          <ul className="tpl-grid">
-            {INDUSTRIES.map((ind) => (
-              <li key={ind.id}>
-                <button type="button" className="tpl" aria-pressed={industryId === ind.id} onClick={() => setIndustryId(ind.id)}>
-                  <b>{ind.label}</b>
-                  <small>{ind.examples}</small>
+          {catalog.state === 'loading' && <Preparing what="pilihan bidang usaha" size="sm" min={140} />}
+          {catalog.state === 'error' && <ErrorLine text={catalog.error} onRetry={catalog.retry} />}
+          {catalog.state === 'ok' && (
+            <div className="start-search">
+              <input
+                type="search"
+                value={query}
+                onChange={(ev) => setQuery(ev.target.value)}
+                placeholder="Cari jenis usaha…"
+                aria-label="Cari jenis usaha"
+                autoComplete="off"
+              />
+              <p className="start-search-note quiet small" role="status">
+                {query.trim() === ''
+                  ? `${sectors.length} jenis usaha`
+                  : shownSectors.length > 0
+                    ? `${shownSectors.length} dari ${sectors.length} jenis usaha cocok`
+                    : 'Belum ada yang cocok. Coba kata lain, atau pilih "Usaha lain".'}
+              </p>
+            </div>
+          )}
+          {catalog.state === 'ok' && (
+            <StaggerUl className="tpl-grid start-industries">
+              {shownSectors.map((s) => {
+                const { title, detail } = splitSectorName(s.name_id)
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      className="tpl"
+                      title={s.name_id}
+                      aria-pressed={!manual && sectorId === s.id}
+                      onClick={() => {
+                        setManual(false)
+                        setSectorId(s.id)
+                        setPicked({})
+                        setModelRow('')
+                      }}
+                    >
+                      <b className="start-industry-name">{title}</b>
+                      <small className="start-industry-meta">
+                        {detail || `${suggestedCount(s)} pegawai disarankan`}
+                      </small>
+                    </button>
+                  </li>
+                )
+              })}
+              <li>
+                <button
+                  type="button"
+                  className="tpl start-industry-other"
+                  aria-pressed={manual}
+                  onClick={() => {
+                    setManual(true)
+                    setSectorId('')
+                    setPicked({})
+                    setModelRow('')
+                  }}
+                >
+                  <b className="start-industry-name">Usaha lain</b>
+                  <small className="start-industry-meta">Pilih pegawai sendiri</small>
                 </button>
               </li>
-            ))}
-          </ul>
+            </StaggerUl>
+          )}
           <div className="start-foot start-foot-sticky">
             <a className="btn quiet-btn" href="#/" onClick={settleStart}>
               Batal
             </a>
-            <button type="button" className="btn primary" disabled={!industryId} onClick={() => setStep('pilih')}>
+            <button type="button" className="btn primary" disabled={!sectorId && !manual} onClick={() => setStep('pilih')}>
               Lanjut
             </button>
           </div>
@@ -405,123 +622,78 @@ export default function Mulai() {
 
       {step === 'pilih' && (
         <div className="start-step">
+          <div className="start-biz">
+            <span className="start-biz-label">{manual ? 'Pilihan' : 'Bidang usaha'}</span>
+            <strong>{manual ? 'Usaha lain' : sector?.name_id}</strong>
+            <button type="button" className="btn link small" onClick={() => setStep('usaha')}>
+              Ubah
+            </button>
+          </div>
           <h2 ref={headRef} tabIndex={-1}>
-            Pegawai yang kami sarankan untuk {industry?.label}
+            {manual ? 'Pilih pegawai sendiri' : `Pegawai yang kami sarankan untuk ${sector?.name_id}`}
           </h2>
-          <p className="quiet">Centang yang Anda mau. Nama bisa diubah.</p>
-
-          {tpls.state === 'loading' && (
-            <>
-              <p className="quiet">Memeriksa pegawai yang tersedia…</p>
-              <Loading text="Memeriksa pegawai yang tersedia" shape="lines" rows={2} />
-            </>
+          {manual && (
+            <p className="quiet small">Centang pegawai yang cocok untuk usaha Anda. Nama dan model bisa diubah di tiap baris.</p>
           )}
+          {sector?.example_needs_id && <p className="start-sector-line">{sector.example_needs_id}</p>}
+          {sector?.special_boundary_id && <p className="start-sector-note quiet small">{sector.special_boundary_id}</p>}
 
-          {tpls.state === 'error' && (
+          {catalog.state === 'error' && (
             <div className="start-step">
-              <ErrorLine text={tpls.error} onRetry={tpls.retry} />
+              <ErrorLine text={catalog.error} onRetry={catalog.retry} />
               <button type="button" className="btn soft" onClick={() => setDialog({ kind: 'bot' })}>
                 Tambah satu per satu
               </button>
             </div>
           )}
 
-          {tpls.state === 'ok' && industry && anyReady && (
-            <>
-              {industry.divisions.map((div) => {
-                const chosen = div.employees.filter((emp) => ready(emp) && entry(div, emp).on).length
+          {catalog.state === 'loading' && <Preparing what="pilihan pegawai" size="sm" min={140} />}
+
+          {catalog.state === 'ok' && choices !== null && choices.models.length > 0 && (
+            <div className="start-model">
+              <ModelPicker value={teamChoice} onChange={(v: string) => {
+                setModelTouched(true)
+                setTeamModel(v)
+              }} choices={choices} label="Model AI untuk tim ini" />
+              <p className="quiet small">Berlaku untuk pegawai yang dibuat sekarang. Model tiap pegawai bisa diubah di barisnya.</p>
+            </div>
+          )}
+
+          {catalog.state === 'ok' && sections.length > 0 && (
+            <div className="start-groups" data-stagger>
+              {sections.map((section) => {
+                const chosen = section.rows.filter((r) => entry(r.code, r.tpl).on).length
+                const list = (
+                  <ul className="start-list" data-stagger>
+                    {section.rows.map((row, i) => roleRow(row, i))}
+                  </ul>
+                )
                 return (
-                  <section key={div.id} className="panel-card start-div" aria-labelledby={`dir-${div.id}`}>
-                    <h2 id={`dir-${div.id}`}>{div.label}</h2>
-                    <p className="quiet">{div.blurb}</p>
-                    <ul className="ledger">
-                      {div.employees.map((emp) => {
-                        const key = pickKey(div, emp)
-                        if (!ready(emp)) {
-                          return (
-                            <li key={key} className="start-emp is-planned">
-                              <span className="start-pick-text">
-                                <b>{emp.title}</b>
-                                <small className="quiet small">{emp.why}</small>
-                              </span>
-                              <span className="pill plain">{emp.status === 'planned' ? 'Segera hadir' : 'Belum tersedia'}</span>
-                            </li>
-                          )
-                        }
-                        const e = entry(div, emp)
-                        const err = fieldErr[key]
-                        return (
-                          <li key={key} className="start-emp">
-                            <label className="start-pick">
-                              <input type="checkbox" checked={e.on} onChange={(ev) => setEntry(div, emp, { on: ev.target.checked })} />
-                              <span className="start-pick-text">
-                                <b>{emp.title}</b>
-                                <small className="quiet small">{emp.why}</small>
-                              </span>
-                            </label>
-                            {e.on && (
-                              <div className="start-emp-fields">
-                                <label className="field start-name">
-                                  <span>Nama pegawai</span>
-                                  <input
-                                    ref={(el) => {
-                                      fieldRefs.current[key] = el
-                                    }}
-                                    value={e.name}
-                                    maxLength={40}
-                                    autoComplete="off"
-                                    placeholder="Nama pegawai"
-                                    aria-label={`Nama untuk ${emp.title}`}
-                                    aria-invalid={err ? true : undefined}
-                                    aria-describedby={err ? `${nameFieldId(div, emp)}-err` : undefined}
-                                    onChange={(ev) => setEntry(div, emp, { name: ev.target.value })}
-                                  />
-                                  {err && (
-                                    <small className="err" role="alert" id={`${nameFieldId(div, emp)}-err`}>
-                                      {err}
-                                    </small>
-                                  )}
-                                </label>
-                                {(byId.get(emp.template)?.fields ?? []).length > 0 && (
-                                  <div className="start-fields">
-                                    <p className="quiet small">Sesuaikan untuk {emp.title} (opsional; kosongkan untuk memakai isian bawaan)</p>
-                                    <div className="fields">
-                                      {byId.get(emp.template)!.fields.map((f) => (
-                                        <label className="field" key={f.key}>
-                                          <span>{f.label}</span>
-                                          <input
-                                            value={e.values[f.key] ?? ''}
-                                            maxLength={500}
-                                            autoComplete="off"
-                                            placeholder={f.default || undefined}
-                                            onChange={(ev) => setEntry(div, emp, { values: { ...e.values, [f.key]: ev.target.value } })}
-                                          />
-                                          {f.help && <small className="quiet">{f.help}</small>}
-                                        </label>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                    {chosen >= 2 && (
-                      <p className="quiet small">
-                        Kami juga membuat Tim {div.label} supaya mereka bisa bekerja bersama.
-                        {chosen > 6 ? ' Tim hanya memuat 6 pegawai pertama.' : ''}
-                      </p>
+                  <section key={section.key} className="start-div" aria-labelledby={`rel-${section.key}`}>
+                    <div className="start-div-head">
+                      <h3 id={`rel-${section.key}`}>{section.label}</h3>
+                      {chosen > 0 && <span className="pill ok">{chosen} dipilih</span>}
+                      {section.hint && <span className="quiet small">{section.hint}</span>}
+                    </div>
+                    {section.collapsed ? (
+                      <details className="start-more">
+                        <summary>
+                          Lihat {section.rows.length} pilihan lain
+                          {chosen > 0 ? ` (${chosen} dipilih)` : ''}
+                        </summary>
+                        {list}
+                      </details>
+                    ) : (
+                      list
                     )}
                   </section>
                 )
               })}
-            </>
+            </div>
           )}
 
-          {tpls.state === 'ok' && industry && !anyReady && (
-            <Empty title="Belum ada pegawai siap untuk jenis usaha ini">
+          {catalog.state === 'ok' && sections.length === 0 && (
+            <Empty title="Bidang ini belum punya pegawai yang siap">
               <button type="button" className="btn soft" onClick={() => setDialog({ kind: 'bot' })}>
                 Tambah satu per satu
               </button>
@@ -540,9 +712,9 @@ export default function Mulai() {
             </p>
           )}
 
-          <div className="start-foot">
+          <div className="start-foot start-foot-sticky">
             <p id="start-sum" className="quiet" role="status">
-              {n} pegawai dipilih
+              <span className="num">{n}</span> pegawai dipilih
             </p>
             <button
               type="button"
@@ -569,20 +741,25 @@ export default function Mulai() {
           <h2 ref={headRef} tabIndex={-1}>
             Menyiapkan pegawai Anda
           </h2>
-          <p role="status" className="quiet">
-            Membuat {progress} dari {rows.length}… Tiap pegawai bisa sampai 40 detik. Jangan tutup halaman ini.
+          <p role="status" className="quiet start-run-line">
+            Membuat <span className="num">{progress}</span> dari <span className="num">{rows.length}</span>… Tiap pegawai bisa
+            sampai 40 detik. Jangan tutup halaman ini.
           </p>
-          <ul className="ledger">
+          <span className="start-run-bar" aria-hidden="true">
+            <i style={{ transform: `scaleX(${rows.length ? runDone / rows.length : 0})` }} />
+          </span>
+          <ul className="start-list start-run-list">
             {rows.map((r) => (
-              <li key={r.key} className="start-run">
-                <div className="ledger-row">
-                  <span className="ledger-main">
-                    <b>{r.name}</b>
-                    <small>{r.title}</small>
-                  </span>
-                  <span className={`pill ${STATUS_PILL[r.status]}`}>{STATUS_TEXT[r.status]}</span>
-                </div>
-                {r.status === 'error' && <small className="err">{r.error}</small>}
+              <li key={r.key} className="start-run" data-status={r.status}>
+                <span className="start-run-glyph" aria-hidden="true">
+                  <AiGlyph state={r.status === 'doing' ? 'working' : r.status === 'done' ? 'done' : 'idle'} size={22} />
+                </span>
+                <span className="start-emp-id">
+                  <b>{r.name}</b>
+                  <small className="quiet">{r.title}</small>
+                  {r.status === 'error' && <small className="err">{r.error}</small>}
+                </span>
+                <span className={`pill ${STATUS_PILL[r.status]}`}>{STATUS_TEXT[r.status]}</span>
               </li>
             ))}
           </ul>
@@ -592,20 +769,27 @@ export default function Mulai() {
       {step === 'selesai' && (
         <div className="start-step">
           {allDone ? (
-            <>
-              <h2 ref={headRef} tabIndex={-1}>
-                Tim Anda siap
-              </h2>
-              <p>
-                {rows.length} pegawai sudah bekerja untuk {industry?.label}.
-              </p>
-              <ul className="ledger">
+            <div className="start-ready" data-stagger>
+              <div className="start-ready-head">
+                <span className="start-ready-glyph">
+                  <AiGlyph state="done" size={44} title="Selesai" />
+                </span>
+                <div className="start-ready-text">
+                  <h2 ref={headRef} tabIndex={-1}>
+                    Tim Anda siap
+                  </h2>
+                  <p className="start-ready-line">
+                    <ReadyCount n={rows.length} /> pegawai sudah bekerja untuk {businessLabel}.
+                  </p>
+                </div>
+              </div>
+              <ul className="start-list start-done-list">
                 {rows.map((r) => (
                   <li key={r.key} className="start-done">
                     <BotAvatar bot={r.bot ?? undefined} size={28} />
-                    <span className="ledger-main">
+                    <span className="start-emp-id">
                       <b>{r.name}</b>
-                      <small>{roleLabel(r.role)}</small>
+                      <small className="quiet">{roleLabel(r.role)}</small>
                     </span>
                     {r.bot && (
                       <a className="btn link" href={'#' + agenPath(r.bot.id)}>
@@ -615,60 +799,68 @@ export default function Mulai() {
                   </li>
                 ))}
               </ul>
-              {madeTeams.length > 0 && <p className="quiet">Tim: {madeTeams.map((t) => t.name).join(', ')}.</p>}
-              {teamFailed && <p className="note-box">Tim belum bisa dibuat. Anda bisa membuatnya nanti di halaman Tim.</p>}
-            </>
-          ) : (
-            <>
-              <h2 ref={headRef} tabIndex={-1}>
-                {allFailed ? 'Pegawai belum bisa dibuat' : 'Sebagian pegawai belum jadi'}
-              </h2>
-              {allFailed && <p className="quiet">Periksa pesan di tiap baris, lalu coba lagi.</p>}
-              <ul className="ledger">
-                {rows.map((r) => (
-                  <li key={r.key} className="start-run">
-                    <div className="ledger-row">
-                      <span className="ledger-main">
-                        <b>{r.name}</b>
-                        <small>{r.title}</small>
-                      </span>
-                      <span className={`pill ${r.status === 'done' ? 'ok' : 'bad'}`}>{r.status === 'done' ? 'Selesai' : 'Gagal'}</span>
-                    </div>
-                    {r.status === 'error' && <small className="err">{r.error}</small>}
-                  </li>
-                ))}
-              </ul>
-              {madeTeams.length > 0 && <p className="quiet">Tim: {madeTeams.map((t) => t.name).join(', ')}.</p>}
-              {profileBlocked && (
-                <p className="note-box" role="alert">
-                  Profil Bisnis belum lengkap.{' '}
-                  <a href="#/pengaturan/profil-bisnis">Isi Profil Bisnis dulu</a>, lalu coba lagi.
-                </p>
+              {madeTeams.length > 0 && (
+                <p className="quiet small">Grup kerja sekaligus dibuat: {madeTeams.map((t) => t.name).join(', ')}.</p>
               )}
-            </>
-          )}
-
-          <div className="start-actions">
-            {failed.length > 0 && (
-              <button type="button" className="btn soft" onClick={retry}>
-                Coba lagi ({failed.length})
-              </button>
-            )}
-            {allDone ? (
-              <>
+              {teamFailed && <p className="note-box">Tim belum bisa dibuat. Anda bisa membuatnya nanti di halaman Tim.</p>}
+              <div className="start-actions">
                 <a className="btn primary" href="#/pengetahuan">
                   Isi pengetahuan bisnis
                 </a>
                 <a className="btn soft" href="#/">
                   Ke Beranda
                 </a>
-              </>
-            ) : (
-              <a className="btn quiet-btn" href="#/">
-                Ke Beranda
-              </a>
-            )}
-          </div>
+              </div>
+            </div>
+          ) : (
+            <div className="start-ready start-ready-problem">
+              <div className="start-ready-head">
+                <span className="start-ready-glyph">
+                  <AiGlyph state="idle" size={44} />
+                </span>
+                <div className="start-ready-text">
+                  <h2 ref={headRef} tabIndex={-1}>
+                    {allFailed ? 'Pegawai belum bisa dibuat' : 'Sebagian pegawai belum jadi'}
+                  </h2>
+                  {allFailed && <p className="quiet">Periksa pesan di tiap baris, lalu coba lagi.</p>}
+                </div>
+              </div>
+              <ul className="start-list start-done-list">
+                {rows.map((r) => (
+                  <li key={r.key} className="start-run" data-status={r.status}>
+                    <span className="start-run-glyph" aria-hidden="true">
+                      <AiGlyph state={r.status === 'done' ? 'done' : 'idle'} size={22} />
+                    </span>
+                    <span className="start-emp-id">
+                      <b>{r.name}</b>
+                      <small className="quiet">{r.title}</small>
+                      {r.status === 'error' && <small className="err">{r.error}</small>}
+                    </span>
+                    <span className={`pill ${r.status === 'done' ? 'ok' : 'bad'}`}>{r.status === 'done' ? 'Selesai' : 'Gagal'}</span>
+                  </li>
+                ))}
+              </ul>
+              {madeTeams.length > 0 && (
+                <p className="quiet small">Grup kerja sekaligus dibuat: {madeTeams.map((t) => t.name).join(', ')}.</p>
+              )}
+              {profileBlocked && (
+                <p className="note-box" role="alert">
+                  Profil Bisnis belum lengkap.{' '}
+                  <a href="#/pengaturan/profil-bisnis">Isi Profil Bisnis dulu</a>, lalu coba lagi.
+                </p>
+              )}
+              <div className="start-actions">
+                {failed.length > 0 && (
+                  <button type="button" className="btn soft" onClick={retry}>
+                    Coba lagi ({failed.length})
+                  </button>
+                )}
+                <a className="btn quiet-btn" href="#/">
+                  Ke Beranda
+                </a>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

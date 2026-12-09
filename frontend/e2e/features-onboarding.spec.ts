@@ -11,7 +11,7 @@ test('gerbang fitur: tautan dalam ke Output saat features=off menampilkan pesan 
   await expect(page.getByRole('heading', { name: 'Hasil kerja' })).toHaveCount(0)
 })
 
-test('onboarding fresh: pilih jenis usaha, buat pegawai, lalu "Tim Anda siap"', async ({ page }) => {
+test('onboarding fresh: pilih bidang usaha, buat pegawai, lalu "Tim Anda siap"', async ({ page }) => {
   await open(page, '/#/mulai', { onboarding: 'fresh' })
 
   // K8: onboarding starts with the light Profil Bisnis (only the business name is required), read by
@@ -22,14 +22,14 @@ test('onboarding fresh: pilih jenis usaha, buat pegawai, lalu "Tim Anda siap"', 
   await page.getByRole('button', { name: 'Simpan dan lanjut' }).click()
 
   await expect(page.getByRole('heading', { name: 'Usaha Anda bergerak di bidang apa?' })).toBeVisible({ timeout: 20_000 })
-  await page.getByRole('button', { name: /Fashion dan pakaian/ }).click()
+  await page.getByRole('button', { name: /Food & Beverage/ }).click()
   await page.getByRole('button', { name: 'Lanjut' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Pegawai yang kami sarankan untuk Fashion dan pakaian' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pegawai yang kami sarankan untuk Food & Beverage' })).toBeVisible()
   const create = page.getByRole('button', { name: /^Buat \d+ pegawai$/ })
   await expect(create).toBeVisible({ timeout: 20_000 })
   await create.click()
 
   await expect(page.getByRole('heading', { name: 'Tim Anda siap' })).toBeVisible({ timeout: 40_000 })
-  await expect(page.getByText('pegawai sudah bekerja untuk Fashion dan pakaian.')).toBeVisible()
+  await expect(page.getByText('pegawai sudah bekerja untuk Food & Beverage.')).toBeVisible()
 })

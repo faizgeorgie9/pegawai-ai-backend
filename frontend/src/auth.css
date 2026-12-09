@@ -1,0 +1,333 @@
+/* Auth screens — Masuk, Daftar, Undangan, Ganti kata sandi.
+   One shell: the form on the left, a calm sample conversation with Rian on the right. Two columns from
+   1024 px, one column below it. The preview's own CSS ships with its lazy chunk (auth-preview.tsx), so the
+   login route stays small. Colours, radii and shadows come from styles.css; motion from motion.css. */
+
+.auth-page {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 5vh, 40px) var(--s-5);
+  background: var(--ground);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+.auth-shell {
+  width: 100%;
+  max-width: 1060px;
+  min-height: min(600px, calc(100svh - 2 * clamp(16px, 5vh, 40px)));
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.auth-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(24px, 4vw, 44px) clamp(24px, 4vw, 48px);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.auth-brand .mark {
+  flex: none;
+}
+.auth-brand h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+/* Masuk / Daftar: the moving fill under the active tab (useTabIndicator writes its width and offset). */
+.auth-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+.auth-tabs .tab-ind {
+  top: 3px;
+  bottom: 3px;
+  border-radius: calc(var(--radius-control) - 3px);
+  box-shadow: none;
+}
+.auth-tab {
+  flex: 1;
+  height: 38px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 3px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 180ms var(--ease);
+}
+.auth-tab:hover {
+  color: var(--text);
+}
+.auth-tab[aria-pressed="true"] {
+  color: var(--tab-ind-ink);
+}
+
+.auth-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.auth-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.14;
+}
+.auth-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.auth-lead b {
+  color: var(--text);
+}
+
+/* One vertical rhythm for every auth form; the fields keep the app's Karla labels and 44 px controls. */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-field > span:first-child,
+.auth-field > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  font-size: var(--t-body);
+}
+.auth-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* A field the current problem belongs to: red hairline and the message under it (P2-4). */
+.auth-field input[aria-invalid="true"] {
+  border-color: var(--st-fail);
+}
+.auth-err {
+  font-size: 12px;
+  color: var(--bad-ink);
+}
+.auth-password {
+  position: relative;
+  display: block;
+}
+.auth-password input {
+  padding-right: 96px;
+}
+.auth-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.auth-eye:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* The one action: pill, full width, with the shared press/release spring from motion.css. */
+.auth-submit {
+  width: 100%;
+  height: 48px;
+  margin-top: var(--s-1);
+  font-size: 15px;
+}
+.auth-quiet {
+  width: 100%;
+  height: 40px;
+}
+.auth-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, var(--on-primary) 35%, transparent);
+  border-top-color: var(--on-primary);
+  border-radius: 50%;
+  animation: auth-spin 0.7s linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Missing or refused: one calm banner, shaken 4 px once when a new problem appears. */
+.auth-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.auth-banner.error {
+  background: var(--bad-bg);
+  color: var(--bad-ink);
+  animation: auth-shake 320ms var(--ease) 1;
+}
+.auth-banner.notice {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.auth-banner-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+@keyframes auth-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  55% {
+    transform: translateX(4px);
+  }
+  80% {
+    transform: translateX(-2px);
+  }
+}
+
+/* A tone step instead of a hairline: what happens next, or the one exception to remember. */
+.auth-note {
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.auth-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+.auth-foot {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.auth-plans {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.auth-plans legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The right-hand panel keeps the form's surface and gets the raised tone. Its content arrives as its own
+   lazy chunk; the empty slot reserves the space so the layout never jumps. */
+.auth-preview {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--raised);
+  border-left: 1px solid var(--rule);
+}
+.auth-preview-wait {
+  flex: 1;
+  min-height: 280px;
+}
+
+@media (max-width: 1023.98px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 620px;
+    min-height: 0;
+  }
+  .auth-preview {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    min-height: 320px;
+    max-height: 400px;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-page {
+    align-items: stretch;
+    padding: 0;
+  }
+  .auth-shell {
+    max-width: none;
+    min-height: 100svh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .auth-pane {
+    padding: var(--s-5) var(--s-4);
+  }
+  .auth-title {
+    font-size: 26px;
+  }
+  .auth-field input,
+  .auth-eye {
+    font-size: 16px; /* iOS does not zoom the page when a field is at least 16 px */
+  }
+  .auth-preview {
+    min-height: 280px;
+    max-height: none;
+  }
+}

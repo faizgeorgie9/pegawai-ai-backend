@@ -112,7 +112,7 @@ describe('Pelanggan actions across conversations', () => {
     // The reply belongs to conv-a; it must not blank out conv-b.
     expect(screen.getByRole('heading', { level: 2, name: 'Budi' })).toBeTruthy()
     expect(screen.getByText('Isi conv-b')).toBeTruthy()
-    expect(screen.queryByText('Memuat percakapan...')).toBeNull()
+    expect(screen.queryByText('Sedang menyiapkan percakapan pelanggan…')).toBeNull()
   })
 
   it('does not replace a conversation opened while Kembalikan is running', async () => {
@@ -137,6 +137,6 @@ describe('Pelanggan actions across conversations', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: 'Budi' })).toBeTruthy()
     expect(screen.getByText('Isi conv-b')).toBeTruthy()
-    expect(screen.queryByText('Memuat percakapan...')).toBeNull()
+    expect(screen.queryByText('Sedang menyiapkan percakapan pelanggan…')).toBeNull()
   })
 })

@@ -55,11 +55,14 @@ function defaultProviders(cat: ModelCatalog | null): ModelCatalog['providers'] {
   return best > 0 ? all.filter((p) => rank(p) === best) : []
 }
 
+// The three tiers the BFF's catalog names (subscription.classify_model_tier) map onto the same three choices.
+const TIER_TEXT: Record<'fast' | 'balanced' | 'advanced', TierId> = { fast: 'hemat', balanced: 'seimbang', advanced: 'teliti' }
+
 // The tier a model belongs to: the catalog's curated tier wins, then the known price, then the name heuristic.
 // "~name" ids are moving aliases (e.g. ~moonshotai/kimi-latest); they are never offered, so a price-less alias can sit
 // in the safe middle without being displayed.
-function tierOfModel(m: string, stated?: 'hemat' | 'seimbang' | 'teliti'): TierId {
-  if (stated) return stated
+function tierOfModel(m: string, stated?: 'fast' | 'balanced' | 'advanced'): TierId {
+  if (stated) return TIER_TEXT[stated]
   return m in OUT ? tierOf(m) : m.startsWith('~') ? 'seimbang' : heuristicTier(m)
 }
 

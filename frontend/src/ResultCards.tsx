@@ -14,7 +14,7 @@ export function ClassBadge({ c }: { c?: Cls }) {
 
 function Frame({ title, meta, origin, flags, children }: { title: string; meta?: string; origin: Origin; flags?: ReactNode; children: ReactNode }) {
   return (
-    <article className="rcard" data-origin={origin}>
+    <article className="rcard lift" data-origin={origin}>
       <header>
         <b>{title}</b>
         {meta && <span className="quiet small">{meta}</span>}

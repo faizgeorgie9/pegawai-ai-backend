@@ -20,7 +20,6 @@ export type Route =
   | { name: 'agen-ubah'; id: string }
   | { name: 'pengaturan'; section?: string }
   | { name: 'alat-admin' }
-  | { name: 'akun-ai' }
   | { name: 'tools' }
   | { name: 'aplikasi' }
   | { name: 'pengetahuan' }
@@ -57,14 +56,14 @@ export function parse(hash: string): Route {
     if (p[1] === 'aktivitas') return { name: 'aktivitas' }
     if (p[1] === 'kemampuan') return { name: 'tools' }
     if (p[1] === 'komputer') return { name: 'computer-use' }
-    if (p[1] === 'akun-ai') return { name: 'akun-ai' }
+    if (p[1] === 'akun-ai') return { name: 'pengaturan', section: 'akun-ai' }
     return { name: 'alat-admin' }
   }
   if (p[0] === 'aktivitas') return { name: 'aktivitas' }
   if (p[0] === 'kanban') return { name: 'kanban' }
   if (p[0] === 'pengaturan') return { name: 'pengaturan', section: p[1] }
-  if (p[0] === 'akun-ai') return { name: 'akun-ai' }
   if (p[0] === 'tools') return { name: 'tools' }
+  if (p[0] === 'akun-ai') return { name: 'pengaturan', section: 'akun-ai' }
   if (p[0] === 'aplikasi') return { name: 'aplikasi' }
   if (p[0] === 'pengetahuan') return { name: 'pengetahuan' }
   if (p[0] === 'computer-use') return { name: 'computer-use' }
@@ -82,7 +81,7 @@ export function parse(hash: string): Route {
 
 // The address an old bookmark or a stored link is sent to. Null when the hash is already the one this route owns.
 // Only routes that moved are listed; everything else keeps its address.
-export function canonicalPath(route: Route, query = ''): string | null {
+export function canonicalPath(route: Route): string | null {
   if (route.name === 'bot') return '/obrolan/pegawai/' + encodeURIComponent(route.id) + (route.sid ? '/' + encodeURIComponent(route.sid) : '')
   if (route.name === 'chat') return '/obrolan'
   if (route.name === 'grup-list') return '/obrolan/grup'
@@ -92,8 +91,6 @@ export function canonicalPath(route: Route, query = ''): string | null {
   if (route.name === 'aktivitas') return '/alat-admin/aktivitas'
   if (route.name === 'tools') return '/alat-admin/kemampuan'
   if (route.name === 'computer-use') return '/alat-admin/komputer'
-  if (route.name === 'akun-ai') return '/alat-admin/akun-ai'
-  if (route.name === 'pengaturan' && route.section === 'akun-ai') return '/alat-admin/akun-ai' + (query ? '?' + query : '')
   return null
 }
 

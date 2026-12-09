@@ -27,7 +27,3 @@
 .action-card[data-s="failed"] .action-result { background: var(--bad-bg); color: var(--bad-ink); }
 .action-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--s-3, 12px); }
 .action-list .action-card { margin-top: 0; }
-
-/* the lazy social card's placeholder: the preview block plus the action row, so nothing below it jumps */
-.action-skel { min-height: 248px; }
-.action-skel .skel-block { height: 168px; }

@@ -3,7 +3,8 @@ import { api, errText } from './bff'
 import type { WorkspaceInfo, WorkspaceInvite, WorkspaceMember } from './bff'
 import { useData } from './data'
 import { ErrorLine, nf } from './ui'
-import { Loading, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
 
@@ -185,7 +186,7 @@ export default function MembersSection({ me }: { me: string | null }) {
     setBusyRow(null)
   }
 
-  if (w.state === 'loading' && !w.data) return <Loading text="Memuat anggota tim..." />
+  if (w.state === 'loading' && !w.data) return <Preparing what="anggota tim" min={200} />
   if (w.state === 'error' && !w.data) return <ErrorLine text={w.error} onRetry={w.retry} />
   if (!w.data) return <p className="quiet">Anggota tim belum terbaca.</p>
   const info = w.data
@@ -264,9 +265,9 @@ export default function MembersSection({ me }: { me: string | null }) {
           {listProblem}
         </p>
       )}
-      {inv.state === 'loading' && !inv.data && <p className="quiet">Memuat undangan...</p>}
+      {inv.state === 'loading' && !inv.data && <Preparing what="undangan" size="sm" min={120} />}
       {inv.state === 'error' && !inv.data && <ErrorLine text={inv.error} onRetry={inv.retry} />}
-      {inv.data && invites.length === 0 && <p className="quiet">Belum ada undangan.</p>}
+      {inv.data && invites.length === 0 && <p className="empty-box quiet">Belum ada undangan.</p>}
       {invites.length > 0 && (
         <ul className="member-list invite-list">
           {invites.map((i) => (

@@ -7,6 +7,7 @@ import { useData } from './data'
 import GroupChat from './Group'
 import { botPath, go, groupPath } from './router'
 import { BotAvatar, CLOSE, DOTS, ErrorLine, I, Icon, PENCIL, PLUS, TRASH, ago, botColor, roleLabel, teamLabel } from './ui'
+import { Preparing } from './ai-alive'
 import { PageState, statusText } from './ui-basic'
 import './chat.css'
 import './telegram.css'
@@ -178,7 +179,7 @@ export function ChatLayout({ botId, sid }: { botId?: string; sid?: string }) {
           </section>
         )}
         <div id="who-list" className="who-list" hidden={!!bot && !whoOpen}>
-          {loadState === 'loading' && <p className="quiet pad">Memuat pegawai...</p>}
+          {loadState === 'loading' && <Preparing what="daftar pegawai" size="sm" min={160} />}
           {loadState === 'error' && bots.length === 0 && <ErrorLine text={error} onRetry={reload} />}
           {loadState === 'ok' && bots.length === 0 && (
             <p className="quiet pad">
@@ -311,7 +312,7 @@ export function GroupLayout({ groupId }: { groupId?: string }) {
         open={open}
         onClose={() => setOpen(false)}
       >
-        {loadState === 'loading' && <p className="quiet pad">Memuat grup...</p>}
+        {loadState === 'loading' && <Preparing what="daftar grup" size="sm" min={160} />}
         {loadState === 'error' && groups.length === 0 && <ErrorLine text={error} onRetry={reload} />}
         {loadState === 'ok' && groups.length === 0 && (
           <p className="quiet pad">
@@ -413,8 +414,8 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
     <section className="history" id="chat-history" aria-label={`Riwayat percakapan ${bot.name}`}>
       <div className="sec-head">
         <h3>
-          Riwayat {bot.name}
-          {sessions.length > 0 && <span className="quiet"> · {sessions.length}</span>}
+          Riwayat
+          {sessions.length > 0 && <span className="pill neutral count-pill num">{sessions.length}</span>}
         </h3>
         <button className="btn soft sm" title="Mulai percakapan baru, riwayat lama tetap ada" onClick={() => go(botPath(bot.id))}>
           <Icon d={PLUS} />
@@ -426,7 +427,7 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
           {problem}
         </p>
       )}
-      {state === 'loading' && <p className="quiet pad">Memuat riwayat...</p>}
+      {state === 'loading' && <Preparing what="riwayat obrolan" size="sm" min={160} />}
       {state === 'error' && (
         <ErrorLine
           text={error}

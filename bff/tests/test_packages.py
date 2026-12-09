@@ -5,6 +5,7 @@ TEMPLATE.md (it is for human reviewers) and prove the rendered files carry no pl
 """
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -101,7 +102,7 @@ def pkg_env(tmp_path, monkeypatch):
             row = {"id": slug, "user_id": uid, "name": name, "role": role, "team": team, "color": color,
                    "template": None, "persona": persona, "builtin": False, "template_code": code,
                    "package_values": json.loads(params[8]), "package_meta": json.loads(params[9]),
-                   "reasoning_effort": params[10], "model": None, "provider": None,
+                   "reasoning_effort": params[10], "model": params[11], "provider": params[12],
                    "created_at": now, "delete_error": None}
             state["bots"][slug] = row
             return dict(row)
@@ -237,13 +238,72 @@ async def test_templates_endpoint_keeps_builtins_and_adds_packages(pkg_env):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         r = await c.get("/api/templates", headers=pkg_env["hdr"]())
     assert r.status_code == 200
-    rows = r.json()
+    body = r.json()
+    rows = body["templates"]
     builtin = [x for x in rows if x["kind"] == "builtin"]
     assert [x["id"] for x in builtin] == ["rian", "diana", "budi", "siti", "hendra"]
     assert all(x["description"] for x in builtin)
     assert len(rows) == 25
     cs = next(x for x in rows if x["code"] == "CS-01")
     assert cs["name"] == "Layanan pelanggan" and cs["division"]["name"] == "Layanan Pelanggan"
+
+
+def _mapping() -> dict:
+    """The mapping file is the offer, so the count comes from it, never from a literal in this test."""
+    return json.loads((Path(config.PACKAGES_DIR) / packages.MAPPING_FILE).read_text(encoding="utf-8"))
+
+
+@pytest.mark.anyio
+async def test_templates_carry_every_catalog_sector_and_a_name_for_every_role(pkg_env):
+    """Onboarding reads both lists from one payload: every sector the mapping ships (22 today) keeps its
+    core roles and relevance groups, and each of the 20 package employees arrives with a human name to
+    prefill. `backlog_sector_ideas` is a private idea list and must never be offered as a sector."""
+    mapping = _mapping()
+    catalog = mapping["sectors"]
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/api/templates", headers=pkg_env["hdr"]())
+    assert r.status_code == 200
+    body = r.json()
+    sectors = body["sectors"]
+    assert len(sectors) == len(catalog)
+    assert [s["id"] for s in sectors] == [str(s["id"]) for s in catalog]
+    assert sectors[1]["name_id"] == "Food & Beverage"
+    backlog = {idea["name_id"] for idea in mapping.get("backlog_sector_ideas") or []}
+    assert backlog and not backlog & {s["name_id"] for s in sectors}
+    assert sectors[0]["example_needs_id"] and sectors[0]["special_boundary_id"]
+    for sector in sectors:
+        assert set(sector["template_relevance"]) == {"sangat_relevan", "relevan", "opsional"}
+        core = sector["onboarding_auto_select_roles"]
+        assert 6 <= len(core) <= 9
+        listed = {c for group in sector["template_relevance"].values() for c in group}
+        assert set(core) <= listed
+        assert listed <= ALL_CODES  # never a role this release cannot hire
+
+    packages_rows = {x["code"]: x for x in body["templates"] if x["kind"] == "package"}
+    assert set(packages_rows) == ALL_CODES
+    for code, row in packages_rows.items():
+        assert row["default_name"], code
+        assert isinstance(row["name_alternates"], list) and row["name_alternates"]
+    assert packages_rows["CS-01"]["default_name"] == "Siti"
+    assert packages_rows["FIN-01"]["default_name"] == "Ayu"
+
+
+@pytest.mark.anyio
+async def test_a_name_already_used_in_the_workspace_moves_to_the_next_alternate(pkg_env, monkeypatch):
+    """Hiring a second Customer Service must not prefill "Siti" again: the API answers with Putri, then Rina."""
+    names = [{"name": "Siti"}]
+
+    async def q(sql, *_params):
+        if "select name from bots where user_id = %s" in sql.lower():
+            return list(names)
+        return []
+
+    monkeypatch.setattr(db, "q", q)
+    first = await bots.templates("default")
+    assert next(t for t in first["templates"] if t["code"] == "CS-01")["default_name"] == "Putri"
+    names.append({"name": "Putri"})
+    second = await bots.templates("default")
+    assert next(t for t in second["templates"] if t["code"] == "CS-01")["default_name"] == "Rina"
 
 
 @pytest.mark.anyio
@@ -254,8 +314,8 @@ async def test_templates_never_send_a_raw_placeholder(pkg_env):
         r = await c.get("/api/templates", headers=pkg_env["hdr"]())
     assert r.status_code == 200
     blob = json.dumps(r.json(), ensure_ascii=False)
-    assert "{{" not in blob and "}}" not in blob
-    rows = {x["code"]: x for x in r.json() if x["kind"] == "package"}
+    assert "{{" not in blob  # every placeholder opens with {{ ; "}}" alone is ordinary JSON nesting
+    rows = {x["code"]: x for x in r.json()["templates"] if x["kind"] == "package"}
     pic = next(f for f in rows["OPS-02"]["fields"] if f["key"] == "pic_gudang")
     assert pic["default"] == "Otomatis mengikuti kontak eskalasi"
     # The raw default is still there for rendering, where it is resolved against the profile.
@@ -442,6 +502,57 @@ async def test_profile_save_rerenders_with_the_stored_instance_code(pkg_env, mon
     agents = (pdir / "AGENTS.md").read_text(encoding="utf-8")
     assert "Denim Laras" in soul and "`Colorbox`" not in soul
     assert "0813-1111-2222" in agents
+
+
+@pytest.mark.anyio
+async def test_package_hire_records_the_model_the_owner_picked(pkg_env, monkeypatch):
+    """Onboarding sends one model with each hire; the employee must keep it, or the agent silently runs the
+    profile default the owner did not choose."""
+    _stub_hermes(monkeypatch)
+    pkg_env["state"]["business"]["default"] = dict(BUSINESS)
+
+    async def available(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(bots.settings, "check_model", available)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.post("/api/bots", json={"name": "Sari", "template": "CS-01", "values": {},
+                                            "model": "deepseek-v4.1-flash", "provider": "opencode-go"},
+                         headers=pkg_env["hdr"]("owner"))
+    assert r.status_code == 201, r.text
+    assert r.json()["model"] == "deepseek-v4.1-flash"
+    assert r.json()["provider"] == "opencode-go"
+    assert pkg_env["state"]["bots"][r.json()["id"]]["model"] == "deepseek-v4.1-flash"
+
+
+@pytest.mark.anyio
+async def test_a_model_outside_the_plan_is_refused_before_any_profile_exists(pkg_env, monkeypatch):
+    """A locked model gets 403 with a sentence an owner understands: no model id, no English tier word."""
+    _stub_hermes(monkeypatch)
+    pkg_env["state"]["business"]["default"] = dict(BUSINESS)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.post("/api/bots", json={"name": "Sari", "template": "CS-01", "values": {},
+                                            "model": "claude-4-opus", "provider": "anthropic"},
+                         headers=pkg_env["hdr"]("owner"))
+    assert r.status_code == 403, r.text
+    body = r.json()
+    assert body["error"] == "Model ini belum termasuk paket Anda. Pilih model lain, atau ajukan naik paket."
+    assert body["upgrade"] is True
+    assert "opus" not in body["error"].lower() and "advanced" not in body["error"].lower()
+    assert not pkg_env["state"]["bots"]
+    assert not list((pkg_env["home"] / "profiles").iterdir())  # refused before a profile is made
+
+
+@pytest.mark.anyio
+async def test_model_and_provider_must_travel_together(pkg_env, monkeypatch):
+    _stub_hermes(monkeypatch)
+    pkg_env["state"]["business"]["default"] = dict(BUSINESS)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.post("/api/bots", json={"name": "Sari", "template": "CS-01", "values": {},
+                                            "model": "deepseek-v4.1-flash"},
+                         headers=pkg_env["hdr"]("owner"))
+    assert r.status_code == 400
+    assert r.json()["error"] == "Model dan provider harus diubah bersama"
 
 
 @pytest.mark.anyio

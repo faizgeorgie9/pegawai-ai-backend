@@ -7,7 +7,7 @@
 import { ApiError, asNum, asStr } from './bff'
 import type { Raw } from './bff'
 import { csvBlob, MockAssetError, pdfBlob, pngBlob, textBlob, wavBlob, webmBlob, zipLikeBlob } from './mock-assets'
-import { PACKAGE_PROFILE_FIELDS, PACKAGE_SKILLS, PACKAGE_TEMPLATES } from './mock-packages.generated'
+import { PACKAGE_PROFILE_FIELDS, PACKAGE_SECTORS, PACKAGE_SKILLS, PACKAGE_TEMPLATES } from './mock-packages.generated'
 
 export const MOCK_MARK = '__PA_MOCK__'
 if (import.meta.env.PROD) throw new Error('mock-api tidak boleh ada di build produksi')
@@ -1833,11 +1833,13 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
         if (!tpl) throw notFound()
         return tpl as T
       }
-      return [...SAMPLE_TEMPLATES, ...PACKAGE_TEMPLATES] as T
+      // The same {templates, sectors} answer the BFF gives: onboarding needs both lists from one call.
+      return { templates: [...SAMPLE_TEMPLATES, ...PACKAGE_TEMPLATES], sectors: PACKAGE_SECTORS } as T
     }
     if (scenario !== 'real') {
       await wait()
-      return (scenario === 'few' ? SAMPLE_TEMPLATES.filter((t) => t.id === 'siti') : SAMPLE_TEMPLATES) as T
+      const templates = scenario === 'few' ? SAMPLE_TEMPLATES.filter((t) => t.id === 'siti') : SAMPLE_TEMPLATES
+      return { templates, sectors: [] } as T
     }
     return real()
   }
@@ -1873,9 +1875,9 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
         own: true,
         models: ['anthropic/claude-sonnet-4.5', 'openai/gpt-5-mini', 'google/gemini-3-flash'],
         models_info: [
-          { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet 4.5', tier: 'teliti' },
-          { id: 'openai/gpt-5-mini', label: 'GPT-5 mini', tier: 'seimbang' },
-          { id: 'google/gemini-3-flash', label: 'Gemini 3 Flash', tier: 'hemat' },
+          { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet 4.5', tier: 'advanced' },
+          { id: 'openai/gpt-5-mini', label: 'GPT-5 mini', tier: 'balanced' },
+          { id: 'google/gemini-3-flash', label: 'Gemini 3 Flash', tier: 'fast' },
         ],
       },
       {
@@ -1884,8 +1886,8 @@ export async function mockIntercept<T>(method: string, path: string, body: unkno
         own: true,
         models: ['claude-sonnet-4-5', 'claude-haiku-4-5'],
         models_info: [
-          { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', tier: 'teliti' },
-          { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', tier: 'hemat' },
+          { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', tier: 'advanced' },
+          { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', tier: 'fast' },
         ],
       },
     ]

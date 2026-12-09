@@ -11,7 +11,8 @@ import { LiveDraft } from './LiveSteps'
 import type { ContextRef, MarketingKind, MarketingResult, Parsed } from './results'
 import { useRun } from './useRun'
 import { Dialog, ErrorLine, I, Icon } from './ui'
-import { Empty, Loading, PageHead } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty, PageHead } from './ui-basic'
 import './pages.css'
 import './workspace.css'
 import { ConfirmSwitch, OpenInChat, RunBar, Switch, hhmm, teamBots } from './ws-common'
@@ -221,7 +222,7 @@ export default function Marketing() {
         ) : loadState === 'ok' ? (
           <Empty title="Belum ada pegawai untuk membuat konten">Alur ini butuh pegawai di bagian pemasaran. Buat pegawainya di halaman Pegawai AI.</Empty>
         ) : (
-          <Loading text="Memuat data pemasaran..." />
+          <Preparing what="data pemasaran" min={240} />
         )
       ) : (
         <Workspace key={cur.id} leadBot={cur} onDirty={(v) => (dirty.current = v)} />

@@ -9,7 +9,9 @@ import { useData } from './data'
 import { HANDOVER_LABEL, HANDOVER_REASON, useHandoverQueue } from './handover'
 import { agenPath, pelangganPath } from './router'
 import { ErrorLine, ago, clock } from './ui'
-import { Empty, Loading, PageHead } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty, PageHead } from './ui-basic'
+import { TabTrack } from './tabs'
 import './handover.css'
 import './pages.css'
 
@@ -292,7 +294,7 @@ export default function Pelanggan({ id }: { id?: string }) {
   }
 
   const listBody = () => {
-    if (feed.state === 'loading') return <Loading shape="ledger" text="Memuat percakapan..." />
+    if (feed.state === 'loading') return <Preparing what="percakapan pelanggan" min={240} />
     if (feed.state === 'error') return <ErrorLine text={feed.error} onRetry={() => void loadList(filter)} />
     if (feed.items.length > 0) {
       return (
@@ -352,7 +354,7 @@ export default function Pelanggan({ id }: { id?: string }) {
       )
     }
     if (detail.state === 'error') return <ErrorLine text={detail.error} onRetry={() => setNonce((n) => n + 1)} />
-    if (detail.state !== 'ok' || !current) return <Loading shape="ledger" text="Memuat percakapan..." />
+    if (detail.state !== 'ok' || !current) return <Preparing what="percakapan pelanggan" min={240} />
     return (
       <>
         <h2 id="hv-detail-h" className="clamp2">
@@ -476,16 +478,17 @@ export default function Pelanggan({ id }: { id?: string }) {
       )}
       <div className="hv" data-detail={id ? '' : undefined}>
         <section className="panel-card hv-list" aria-label="Daftar percakapan">
-          <div className="seg" role="group" aria-label="Saring percakapan">
+          <TabTrack active={Math.max(0, FILTERS.findIndex((f) => f.id === filter))} role="group" label="Saring percakapan" className="seg">
             {FILTERS.map((f) => {
               const n = f.id === 'needs_human' ? counts?.needs_human : f.id === 'human' ? counts?.human : counts ? total : undefined
               return (
                 <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => pick(f.id)}>
-                  {n === undefined ? f.label : `${f.label} (${n})`}
+                  {f.label}
+                  {n !== undefined && <span className="seg-n num">{n}</span>}
                 </button>
               )
             })}
-          </div>
+          </TabTrack>
           {listBody()}
         </section>
         {showDetail && (

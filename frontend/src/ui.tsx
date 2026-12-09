@@ -126,7 +126,7 @@ export const CHEVRON = 'M9 6l6 6-6 6'
 
 // Native <dialog>: focus trap, Esc and inert background come from the browser. Full screen under 640 px (CSS).
 // Initial focus: the marked control if there is one, else the first control after the header (never the close button).
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog({ title, onClose, children, wide, side }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; side?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -151,7 +151,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     return () => obs.disconnect()
   }, [])
   return (
-    <dialog ref={ref} className="dlg" data-wide={wide || undefined} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
+    <dialog ref={ref} className="dlg" data-wide={wide || undefined} data-side={side || undefined} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div className="dlg-in">
         <header className="dlg-head">
           <h2>{title}</h2>

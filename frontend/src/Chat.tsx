@@ -20,7 +20,8 @@ import { KbLines, asksToSave } from './kb-ui'
 import { ChatComposer } from './ChatComposer'
 import type { ChatComposerHandle } from './ChatComposer'
 import { STEER_TIP } from './composerKeys'
-import { ClarifyCard, RunProgress } from './ui-extra'
+import { ClarifyCard } from './ui-extra'
+import { StreamText } from './ai-alive'
 import { CopyButton, statusText } from './ui-basic'
 import { PanelButtons, SidePanel, Split } from './Panel'
 import { MakeTaskButton } from './TaskPanel'
@@ -587,6 +588,44 @@ function csFromText(text: string): Cs21 | null {
   }
 }
 
+// Words and time for a plain answer. The incoming text is coalesced (~200 ms) before StreamText sees it, so its
+// word timer is not restarted by every streamed chunk; the answer still lands word by word, never blank.
+const MD_MARK = /(^|\n)\s{0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|~~~|\|)|(\*\*|__|`|!\[|\[[^\]]*\]\(|https?:\/\/)/
+
+function usePacedText(text: string, ms: number) {
+  const [paced, setPaced] = useState(text)
+  const last = useRef(0)
+  useEffect(() => {
+    if (paced === text) return
+    const now = performance.now()
+    const wait = Math.max(0, ms - (now - last.current))
+    if (!wait) {
+      last.current = now
+      setPaced(text)
+      return
+    }
+    const t = window.setTimeout(() => {
+      last.current = performance.now()
+      setPaced(text)
+    }, wait)
+    return () => window.clearTimeout(t)
+  }, [text, ms, paced])
+  return paced
+}
+
+function PlainAnswer({ text, live }: { text: string; live: boolean }) {
+  const paced = usePacedText(text, 200)
+  if (!live) return <p className="answer-text">{text}</p>
+  // Past a couple of hundred words the per-word spans cost more than they say; the text simply appears as it streams.
+  const words = text.match(/\S+/g)?.length ?? 0
+  if (words > 140) return <p className="answer-text">{text}</p>
+  return (
+    <p className="answer-text answer-stream">
+      <StreamText text={paced} streaming />
+    </p>
+  )
+}
+
 // Memoised: a delta edits one message object, so only that row re-renders; a keystroke never reaches it.
 const Message = memo(function Message(p: {
   m: ChatMessage
@@ -604,6 +643,11 @@ const Message = memo(function Message(p: {
   const sender = m.from_bot ? bots.find((b) => b.id === m.from_bot) : undefined
   const cs = useMemo(() => (m.role === 'assistant' ? csFromText(m.content) : null), [m.role, m.content])
   const draft = useMemo(() => (live && m.role === 'assistant' ? partialReplyDraft(m.content) : null), [live, m.role, m.content]) // CS reply while its JSON is still open
+  // A plain answer (no heading, list, bold, code, table or link) streams word by word; anything with markup keeps the
+  // smooth Markdown path, where the same text is parsed block by block and each new block fades in.
+  const plain = m.role === 'assistant' && !!m.content.trim() && !MD_MARK.test(m.content)
+  // The smooth position always tracks the live text, even while the plain renderer shows it: if a markdown marker
+  // turns up mid-answer the Markdown path takes over at the current word, never rewinding to the start.
   const sm = useSmoothText(m.content, live && m.role === 'assistant')
   // A task's prompt reaches the BFF with the agent's instruction appended; the owner sees only what they asked.
   const clean = m.role === 'user' ? cleanTaskText(m.content) : m.content
@@ -638,14 +682,12 @@ const Message = memo(function Message(p: {
       </div>
     )
   }
-  const waiting = live && !m.content && !m.approval && !m.clarify
   return (
     <div className="msg bot" style={{ ['--bot' as string]: botColor(bot) }}>
       <BotAvatar bot={bot} size={28} />
       <div className="msg-body">
-        {live && !m.approval && !m.clarify && <RunProgress />}
         <LiveSteps tools={m.tools} running={live && !m.approval && !m.clarify} writing={!!m.content} seconds={m.seconds} />
-        <ThinkingBlock text={m.reasoning} running={waiting} seconds={m.seconds} defaultOpen={p.showThink} />
+        {m.reasoning.trim() ? <ThinkingBlock text={m.reasoning} running={live && !m.content && !m.approval && !m.clarify} seconds={m.seconds} defaultOpen={p.showThink} /> : null}
         {cs ? (
           <div className="cs-msg">
             <p className="quiet small">Draf balasan pelanggan · draf internal, perlu tinjauan manusia</p>
@@ -660,7 +702,15 @@ const Message = memo(function Message(p: {
         ) : live && JSON_START.test(m.content) ? (
           <p className="quiet">Menyusun draf balasan…</p>
         ) : m.content ? (
-          <Md text={sm.text} caret={sm.caret} />
+          plain ? (
+            <div className="answer">
+              <PlainAnswer text={m.content} live={live} />
+            </div>
+          ) : (
+            <div className={live && m.content.length < 6000 ? 'answer answer-live' : 'answer'}>
+              <Md text={sm.text} caret={sm.caret} />
+            </div>
+          )
         ) : null}
         {!live && m.attachments?.length ? <AttachmentList items={m.attachments} /> : null}
         {!live && m.to_bots?.length ? <ForwardedTo to={m.to_bots} bots={bots} /> : null}

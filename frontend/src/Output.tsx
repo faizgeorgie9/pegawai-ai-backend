@@ -7,7 +7,9 @@ import { api, errText, OUTPUT_KINDS } from './bff'
 import type { OutputItem, OutputKind } from './bff'
 import { AttachmentCard, attachmentKind, downloadAttachment, KIND_LABEL, Lightbox, sizeText, useArtifactSrc } from './attachments'
 import { ago, Dialog, ErrorLine, nf, stamp } from './ui'
+import { Preparing } from './ai-alive'
 import { Empty, PageHead } from './ui-basic'
+import { StaggerUl } from './stagger'
 import './pages.css'
 import { go, outputPath } from './router'
 import { useData } from './data'
@@ -71,7 +73,7 @@ function Tile({ item, botName, onOpen }: { item: OutputItem; botName: string; on
   }
 
   return (
-    <li className="out-tile" id={`out-tile-${item.id}`}>
+    <li className="out-tile lift" id={`out-tile-${item.id}`}>
       <button type="button" className="out-media" tabIndex={-1} aria-hidden="true" onClick={onOpen}>
         {kind === 'image' ? (
           thumb.state === 'ok' ? (
@@ -351,27 +353,10 @@ export default function Output(): ReactElement {
 
         <div className="out-results" aria-busy={busy || undefined}>
           <p className="quiet small" role="status">
-            {state === 'loading' ? 'Memuat hasil…' : state === 'ok' ? countText : ''}
+            {state === 'ok' ? countText : ''}
           </p>
 
-          {state === 'loading' ? (
-            <div className="out-grid out-skel-grid" aria-hidden="true">
-              {Array.from({ length: 8 }, (_, i) => (
-                <div className="out-tile skel" key={i}>
-                  <span className="skel-block out-skel" />
-                  <div className="out-body">
-                    <i className="skel-bar w70" />
-                    <i className="skel-bar w40" />
-                    <i className="skel-bar w60" />
-                  </div>
-                  <div className="out-foot out-skel-foot">
-                    <span className="skel-block" />
-                    <span className="skel-block" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
+          {state === 'loading' ? <Preparing what="hasil kerja" min={320} /> : null}
 
           {state === 'error' ? <ErrorLine text={error} onRetry={loadFirst} /> : null}
 
@@ -401,11 +386,11 @@ export default function Output(): ReactElement {
             ? days.map((d) => (
                 <Fragment key={d.key}>
                   <h2 className="out-day">{d.title}</h2>
-                  <ul className="out-grid">
+                  <StaggerUl className="out-grid">
                     {d.items.map((item) => (
                       <Tile key={item.id} item={item} botName={nameOf(item.bot_id)} onOpen={() => openItem(item)} />
                     ))}
-                  </ul>
+                  </StaggerUl>
                 </Fragment>
               ))
             : null}

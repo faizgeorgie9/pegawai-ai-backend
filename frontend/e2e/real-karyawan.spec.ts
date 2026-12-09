@@ -91,17 +91,15 @@ test('real BFF: Profil Bisnis lalu pegawai paket CS-01 dengan keahlian bawaan', 
     }
 
     await expect(industryHeading).toBeVisible({ timeout: 30_000 })
-    await page.getByRole('button', { name: /Fashion dan pakaian/ }).click()
+    await page.getByRole('button', { name: /Food & Beverage/ }).click()
     await page.getByRole('button', { name: 'Lanjut' }).click()
 
     const cs = page.getByRole('checkbox', { name: /^Layanan pelanggan/ })
     await expect(cs).toBeVisible({ timeout: 30_000 })
-    // The five builtin employees already have their suggested names; hire only the package employee.
-    for (const builtin of [/^Penulis naskah dan caption/, /^Perancang visual/, /^Penjawab pelanggan/]) {
-      const box = page.getByRole('checkbox', { name: builtin })
-      if (await box.isChecked()) await box.uncheck()
+    // The sector arrives with its core roles ticked; this test hires exactly one, so untick the others.
+    for (const box of await page.getByRole('checkbox').all()) {
+      if ((await box.isChecked()) && (await box.getAttribute('aria-label')) !== 'Layanan pelanggan') await box.uncheck()
     }
-    await cs.check()
     await page.getByLabel('Nama untuk Layanan pelanggan').fill(name)
     const create = page.getByRole('button', { name: /^Buat \d+ pegawai$/ })
     await create.click()

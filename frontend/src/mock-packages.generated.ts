@@ -121,6 +121,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "balanced",
     "tools_unavailable": [
       "Baca berkas"
+    ],
+    "default_name": "Diana",
+    "name_alternates": [
+      "Sinta",
+      "Maya"
     ]
   },
   {
@@ -232,6 +237,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "balanced",
     "tools_unavailable": [
       "Baca berkas"
+    ],
+    "default_name": "Rian",
+    "name_alternates": [
+      "Joko",
+      "Bayu"
     ]
   },
   {
@@ -342,6 +352,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "multimodal",
     "tools_unavailable": [
       "Baca berkas"
+    ],
+    "default_name": "Budi",
+    "name_alternates": [
+      "Galih",
+      "Doni"
     ]
   },
   {
@@ -458,6 +473,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "tools_unavailable": [
       "Baca berkas",
       "Pustaka musik berlisensi"
+    ],
+    "default_name": "Tika",
+    "name_alternates": [
+      "Nia",
+      "Yuni"
     ]
   },
   {
@@ -589,6 +609,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Sistem pesanan/booking",
       "Pelacakan kurir",
       "Catatan tiket"
+    ],
+    "default_name": "Siti",
+    "name_alternates": [
+      "Putri",
+      "Rina"
     ]
   },
   {
@@ -721,6 +746,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Pembukuan & kasir",
       "Laporan penjual marketplace",
       "Mutasi bank/e-wallet"
+    ],
+    "default_name": "Ayu",
+    "name_alternates": [
+      "Dewi",
+      "Indah"
     ]
   },
   {
@@ -864,6 +894,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Kalender",
       "Pasang lowongan",
       "Absensi/HRIS"
+    ],
+    "default_name": "Sari",
+    "name_alternates": [
+      "Fitri",
+      "Kartika"
     ]
   },
   {
@@ -991,6 +1026,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "advanced",
     "tools_unavailable": [
       "Baca berkas"
+    ],
+    "default_name": "Dimas",
+    "name_alternates": [
+      "Bagas",
+      "Adit"
     ]
   },
   {
@@ -1118,6 +1158,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "balanced",
     "tools_unavailable": [
       "Kalender"
+    ],
+    "default_name": "Laras",
+    "name_alternates": [
+      "Siska",
+      "Reni"
     ]
   },
   {
@@ -1239,6 +1284,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "advanced",
     "tools_unavailable": [
       "Baca berkas"
+    ],
+    "default_name": "Hendra",
+    "name_alternates": [
+      "Yudi",
+      "Tono"
     ]
   },
   {
@@ -1371,6 +1421,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Google Analytics",
       "Tes kecepatan halaman",
       "Baca berkas"
+    ],
+    "default_name": "Bimo",
+    "name_alternates": [
+      "Zaki",
+      "Imam"
     ]
   },
   {
@@ -1504,6 +1559,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Baca berkas",
       "Baca akun iklan",
       "Kelola iklan"
+    ],
+    "default_name": "Reza",
+    "name_alternates": [
+      "Rizky",
+      "Andri"
     ]
   },
   {
@@ -1633,6 +1693,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "model_tier": "balanced",
     "tools_unavailable": [
       "Baca berkas"
+    ],
+    "default_name": "Mira",
+    "name_alternates": [
+      "Lina",
+      "Ratna"
     ]
   },
   {
@@ -1766,6 +1831,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Pencarian tempat",
       "CRM",
       "Kalender"
+    ],
+    "default_name": "Vino",
+    "name_alternates": [
+      "Dewa",
+      "Surya"
     ]
   },
   {
@@ -1895,6 +1965,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Kasir (POS)",
       "Sistem booking",
       "Pelacakan kurir"
+    ],
+    "default_name": "Fajar",
+    "name_alternates": [
+      "Rudi",
+      "Asep"
     ]
   },
   {
@@ -2025,6 +2100,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Baca berkas",
       "Kalkulator",
       "Stok kasir"
+    ],
+    "default_name": "Afwan",
+    "name_alternates": [
+      "Hakim",
+      "Ilham"
     ]
   },
   {
@@ -2142,6 +2222,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Baca berkas",
       "Hitung tabel",
       "Kasir (POS)"
+    ],
+    "default_name": "Nadia",
+    "name_alternates": [
+      "Ani",
+      "Citra"
     ]
   },
   {
@@ -2270,6 +2355,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "tools_unavailable": [
       "Baca berkas",
       "Kalkulator"
+    ],
+    "default_name": "Wulan",
+    "name_alternates": [
+      "Eka",
+      "Tuti"
     ]
   },
   {
@@ -2387,6 +2477,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Pembuat halaman",
       "Layanan formulir",
       "Pratinjau halaman"
+    ],
+    "default_name": "Arif",
+    "name_alternates": [
+      "Ari",
+      "Dito"
     ]
   },
   {
@@ -2509,6 +2604,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
       "Basis data",
       "Pasang ke hosting",
       "Penyimpanan rahasia"
+    ],
+    "default_name": "Yoga",
+    "name_alternates": [
+      "Iqbal",
+      "Raka"
     ]
   }
 ]
@@ -3096,5 +3196,965 @@ export const PACKAGE_PROFILE_FIELDS = [
     "help": "Kata atau topik yang tidak boleh dipakai pegawai.",
     "required": false,
     "default": "Tidak ada"
+  }
+]
+
+export const PACKAGE_SECTORS = [
+  {
+    "id": "01",
+    "name_id": "Retail & E-commerce",
+    "example_needs_id": "Pengumpulan dan tindak lanjut leads; rekap penjualan per produk/kanal/cabang; pemantauan harga, promo, dan kompetitor; pembaruan listing; pencocokan pesanan lintas kanal; retur/pesanan tertunda; settlement marketplace dan biaya platform; rekrutmen staf toko/gudang.",
+    "special_boundary_id": "Diskon/perubahan harga dan pembayaran/refund tetap memerlukan approval pemilik bisnis (L2/L3).",
+    "onboarding_auto_select_roles": [
+      "MKT-05",
+      "MKT-01",
+      "OPS-01",
+      "CS-01",
+      "OPS-03",
+      "OPS-02",
+      "FIN-01",
+      "HR-01",
+      "OPS-04"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "HR-01",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "relevan": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-04",
+        "MKT-05",
+        "OPS-04"
+      ],
+      "opsional": []
+    }
+  },
+  {
+    "id": "02",
+    "name_id": "Food & Beverage",
+    "example_needs_id": "Rekap penjualan harian multi-outlet; checklist pembukaan/penutupan outlet; pemantauan bahan baku; perbandingan supplier dan draft pembelian; promosi restoran/menu; rekap campaign per outlet; rekonsiliasi POS/platform pesan-antar; rekrutmen crew.",
+    "special_boundary_id": "Klaim gizi/kesehatan dan sertifikasi halal hanya boleh ditulis jika tercantum di Knowledge Base resmi klien; stok fisik dihitung manusia.",
+    "onboarding_auto_select_roles": [
+      "OPS-01",
+      "OPS-02",
+      "MKT-01",
+      "OPS-03",
+      "FIN-01",
+      "HR-01",
+      "CS-01",
+      "OPS-04"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-03",
+        "CRE-01",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "OPS-04",
+        "HR-01",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "relevan": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-04",
+        "CRE-02"
+      ],
+      "opsional": [
+        "MKT-05"
+      ]
+    }
+  },
+  {
+    "id": "03",
+    "name_id": "Distributor & Grosir",
+    "example_needs_id": "Database toko/reseller/prospek dan follow-up berdasarkan histori order; laporan penjualan per area; stok beberapa gudang; pemantauan SKU kritis; pencocokan pesanan, pengiriman, dan penerimaan; perbandingan supplier; invoice, piutang, margin kategori; rekrutmen sales/driver/gudang.",
+    "special_boundary_id": "Penerimaan fisik barang di gudang, persetujuan PO/pembayaran supplier, dan penetapan harga grosir/kredit tetap oleh manusia.",
+    "onboarding_auto_select_roles": [
+      "MKT-05",
+      "OPS-01",
+      "OPS-02",
+      "OPS-03",
+      "FIN-01",
+      "HR-01",
+      "OPS-04"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MGT-02",
+        "MKT-05",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "TEC-02"
+      ],
+      "relevan": [
+        "MGT-01",
+        "CS-01",
+        "CRE-03",
+        "OPS-04",
+        "HR-01",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-04",
+        "CRE-01",
+        "CRE-02",
+        "CRE-04"
+      ]
+    }
+  },
+  {
+    "id": "04",
+    "name_id": "Manufaktur & Produksi",
+    "example_needs_id": "Penggabungan rencana dan realisasi produksi; penandaan selisih target per lini/shift; rekap pekerjaan tertunda; pengumpulan checklist inspeksi dan pengelompokan temuan kualitas berdasarkan kriteria yang diberikan; pemantauan bahan baku dan status pesanan; pencocokan invoice pembelian dan ringkasan biaya produksi; administrasi operator dan shift.",
+    "special_boundary_id": "Dukungan QA AI bersifat administratif (mengelompokkan checklist inspeksi); pengujian fisik dan keputusan release mutu produk tetap dilakukan personel QA berwenang.",
+    "onboarding_auto_select_roles": [
+      "OPS-04",
+      "OPS-02",
+      "FIN-01",
+      "HR-01",
+      "MGT-01",
+      "TEC-02"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MGT-01",
+        "OPS-02",
+        "OPS-04",
+        "HR-01"
+      ],
+      "relevan": [
+        "MGT-02",
+        "FIN-01",
+        "OPS-01",
+        "TEC-02"
+      ],
+      "opsional": [
+        "CS-01",
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-04",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "OPS-03",
+        "TEC-01"
+      ]
+    }
+  },
+  {
+    "id": "05",
+    "name_id": "Properti & Konstruksi",
+    "example_needs_id": "Pengumpulan leads dari portal; pipeline pembeli/penyewa dan follow-up agen; pemantauan listing, harga per area, tren dan proyek kompetitor; update progres proyek, milestone dan dokumen; perbandingan penawaran vendor/kontraktor; draft purchase request; invoice termin, anggaran, dan realisasi proyek.",
+    "special_boundary_id": "Klaim legalitas, progres pembangunan, dan imbal hasil hanya dari dokumen resmi di KB; kontrak, kesepakatan vendor, dan janji investasi dilarang tanpa persetujuan pihak berwenang.",
+    "onboarding_auto_select_roles": [
+      "MKT-05",
+      "MKT-01",
+      "OPS-03",
+      "OPS-01",
+      "OPS-04",
+      "OPS-02",
+      "FIN-01",
+      "MGT-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-01",
+        "MKT-03",
+        "MKT-05",
+        "CRE-03",
+        "FIN-01",
+        "OPS-04",
+        "TEC-01"
+      ],
+      "relevan": [
+        "CS-01",
+        "MKT-02",
+        "CRE-01",
+        "CRE-02",
+        "CRE-04",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "HR-01"
+      ],
+      "opsional": [
+        "MKT-04",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "06",
+    "name_id": "Kesehatan & Klinik (non-klinis)",
+    "example_needs_id": "Administrasi jadwal dan pendaftaran pasien; pemeriksaan kelengkapan formulir; rekap kunjungan; laporan operasional cabang; checklist stok perlengkapan non-medis; jadwal dan dokumen administrasi; konten edukasi yang telah disetujui; transaksi layanan, invoice administrasi, serta administrasi tenaga operasional.",
+    "special_boundary_id": "Cakupan kesehatan TERBATAS pada administrasi dan komunikasi non-klinis. Dilarang memberi diagnosis, saran medis, klaim kesembuhan, atau mengakses rekam medis khusus.",
+    "onboarding_auto_select_roles": [
+      "OPS-04",
+      "CS-01",
+      "OPS-01",
+      "OPS-02",
+      "MKT-01",
+      "CRE-01",
+      "FIN-01",
+      "HR-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "CRE-01",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "HR-01",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-04",
+        "MKT-05",
+        "CRE-02",
+        "OPS-03"
+      ]
+    }
+  },
+  {
+    "id": "07",
+    "name_id": "Pendidikan & Pelatihan",
+    "example_needs_id": "Pendaftaran/admissions dari formulir dan portal; kelengkapan dokumen calon peserta; follow-up; data kelas, peserta, jadwal dan kehadiran; pengingat perubahan jadwal; riset program pembanding; campaign penerimaan siswa; pembayaran pendaftaran/cicilan; rekrutmen pengajar dan staf.",
+    "special_boundary_id": "Dilarang menjanjikan kelulusan, hasil belajar, atau jaminan kerja; klaim akreditasi hanya boleh merujuk dokumen resmi di KB.",
+    "onboarding_auto_select_roles": [
+      "MKT-05",
+      "CS-01",
+      "OPS-01",
+      "OPS-04",
+      "MKT-01",
+      "MKT-04",
+      "FIN-01",
+      "HR-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-04",
+        "CRE-03",
+        "CRE-04",
+        "OPS-04",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "relevan": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "FIN-01",
+        "OPS-01",
+        "HR-01"
+      ],
+      "opsional": [
+        "OPS-02",
+        "OPS-03"
+      ]
+    }
+  },
+  {
+    "id": "08",
+    "name_id": "Transportasi & Logistik",
+    "example_needs_id": "Rekap status pengiriman; penandaan kiriman tertunda; performa pengiriman per area; pencocokan barang masuk/keluar; pemeriksaan stok dan dokumen pengiriman; daftar prospek bisnis/CRM; invoice, bukti transaksi, biaya per rute; rekrutmen driver, kurir, dan staf gudang.",
+    "special_boundary_id": "Pelacakan lapangan fisik, pengiriman armada, dan persetujuan klaim kehilangan/kerusakan muatan tetap ditangani manusia. Catatan: pada Bagian 14 template, role ini berlabel 'Relevan' — Onboarding UI disarankan auto-select 8 role inti Catalog v2.0.",
+    "onboarding_auto_select_roles": [
+      "OPS-01",
+      "OPS-02",
+      "MKT-05",
+      "OPS-04",
+      "OPS-03",
+      "FIN-01",
+      "HR-01",
+      "TEC-02"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [],
+      "relevan": [
+        "MGT-01",
+        "MGT-02",
+        "CS-01",
+        "MKT-05",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "OPS-04",
+        "HR-01",
+        "TEC-02"
+      ],
+      "opsional": [
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-04",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "TEC-01"
+      ]
+    }
+  },
+  {
+    "id": "09",
+    "name_id": "Hotel/Travel & Pariwisata",
+    "example_needs_id": "Rekap reservasi dari kanal online; pemeriksaan ketersediaan kamar/jadwal; perubahan reservasi; pemantauan harga dan paket kompetitor; konten destinasi dan kalender promosi; performa kanal pemesanan; pemeriksaan dokumen tamu/perjalanan; penyusunan itinerary berdasarkan informasi yang disetujui; settlement dan rekap pendapatan.",
+    "special_boundary_id": "Perubahan harga kamar/paket, pembatalan/refund tamu, dan konfirmasi kuota akhir mengikuti otorisasi pemilik/manajer.",
+    "onboarding_auto_select_roles": [
+      "OPS-01",
+      "CS-01",
+      "MKT-01",
+      "OPS-03",
+      "CRE-01",
+      "OPS-04",
+      "FIN-01",
+      "HR-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "CRE-01",
+        "CRE-03",
+        "CRE-04",
+        "OPS-01",
+        "OPS-03",
+        "HR-01",
+        "TEC-01"
+      ],
+      "relevan": [
+        "MKT-04",
+        "CRE-02",
+        "FIN-01",
+        "OPS-02",
+        "OPS-04",
+        "TEC-02"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-05"
+      ]
+    }
+  },
+  {
+    "id": "10",
+    "name_id": "Otomotif & Bengkel",
+    "example_needs_id": "Jadwal servis dan data kendaraan; status pekerjaan servis yang belum selesai; histori layanan; leads penjualan kendaraan/layanan; promosi dealer/bengkel; stok suku cadang dan kebutuhan restock; perbandingan vendor; invoice servis, transaksi, dan rekap pendapatan per layanan.",
+    "special_boundary_id": "Pemeriksaan teknis fisik kendaraan, estimasi garansi perbaikan, dan pekerjaan mekanik dilakukan teknisi manusia.",
+    "onboarding_auto_select_roles": [
+      "OPS-04",
+      "CS-01",
+      "MKT-05",
+      "OPS-01",
+      "MKT-01",
+      "OPS-02",
+      "OPS-03",
+      "FIN-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "OPS-02",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-05",
+        "CRE-01",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-03",
+        "HR-01",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-04",
+        "CRE-02"
+      ]
+    }
+  },
+  {
+    "id": "11",
+    "name_id": "Jasa Profesional & B2B",
+    "example_needs_id": "Pencarian prospek perusahaan dan decision-maker; CRM dan follow-up; update proyek dari dokumen/dashboard; notulen dan action items; milestone dan kelengkapan dokumen; riset topik/tren industri dan campaign; invoice, bukti pembayaran, laporan proyek dan arus kas; rekrutmen kandidat.",
+    "special_boundary_id": "Studi kasus/nama klien hanya dipublikasikan jika diizinkan; penandatanganan kontrak, opini hukum/pajak/audit resmi tetap oleh tenaga profesional berizin.",
+    "onboarding_auto_select_roles": [
+      "MKT-05",
+      "MGT-01",
+      "OPS-04",
+      "MKT-01",
+      "CRE-01",
+      "CRE-02",
+      "FIN-01",
+      "HR-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "FIN-01",
+        "OPS-04",
+        "HR-01",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-03",
+        "MKT-04",
+        "CRE-03",
+        "CRE-04"
+      ],
+      "opsional": [
+        "OPS-01",
+        "OPS-02",
+        "OPS-03"
+      ]
+    }
+  },
+  {
+    "id": "12",
+    "name_id": "Koperasi & Organisasi Anggota",
+    "example_needs_id": "Pembaruan data anggota dan pemeriksaan data ganda; rekap kegiatan cabang; kalender program dan daftar tindak lanjut; ringkasan program; pencatatan transaksi/iuran serta pencocokan pembayaran; pengumuman, newsletter, materi publikasi, dan laporan jangkauan kegiatan.",
+    "special_boundary_id": "Keputusan pencairan simpan-pinjam, persetujuan keanggotaan, dan keputusan rapat pengurus tetap oleh pengurus berwenang.",
+    "onboarding_auto_select_roles": [
+      "OPS-04",
+      "FIN-01",
+      "CS-01",
+      "CRE-01",
+      "MKT-04",
+      "MKT-01",
+      "HR-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MKT-04",
+        "FIN-01",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MGT-02",
+        "CS-01",
+        "MKT-01",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "OPS-02",
+        "TEC-01",
+        "TEC-02"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-05",
+        "CRE-04",
+        "OPS-01",
+        "OPS-03",
+        "HR-01"
+      ]
+    }
+  },
+  {
+    "id": "13",
+    "name_id": "Kost & Sewa Kamar (Kost, Kontrakan, Guest House Kecil)",
+    "example_needs_id": "Menjawab calon penghuni dan jadwal survei kamar; memperbarui ketersediaan kamar, listing, dan status booking/deposit; membuat tagihan bulanan, mencocokkan transfer, dan memantau tunggakan; mengelola data penghuni, draft kontrak, dan checklist perawatan; teks promosi kamar; draft pembelian perlengkapan kost.",
+    "special_boundary_id": "Penetapan harga sewa, pengembalian deposit, pemutusan sewa, dan penandatanganan kontrak penghuni tetap memerlukan persetujuan pemilik.",
+    "onboarding_auto_select_roles": [
+      "CS-01",
+      "OPS-01",
+      "FIN-01",
+      "OPS-04",
+      "CRE-02",
+      "OPS-02"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-03",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-01",
+        "OPS-03",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-04",
+        "MKT-05",
+        "CRE-04",
+        "HR-01",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "14",
+    "name_id": "Laundry",
+    "example_needs_id": "Menjawab status cucian, estimasi selesai, dan keluhan; mencatat order masuk, jadwal antar-jemput, dan status pengerjaan; memantau stok deterjen dan plastik serta menyusun draft pembelian; merekap pendapatan harian dan piutang pelanggan langganan; menganalisis layanan terlaris dan harga; promo paket langganan.",
+    "special_boundary_id": "Pemeriksaan kondisi fisik pakaian, keputusan ganti rugi cucian rusak/hilang, dan diskon khusus tetap oleh pemilik/manajer outlet.",
+    "onboarding_auto_select_roles": [
+      "CS-01",
+      "OPS-01",
+      "OPS-02",
+      "FIN-01",
+      "OPS-03",
+      "MKT-04",
+      "CRE-02"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-04",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-01",
+        "MKT-03",
+        "HR-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-05",
+        "CRE-04",
+        "TEC-01",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "15",
+    "name_id": "Salon, Barbershop, Spa, Gym & Studio Kebugaran",
+    "example_needs_id": "Menerima booking, mengatur jadwal, dan mengirim pengingat; mengelola jadwal terapis/capster, menindaklanjuti calon member baru, dan mencatat pembatalan; kalender konten promosi dan hasil layanan (dengan izin pelanggan); caption, teks promo, dan naskah video kelas; pengingat kunjungan ulang; rekap pendapatan per layanan, iuran, dan tunggakan; stok produk perawatan; rekrutmen dan jadwal staf.",
+    "special_boundary_id": "Publikasi foto/video hasil layanan (before-after) wajib dengan izin pelanggan; tidak memberi saran medis/estetika invasif; layanan fisik ditangani tenaga terlatih.",
+    "onboarding_auto_select_roles": [
+      "CS-01",
+      "OPS-01",
+      "CRE-01",
+      "CRE-02",
+      "CRE-04",
+      "MKT-04",
+      "FIN-01",
+      "OPS-02",
+      "HR-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-03",
+        "MKT-04",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "HR-01"
+      ],
+      "relevan": [
+        "OPS-03",
+        "OPS-04",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-05",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "16",
+    "name_id": "Percetakan & Digital Printing",
+    "example_needs_id": "Menjawab permintaan penawaran dan status order; mencatat order dan memantau antrean serta status produksi; memantau stok kertas dan tinta serta membandingkan supplier; menghitung harga per jenis cetakan dan margin; mengelola invoice dan piutang; menindaklanjuti klien korporat; membuat desain dasar atau mockup untuk ditinjau.",
+    "special_boundary_id": "Persetujuan final proof desain sebelum naik cetak (final artwork sign-off), kalibrasi warna/mesin fisik, dan diskon besar korporat tetap dilakukan manusia.",
+    "onboarding_auto_select_roles": [
+      "CS-01",
+      "OPS-01",
+      "OPS-02",
+      "OPS-03",
+      "FIN-01",
+      "MKT-05",
+      "CRE-03"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-01",
+        "MKT-03",
+        "HR-01",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-04",
+        "CRE-04",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "17",
+    "name_id": "Event Organizer, Wedding Organizer & Fotografi",
+    "example_needs_id": "Menindaklanjuti calon klien; menjawab pertanyaan paket dan mengatur jadwal konsultasi; menyusun rundown, checklist, dokumen acara, dan jadwal vendor; membandingkan vendor dan menyusun draft purchase request; mengelola DP, termin pembayaran, invoice, anggaran, dan realisasi; portofolio dan kalender konten; naskah dan storyboard video highlight; koordinasi proyek acara.",
+    "special_boundary_id": "Penandatanganan kontrak klien/vendor, pencairan DP/termin, dan eksekusi teknis lapangan saat hari-H tetap ditangani tim manusia dan pemilik.",
+    "onboarding_auto_select_roles": [
+      "MKT-05",
+      "CS-01",
+      "OPS-04",
+      "OPS-02",
+      "FIN-01",
+      "CRE-01",
+      "CRE-04",
+      "MGT-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MGT-01",
+        "CS-01",
+        "MKT-01",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-02",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-03",
+        "OPS-03",
+        "HR-01",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MGT-02",
+        "MKT-02",
+        "MKT-04",
+        "OPS-01",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "18",
+    "name_id": "Pertanian, Peternakan & Perikanan Skala Kecil",
+    "example_needs_id": "Memantau stok pakan, pupuk, atau bibit dan membandingkan pemasok; mencatat produksi, jadwal kegiatan, dan checklist budidaya; merekap biaya dan pendapatan per siklus; mencatat penjualan dan pesanan; menindaklanjuti pembeli dan pengepul; memantau harga pasar; membuat teks jualan langsung ke konsumen.",
+    "special_boundary_id": "Pemeriksaan fisik lahan/ternak/kolam, diagnosis penyakit tanaman/hewan, dan kesepakatan harga jual akhir tetap oleh pemilik atau tenaga ahli lapangan.",
+    "onboarding_auto_select_roles": [
+      "OPS-02",
+      "OPS-04",
+      "FIN-01",
+      "OPS-01",
+      "MKT-05",
+      "OPS-03",
+      "CRE-02"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-05",
+        "CRE-02",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "OPS-04",
+        "HR-01"
+      ],
+      "relevan": [
+        "MKT-01",
+        "CRE-01",
+        "CRE-04"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-03",
+        "MKT-04",
+        "CRE-03",
+        "TEC-01",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "19",
+    "name_id": "Fashion, Garment & Konveksi",
+    "example_needs_id": "Pengelolaan katalog varian warna/ukuran (SKU banyak); pencatatan pre-order dan jadwal produksi jahit/vendor maklon; pemantauan stok kain, aksesoris, dan barang jadi; konten lookbook, katalog, dan video UGC/TikTok; balasan pertanyaan ukuran/stok dan retur; simulasi harga reseller/diskon musiman; rekonsiliasi settlement marketplace.",
+    "special_boundary_id": "Pengecekan mutu jahitan/kain fisik, persetujuan sampel produksi, dan keputusan diskon cuci gudang/refund tetap oleh pemilik/tim QC manusia.",
+    "onboarding_auto_select_roles": [
+      "OPS-01",
+      "OPS-02",
+      "CS-01",
+      "CRE-01",
+      "CRE-03",
+      "CRE-04",
+      "OPS-03",
+      "FIN-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-03",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03"
+      ],
+      "relevan": [
+        "OPS-04",
+        "HR-01",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-04",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "20",
+    "name_id": "Agency, Creative Studio & Digital Marketing Agency",
+    "example_needs_id": "Pencarian prospek klien retainer B2B dan penyusunan proposal; manajemen multi-proyek klien, milestone, dan deadline; produksi strategi campaign, kalender konten, copywriting, dan konsep desain; rekap notulen meeting klien dan action items; pembuatan invoice retainer/termin dan pantauan arus kas proyek.",
+    "special_boundary_id": "Data dan aset antar klien wajib dipisah ketat (tidak saling bocor); publikasi kampanye ke akun klien serta penandatanganan kontrak retainer wajib persetujuan PIC/klien.",
+    "onboarding_auto_select_roles": [
+      "MGT-01",
+      "MKT-05",
+      "MKT-01",
+      "CRE-01",
+      "CRE-02",
+      "CRE-03",
+      "OPS-04",
+      "FIN-01"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "MGT-01",
+        "MKT-01",
+        "MKT-02",
+        "MKT-03",
+        "MKT-05",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "CRE-04",
+        "FIN-01",
+        "OPS-04",
+        "TEC-01"
+      ],
+      "relevan": [
+        "MGT-02",
+        "HR-01",
+        "TEC-02"
+      ],
+      "opsional": [
+        "CS-01",
+        "MKT-04",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03"
+      ]
+    }
+  },
+  {
+    "id": "21",
+    "name_id": "Layanan Rumah Tangga & Jasa Teknisi (Home Service: Cleaning, AC, Renovasi)",
+    "example_needs_id": "Penerimaan order jasa via WhatsApp/DM dan estimasi biaya standar; penjadwalan teknisi/petugas ke alamat pelanggan; pencatatan status kunjungan dan komplain layanan; pengingat servis berkala; rekap transaksi harian dan upah/komisi teknisi; rekrutmen dan jadwal shift teknisi.",
+    "special_boundary_id": "Pemeriksaan teknis di lokasi, pengerjaan listrik/AC/bangunan fisik, dan klaim garansi/kerusakan properti pelanggan ditangani teknisi dan manajer manusia.",
+    "onboarding_auto_select_roles": [
+      "CS-01",
+      "OPS-01",
+      "OPS-04",
+      "MKT-01",
+      "FIN-01",
+      "HR-01",
+      "CRE-02"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "MKT-03",
+        "CRE-01",
+        "CRE-02",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-04",
+        "HR-01"
+      ],
+      "relevan": [
+        "MKT-04",
+        "OPS-03",
+        "TEC-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-05",
+        "CRE-03",
+        "CRE-04",
+        "TEC-02"
+      ]
+    }
+  },
+  {
+    "id": "22",
+    "name_id": "Pet Shop, Pet Grooming & Penitipan Hewan (Non-Medis)",
+    "example_needs_id": "Menjawab pertanyaan stok pakan/aksesoris dan booking jadwal grooming/pet hotel; pencatatan status reservasi dan preferensi hewan peliharaan; pemantauan stok pakan/pasir/vitamin dan draft PO ke distributor; konten edukasi dan video pendek hewan untuk IG/TikTok; analisis produk terlaris dan margin; rekap pendapatan kasir dan marketplace.",
+    "special_boundary_id": "Terbatas pada layanan retail dan perawatan non-medis; dilarang memberi diagnosis penyakit hewan, resep obat, atau saran medis veteriner (arahkan ke dokter hewan berizin).",
+    "onboarding_auto_select_roles": [
+      "CS-01",
+      "OPS-01",
+      "OPS-02",
+      "FIN-01",
+      "CRE-01",
+      "CRE-04",
+      "OPS-03"
+    ],
+    "template_relevance": {
+      "sangat_relevan": [
+        "CS-01",
+        "MKT-01",
+        "CRE-01",
+        "CRE-02",
+        "CRE-04",
+        "FIN-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "OPS-04"
+      ],
+      "relevan": [
+        "MKT-04",
+        "CRE-03",
+        "HR-01"
+      ],
+      "opsional": [
+        "MGT-01",
+        "MGT-02",
+        "MKT-02",
+        "MKT-03",
+        "MKT-05",
+        "TEC-01",
+        "TEC-02"
+      ]
+    }
   }
 ]

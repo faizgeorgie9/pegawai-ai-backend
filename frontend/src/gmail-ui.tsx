@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, errText } from './bff'
 import { useConnections } from './connections-data'
 import { Dialog } from './ui'
-import { Loading } from './ui-basic'
+import { Preparing } from './ai-alive'
 
 // "Simpan sebagai draf Gmail" under an agent message. The BFF only creates a draft (bff/integrations.py); nothing is ever sent.
 const MAIL = 'M4 6h16v12H4zM4 7l8 6 8-6'
@@ -51,7 +51,7 @@ function DraftDialog({ text, onClose }: { text: string; onClose: () => void }) {
     <Dialog title="Simpan sebagai draf Gmail" onClose={onClose}>
       {conns.state === 'loading' && !conns.data ? (
         <div className="dlg-body">
-          <Loading text="Memeriksa sambungan..." shape="lines" />
+          <Preparing what="sambungan Gmail" size="sm" min={140} />
         </div>
       ) : status !== 'connected' ? (
         <div className="dlg-body">

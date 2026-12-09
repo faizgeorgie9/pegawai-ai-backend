@@ -6,7 +6,7 @@ import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
 import { Md } from './rich'
 import { BotAvatar, Dialog, ErrorLine, Icon, stamp, taskLine } from './ui'
-import { Loading } from './ui-basic'
+import { Preparing } from './ai-alive'
 import { useRp } from './rupiah'
 
 const STATUS_WORD: Record<string, string> = {
@@ -231,9 +231,9 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
     ) : null
 
   return (
-    <Dialog title={t?.title ?? 'Tugas'} onClose={onClose} wide>
+    <Dialog title={t?.title ?? 'Tugas'} onClose={onClose} wide side>
       <div className="dlg-body tp">
-        {!t && !error && <Loading text="Memuat tugas..." />}
+        {!t && !error && <Preparing what="tugas" min={180} />}
         {error && <ErrorLine text={error} />}
         {t && (
           <>
@@ -241,7 +241,7 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
               {t.assignee && <BotAvatar bot={t.assignee} size={20} />}
               <span>{t.assignee?.name ?? 'Belum ada pengerja'}</span>
               {t.parent && <span className="quiet">· Bagian dari: {t.parent.title}</span>}
-              {admin && <span className="pill plain cls">{STATUS_WORD[t.status] ?? 'Menunggu'}</span>}
+              {admin && <span className={`pill cls ${t.status === 'archived' || t.status === 'cancelled' ? 'archived' : 'plain'}`}>{STATUS_WORD[t.status] ?? 'Menunggu'}</span>}
               {admin && <small className="quiet num">{t.id.slice(0, 8)}</small>}
             </p>
             <p className={`tp-line ${t.column === 'needs_you' ? 'wait' : ''}`}>{taskLine(t.line).replace(/\bAgen\b/g, 'Pegawai')}</p>
@@ -272,7 +272,7 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
             {(files.length > 0 || filesLoading) && (
               <section className="tp-sec">
                 <h3>Berkas hasil</h3>
-                {files.length > 0 ? <AttachmentList items={files} /> : <Loading shape="lines" rows={1} />}
+                {files.length > 0 ? <AttachmentList items={files} /> : <Preparing what="berkas" size="sm" min={112} />}
               </section>
             )}
 
@@ -337,23 +337,23 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
               )}
             </section>
 
-            {actions.length > 0 && (
-              <div className="dlg-foot tp-acts">
-                {t.link && t.status === 'running' && (
-                  <a className="btn outline" href={'#' + t.link} onClick={onClose}>
-                    Buka obrolan
-                  </a>
-                )}
-                {admin && [...actions].reverse().map((a, i, all) => (
-                  <button key={a.id} type="button" className={`btn ${i === all.length - 1 && a === t.primary ? 'primary' : 'outline'}`} disabled={busy} onClick={() => verb(a)}>
-                    {a.label}
-                  </button>
-                ))}
-              </div>
-            )}
           </>
         )}
       </div>
+      {t && actions.length > 0 && (
+        <div className="dlg-foot tp-acts">
+          {t.link && t.status === 'running' && (
+            <a className="btn outline" href={'#' + t.link} onClick={onClose}>
+              Buka obrolan
+            </a>
+          )}
+          {admin && [...actions].reverse().map((a, i, all) => (
+            <button key={a.id} type="button" className={`btn ${i === all.length - 1 && a === t.primary ? 'primary' : 'outline'}`} disabled={busy} onClick={() => verb(a)}>
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
     </Dialog>
   )
 }

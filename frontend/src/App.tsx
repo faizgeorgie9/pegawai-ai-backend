@@ -7,26 +7,26 @@ import type { AuthUser } from './bff'
 import { DataProvider, useData, warmBerandaReads } from './data'
 import { resetFeatures, useFeatures, warmFeatures } from './features'
 import { useHandoverQueue } from './handover'
-import { LoginModal } from './LoginModal'
 import { botPath, canonicalPath, go, groupPath, parse, useRoute } from './router'
 import type { Route } from './router'
 import { clearReads, onLinkIntent } from './session-cache'
+import { AiGlyph, Preparing } from './ai-alive'
+import './shell.css'
 import { BotAvatar, CLOSE, ErrorLine, I, Icon, MENU, elapsed } from './ui'
-import { Loading } from './ui-basic'
 
-// Pages load when first opened. The shell, Dashboard, login and the small shared pieces stay in the
-// first chunk, so Beranda paints without paying for chat, the board or the admin screens.
+// Pages load when first opened. The shell and the small shared pieces stay in the first chunk, so
+// Beranda paints without paying for chat, the board, the admin screens or the sign-in form.
 // Named exports are wrapped here instead of adding a default export to every page. The module may
 // export hooks beside its components, so only the picked key is narrowed to a component.
 const lazyNamed = <T, K extends keyof T>(load: () => Promise<T>, key: K) =>
   lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType<any> })))
 
+const LoginModal = lazy(() => import('./LoginModal').then((m) => ({ default: m.LoginModal })))
 const ChangePassword = lazy(() => import('./ChangePassword'))
 const Marketing = lazy(() => import('./Marketing'))
 const Obrolan = lazy(() => import('./Obrolan'))
 const AlatAdmin = lazy(() => import('./AlatAdmin'))
 const PaketQueue = lazy(() => import('./PermintaanPaket'))
-const AkunAI = lazy(() => import('./AkunAI'))
 const Dashboard = lazy(() => import('./Dashboard'))
 const Uji = lazy(() => import('./Uji'))
 const CS = lazy(() => import('./CS'))
@@ -69,8 +69,27 @@ class RouteBoundary extends Component<{ children: ReactNode; resetKey?: string }
 
 const pageFallback = (
   <section className="page">
-    <Loading text="Memuat halaman..." shape="page" />
+    <Preparing what="halaman" min={320} />
   </section>
+)
+
+// The sign-in screen is its own chunk: logged-in users never pay for the auth CSS or form code. Its
+// fallback paints the same cream ground, so a cold login shows no unstyled frame.
+const authFallback = (
+  <main
+    role="status"
+    aria-live="polite"
+    style={{
+      minHeight: '100svh',
+      display: 'grid',
+      placeItems: 'center',
+      padding: 24,
+      background: 'var(--ground)',
+      color: 'var(--muted)',
+    }}
+  >
+    Memuat…
+  </main>
 )
 
 // A gated screen opened by an old link or a typed address while the backend does not serve it yet. It is not an
@@ -97,7 +116,6 @@ const ADMIN_ROUTES: Record<string, true> = {
   pengetahuan: true,
   aplikasi: true,
   'alat-admin': true,
-  'akun-ai': true,
   cs: true,
   agen: true,
   'agen-baru': true,
@@ -108,6 +126,17 @@ const ADMIN_ROUTES: Record<string, true> = {
   uji: true,
   aktivitas: true,
   mulai: true,
+}
+
+// Alat admin and every screen it leads to belong to the Pegawai AI team (config.PLATFORM_ADMIN_EMAILS), not to
+// the business that hired the employees. An owner who types the address lands on Beranda like an employee does.
+const PLATFORM_ROUTES: Record<string, true> = {
+  'alat-admin': true,
+  cs: true,
+  uji: true,
+  aktivitas: true,
+  tools: true,
+  'computer-use': true,
 }
 
 const storedToken = () => {
@@ -131,6 +160,9 @@ if (bootBeranda) {
 }
 // The gated-entry check runs beside the boot screen's token validation, not after the shell mounts.
 if (storedToken()) warmFeatures()
+// A visitor with no session lands on Masuk/Daftar. Start that chunk in the first frame so the form paints
+// straight away; signed-in users never request the form code or the auth stylesheet.
+if (!storedToken()) void import('./LoginModal')
 
 // Everything this browser kept about the signed-in account goes on logout, so the next account starts clean.
 function clearSession() {
@@ -271,7 +303,12 @@ function AuthGate() {
       </main>
     )
   }
-  if (!user) return <LoginModal notice={notice} onSuccess={signIn} />
+  if (!user)
+    return (
+      <Suspense fallback={authFallback}>
+        <LoginModal notice={notice} onSuccess={signIn} />
+      </Suspense>
+    )
   // A member created from Pengaturan starts with a temporary password: nothing else opens until it is replaced.
   if (user.must_change_password) {
     return (
@@ -315,10 +352,22 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
 
   useEffect(() => setDrawer(false), [route])
 
+  // The notification question is a nudge, not a task: if it is ignored it withdraws after 20 s (the once-per-
+  // account answer is remembered), so it never sits over the finished conversation (P2-7).
+  const answerNotifyRef = useRef(answerNotify)
+  useEffect(() => {
+    answerNotifyRef.current = answerNotify
+  }, [answerNotify])
+  useEffect(() => {
+    if (!notifyAsk) return
+    const t = window.setTimeout(() => answerNotifyRef.current(false), 20_000)
+    return () => window.clearTimeout(t)
+  }, [notifyAsk])
+
   // A stored link or the address bar may still carry an old address (#/chat, #/grup, #/uji, #/pengaturan/akun-ai).
   // It lands on the page that owns the content now, once, without adding a history entry.
   useEffect(() => {
-    const next = canonicalPath(route, location.hash.split('?')[1] ?? '')
+    const next = canonicalPath(route)
     if (next && '#' + next !== location.hash) go(next, true)
   }, [route])
 
@@ -338,9 +387,12 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
   // (the onLinkIntent calls above), so the click lands on content without the first screen paying for
   // Kanban's markdown renderer (48,7 KB gzip) or the settings forms.
   // A member who reaches an admin route (old link, typed hash, restored tab) goes back to Beranda.
+  const platform = me?.user.platform_admin === true
   useEffect(() => {
     if (!isAdmin && ADMIN_ROUTES[route.name]) go('/', true)
-  }, [route.name, isAdmin])
+    // Only once the account is known: before /me lands, nobody is the platform team and the page must not bounce.
+    else if (me && PLATFORM_ROUTES[route.name] && !platform) go('/', true)
+  }, [route.name, isAdmin, me, platform])
 
   // Phone drawer: focus moves into it when it opens; Escape closes it and gives focus back to the menu button.
   const menuBtn = useRef<HTMLButtonElement>(null)
@@ -389,35 +441,36 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
           </p>
         )}
         <RouteBoundary resetKey={route.name}>
-          <Suspense fallback={pageFallback}>
-            {(route.name === 'bot' || route.name === 'chat' || route.name === 'grup' || route.name === 'grup-list') && <Obrolan route={route} />}
-            {isAdmin && route.name === 'alat-admin' &&
-              (location.hash.startsWith('#/alat-admin/permintaan-paket') && me?.user.platform_admin ? (
-                <PaketQueue />
-              ) : (
-                <AlatAdmin />
-              ))}
-            {isAdmin && route.name === 'akun-ai' && (!features.ready ? pageFallback : features.aiAccounts ? <AkunAI /> : <FeatureOff />)}
-            {isAdmin && route.name === 'aktivitas' && <Activity />}
-            {route.name === 'kanban' && <Kanban />}
-            {route.name === 'home' && <Dashboard />}
-            {isAdmin && route.name === 'agen' && <AgentList />}
-            {isAdmin && route.name === 'agen-baru' && <AgentNew />}
-            {isAdmin && route.name === 'agen-detail' && <AgentDetail key={route.id} id={route.id} />}
-            {isAdmin && route.name === 'agen-ubah' && <AgentEdit key={route.id} id={route.id} />}
-            {isAdmin && (route.name === 'tools' || route.name === 'computer-use') && <Kemampuan tab={route.name} />}
-            {route.name === 'aplikasi' && <AppsPage />}
-            {route.name === 'pengetahuan' && <Pengetahuan />}
-            {isAdmin && route.name === 'marketing' && <Marketing />}
-            {isAdmin && route.name === 'cs' && <CS />}
-            {isAdmin && route.name === 'uji' && <Uji />}
-            {route.name === 'pengaturan' && !features.ready && pageFallback}
-            {route.name === 'pengaturan' && features.ready && <Settings section={route.section} />}
-            {route.name === 'output' && (!features.ready ? pageFallback : features.output ? <Output /> : <FeatureOff />)}
-            {route.name === 'pelanggan' &&
-              (!features.ready ? pageFallback : features.pelanggan && me?.user.colorbox === true ? <Pelanggan id={route.id} /> : <FeatureOff />)}
-            {isAdmin && route.name === 'mulai' && <Mulai />}
-          </Suspense>
+          <div className="route-in">
+            <Suspense fallback={pageFallback}>
+              {(route.name === 'bot' || route.name === 'chat' || route.name === 'grup' || route.name === 'grup-list') && <Obrolan route={route} />}
+              {isAdmin && platform && route.name === 'alat-admin' &&
+                (location.hash.startsWith('#/alat-admin/permintaan-paket') ? (
+                  <PaketQueue />
+                ) : (
+                  <AlatAdmin />
+                ))}
+              {isAdmin && platform && route.name === 'aktivitas' && <Activity />}
+              {route.name === 'kanban' && <Kanban />}
+              {route.name === 'home' && <Dashboard />}
+              {isAdmin && route.name === 'agen' && <AgentList />}
+              {isAdmin && route.name === 'agen-baru' && <AgentNew />}
+              {isAdmin && route.name === 'agen-detail' && <AgentDetail key={route.id} id={route.id} />}
+              {isAdmin && route.name === 'agen-ubah' && <AgentEdit key={route.id} id={route.id} />}
+              {isAdmin && platform && (route.name === 'tools' || route.name === 'computer-use') && <Kemampuan tab={route.name} />}
+              {route.name === 'aplikasi' && <AppsPage />}
+              {route.name === 'pengetahuan' && <Pengetahuan />}
+              {isAdmin && route.name === 'marketing' && <Marketing />}
+              {isAdmin && platform && route.name === 'cs' && <CS />}
+              {isAdmin && platform && route.name === 'uji' && <Uji />}
+              {route.name === 'pengaturan' && !features.ready && pageFallback}
+              {route.name === 'pengaturan' && features.ready && <Settings section={route.section} />}
+              {route.name === 'output' && (!features.ready ? pageFallback : features.output ? <Output /> : <FeatureOff />)}
+              {route.name === 'pelanggan' &&
+                (!features.ready ? pageFallback : features.pelanggan && me?.user.colorbox === true ? <Pelanggan id={route.id} /> : <FeatureOff />)}
+              {isAdmin && route.name === 'mulai' && <Mulai />}
+            </Suspense>
+            </div>
         </RouteBoundary>
       </main>
 
@@ -486,6 +539,7 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
   const navReady = features.ready && loadState !== 'loading' && (!pelanggan || hasCs || hv.settled)
   const admin = useAdminMode()
   const waiting = useActions().filter((a) => a.status === 'pending').length // risky agent actions (delete a file, send an email) waiting for the user
+  const { nav, ind } = useNavIndicator(route.name, navReady, admin)
   return (
     <aside className="side" aria-label="Menu utama">
       <div className="side-top">
@@ -501,7 +555,8 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
         </button>
       </div>
 
-      <nav className="side-scroll" aria-label="Halaman">
+      <nav className="side-scroll" aria-label="Halaman" ref={nav}>
+        <span className="nav-ind" ref={ind} aria-hidden="true" />
         {navReady ? (
           <>
             <NavGroup>
@@ -547,26 +602,13 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
                     Pengaturan
                   </NavItem>
                 </NavGroup>
-                <NavGroup label="Admin">
-                  <NavItem href="#/marketing" team="marketing" icon={I.marketing} current={route.name === 'marketing'}>
-                    Buat konten
-                  </NavItem>
-                  <NavItem href="#/alat-admin" icon={I.skills} quiet current={route.name === 'alat-admin' || route.name === 'akun-ai' || route.name === 'uji' || route.name === 'cs' || route.name === 'aktivitas' || route.name === 'tools' || route.name === 'computer-use'}>
-                    Alat admin
-                  </NavItem>
-                </NavGroup>
+                <AdminNav routeName={route.name} platform={me?.user.platform_admin === true} />
               </>
             )}
           </>
         ) : (
           // Same slot, same footer: bars are replaced by links without moving anything around them.
-          <div className="skel" role="status" aria-label="Menyiapkan menu">
-            <div className="skel-body" aria-hidden="true">
-              {[64, 52, 58, 72, 60, 68, 54, 62].map((w, i) => (
-                <span key={i} className="skel-bar" style={{ width: `${w}%`, marginLeft: 8 }} />
-              ))}
-            </div>
-          </div>
+          <Preparing what="menu" size="sm" min={220} />
         )}
       </nav>
 
@@ -587,6 +629,28 @@ function Sidebar({ route, authUser, onLogout, onClose }: { route: Route; authUse
         </div>
       </footer>
     </aside>
+  )
+}
+
+// The Admin group of the menu. "Buat konten" is the business's own marketing screen; Alat admin and the tools
+// behind it are the Pegawai AI team's, so the row is drawn only for a platform account.
+export function AdminNav({ routeName, platform }: { routeName: Route['name']; platform: boolean }) {
+  return (
+    <NavGroup label="Admin">
+      <NavItem href="#/marketing" team="marketing" icon={I.marketing} current={routeName === 'marketing'}>
+        Buat konten
+      </NavItem>
+      {platform && (
+        <NavItem
+          href="#/alat-admin"
+          icon={I.skills}
+          quiet
+          current={routeName === 'alat-admin' || routeName === 'uji' || routeName === 'cs' || routeName === 'aktivitas' || routeName === 'tools' || routeName === 'computer-use'}
+        >
+          Alat admin
+        </NavItem>
+      )}
+    </NavGroup>
   )
 }
 
@@ -611,6 +675,38 @@ function NavGroup({ label, children }: { label?: string; children: React.ReactNo
       <div className="group-body">{children}</div>
     </section>
   )
+}
+
+// The active item's warm layer is one element that travels between the menu's links, so the eye follows the move
+// instead of the colour blink. Measured after paint (and again after the display font arrives, which changes heights).
+function useNavIndicator(routeKey: string, ready: boolean, admin: boolean) {
+  const nav = useRef<HTMLElement>(null)
+  const ind = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const box = nav.current
+    const fill = ind.current
+    if (!box || !fill) return
+    const move = () => {
+      const a = box.querySelector<HTMLElement>('.nav-link[aria-current="page"]')
+      if (!a) {
+        fill.style.opacity = '0'
+        return
+      }
+      fill.style.opacity = '1'
+      fill.style.height = `${a.offsetHeight}px`
+      fill.style.transform = `translateY(${a.offsetTop}px)`
+    }
+    move()
+    const raf = requestAnimationFrame(move)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(move)
+    ro?.observe(box)
+    void document.fonts?.ready.then(move).catch(() => undefined)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro?.disconnect()
+    }
+  }, [routeKey, ready, admin])
+  return { nav, ind }
 }
 
 // ---------- active runs ----------
@@ -650,7 +746,7 @@ function RunsPill() {
   return (
     <div className="runs" ref={box}>
       <button className="runs-pill" data-busy={runs.length > 0 || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="status-dot" data-s={runs.length ? 'working' : 'idle'} aria-hidden="true" />
+        {runs.length > 0 ? <AiGlyph state="working" size={15} className="runs-glyph" /> : <span className="status-dot" data-s="idle" aria-hidden="true" />}
         Sedang bekerja
         <b className="num">{runs.length}</b>
       </button>

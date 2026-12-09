@@ -1,6 +1,8 @@
 /* Marketing / CS workspaces and the test page. Same tokens as styles.css; flat, tone steps instead of lines where possible. */
-/* a team workspace: the header carries the team colour as a left edge, nothing else */
-.ws[data-team] > .page-head { padding-left: var(--s-3); border-left: 4px solid var(--team, var(--control)); }
+/* a team workspace: the header carries the team colour as a left edge in the gutter, so the title stays on the
+   same x as the cards and fields below it (P1-4). */
+.ws[data-team] > .page-head { position: relative; padding-left: 0; }
+.ws[data-team] > .page-head::before { content: ""; position: absolute; left: calc(var(--gutter) * -1 + 4px); top: 3px; bottom: 3px; width: 4px; border-radius: 0 2px 2px 0; background: var(--team, var(--control)); }
 .ws[data-team="marketing"] { --team: var(--team-mkt); }
 .ws[data-team="customer_support"] { --team: var(--team-cs); }
 .ws[data-team="marketing"] .ws-hist button[aria-current="true"] { background: var(--team-mkt-bg); }
@@ -88,6 +90,8 @@
 .tp-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tp-reply { display: flex; flex-direction: column; gap: var(--s-2); width: 100%; align-items: flex-end; }
 .tp-acts { flex-wrap: wrap; }
+/* Task actions sit below the scrolling body (not sticky over it), so a long result is never covered. */
+.dlg-in > .dlg-foot.tp-acts { position: static; flex: none; margin: 0; padding: 12px 24px 20px; }
 /* "Hasil terakhir" reads at body size, like the instructions above it. */
 .tp-result { width: 100%; min-width: 0; }
 .tp-result .md, .tp-result .md p { font-size: var(--t-body); }
@@ -142,11 +146,15 @@
 @media (max-width: 1023px) { .uji-pick { grid-template-columns: minmax(0, 1fr); height: auto; } .case-prompt { flex: none; } }
 /* Segmented control inside the workspaces (Evaluasi): raised track, the active tab is a surface pill. */
 .ws .seg { display: inline-flex; align-self: flex-start; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: var(--raised); }
-.ws .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 500; cursor: pointer; }
+.ws .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-weight: 500; cursor: pointer; }
 .ws .seg button[aria-selected="true"] { background: var(--surface); color: var(--text); }
 .ws .seg button:disabled { opacity: .45; cursor: default; }
 .opts { background: var(--raised); border-radius: var(--radius-control); padding: var(--s-2) var(--s-4); }
-.opts > summary { cursor: pointer; font-weight: 500; min-height: 32px; display: flex; align-items: center; }
+.opts > summary { cursor: pointer; font-weight: 500; min-height: 32px; display: flex; align-items: center; gap: var(--s-2); list-style: none; }
+.opts > summary::-webkit-details-marker { display: none; }
+/* The fold answers the pointer: a chevron on the right that turns when the body opens (P2-15). */
+.opts > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--m-in) var(--ease); }
+.opts[open] > summary::after { transform: rotate(-135deg); }
 .opts-body { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-2) 0 var(--s-3); align-items: flex-start; }
 .opts-body.fgrid { display: grid; align-items: stretch; width: 100%; }
 .tech { background: var(--raised); border-radius: var(--radius-control); padding: var(--s-2) var(--s-3); }
@@ -203,8 +211,8 @@
 .sum-panel h3 { font-size: var(--t-body); font-weight: 600; }
 .sbars { display: flex; flex-direction: column; gap: var(--s-2); }
 .sbars li { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(80px, 2fr) 32px; align-items: center; gap: var(--s-3); font-size: var(--t-small); }
-.sbar { height: 8px; border-radius: 999px; background: var(--accent-track); overflow: hidden; }
-.sbar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width var(--m-out) var(--ease); }
+.sbar { height: 8px; border-radius: var(--radius-pill); background: var(--accent-track); overflow: hidden; }
+.sbar i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); transition: width var(--m-out) var(--ease); }
 .sbars b { text-align: right; }
 .ids { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 @media (max-width: 1023px) { .sum-cols { grid-template-columns: minmax(0, 1fr); } .sbars li { grid-template-columns: minmax(0, 1fr) 32px; } .sbars li .sbar { grid-column: 1 / -1; grid-row: 2; } .sbars li b { grid-row: 1; grid-column: 2; } }
@@ -215,7 +223,7 @@
 .prov a, .rlist a { overflow-wrap: anywhere; }
 
 /* switch: a checkbox with role="switch", 36x20, accent when on */
-input.tgl { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; border: 0; border-radius: 999px; background: var(--control); cursor: pointer; transition: background-color var(--m-in) var(--ease); }
+input.tgl { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; border: 0; border-radius: var(--radius-pill); background: var(--control); cursor: pointer; transition: background-color var(--m-in) var(--ease); }
 input.tgl::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--on-accent); transition: transform var(--m-in) var(--ease); }
 input.tgl:checked { background: var(--accent); }
 input.tgl:checked::before { transform: translateX(16px); }
@@ -226,8 +234,8 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 
 /* Marketing 6-Stage Multi-Agent Workflow */
 .carousel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 16px 0; }
-.carousel-card { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: hidden; background: var(--surface); display: flex; flex-direction: column; transition: transform 0.2s, box-shadow 0.2s; }
-.carousel-card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.09); }
+.carousel-card { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: hidden; background: var(--surface); display: flex; flex-direction: column; transition: transform 260ms var(--spring), box-shadow 260ms var(--ease); }
+.carousel-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
 .carousel-img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--raised); }
 .carousel-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); }
 .carousel-card-body b { font-size: 13px; font-weight: 600; }
@@ -236,12 +244,12 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .review-checklist { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
 .review-checklist label { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
 .decision-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-.decision-btn { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.decision-btn { padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); font-weight: 500; cursor: pointer; transition: all 0.15s; }
 .decision-btn[data-selected="approved"] { background: var(--st-done); color: var(--on-accent); border-color: var(--st-done); }
 .decision-btn[data-selected="revision"] { background: var(--st-wait); color: var(--on-accent); border-color: var(--st-wait); }
 .decision-btn[data-selected="rejected"] { background: var(--st-fail); color: var(--on-accent); border-color: var(--st-fail); }
 .decision-btn:disabled, .decision-btn:disabled[data-selected] { background: var(--active); color: var(--muted); border-color: var(--border); cursor: default; }
-.approval-banner { padding: 16px 20px; border-radius: 8px; background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; display: flex; flex-direction: column; gap: 8px; }
+.approval-banner { padding: 16px 20px; border-radius: var(--radius-control); background: var(--st-done-bg); border: 1px solid var(--st-done); display: flex; flex-direction: column; gap: 8px; }
 
 /* Visual review fixes: Kanban quick add, Aplikasi cards, Pengetahuan list (pages.css loads first). */
 .tq-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -328,66 +336,12 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   .kb-refresh-inline { display: inline-flex; margin-left: var(--s-2); }
 }
 
-/* ---------- Sprint 5 loading: skeletons shaped like the Aplikasi and Keamanan pages ---------- */
+/* ---------- Aplikasi: the note while the catalog is on its way ---------- */
 /* The plain note is inline and only fades in after 3 s: a fast load never flashes it, and revealing it
    changes no width the layout depends on. */
 .slow-note { display: inline; margin: 0; font-size: var(--t-small); font-weight: 400; color: var(--muted); opacity: 0; animation: slow-note 200ms ease 3s forwards; }
 @keyframes slow-note { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .slow-note { opacity: 1; animation: none; } }
-/* The Apps skeleton used to pulse its whole body, so the "Sedang memuat" note faded with the placeholders
-   (2.68:1 at half opacity). Pulse the placeholder blocks only; the note keeps full ink contrast. */
-.skel-apps .skel-body { animation: none; }
-.skel-apps :is(.skel-search, .skel-pill, .skel-mark, .skel-btn, .skel-bar) { animation: skel 1.6s ease-in-out infinite; }
-
-/* Aplikasi: the search row, the linked rows and the catalog cards keep their real sizes. */
-.skel-apps .skel-body, .skel-skills .skel-body { gap: var(--s-4); }
-.skel-app-tools { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
-.skel-search, .skel-pill, .skel-mark, .skel-btn, .skel-chip { display: block; flex: none; background: var(--accent-track); }
-.skel-search { width: 240px; max-width: 40%; height: 40px; border-radius: var(--radius-control); }
-.skel-pill { height: 32px; border-radius: 999px; }
-/* The slot for apps connected through Hermes: the height of a real connected row (91 px, 137 px on a phone,
-   where the action row wraps below), so the groups below keep their place when the real cards land. */
-.skel-app-row { display: flex; flex-direction: row; align-items: center; gap: var(--s-3); min-height: 91px; padding: var(--s-2) var(--s-3); }
-.skel-app-row > .skel-head { flex: 1; }
-.skel-app-row > .skel-btn { margin-left: auto; }
-.skel-mark { width: 32px; height: 32px; border-radius: 8px; }
-.skel-lines { display: flex; flex-direction: column; flex: 1; gap: 6px; min-width: 0; }
-.skel-btn { width: 88px; height: 32px; border-radius: var(--radius-control); }
-.skel-btn.sm { width: 72px; }
-/* Same shape as a real catalog tile: head, description, then the action on the bottom edge, so the
-   placeholders do not jump when the catalog lands. */
-.skel-app-mini, .skel-skill-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-3); min-height: 100%; }
-/* Catalog stand-in at the real card height: 118 px for the first card (the WhatsApp card carries a status chip),
-   103 px for the rest — measured on the real grid at 1280/1350. The grid is replaced in one paint, so this only
-   keeps the perceived jump out, not CLS. */
-.skel-app-mini { min-height: 103px; }
-.skel-app-mini:first-child { min-height: 118px; }
-.skel-head { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; order: 1; }
-.skel-app-mini .skel-btn, .skel-skill-card .skel-btn { order: 3; margin-top: auto; }
-.skel-desc { display: flex; flex-direction: column; gap: 4px; width: 100%; order: 2; }
-.skel-skill-card { min-height: 112px; }
-.skel-who { width: 100%; order: 4; padding-top: 2px; }
-@media (max-width: 640px) {
-  .skel-app-tools { flex-direction: column; align-items: stretch; gap: var(--s-2); }
-  .skel-search { width: 100%; max-width: none; }
-  .skel-pill { height: 40px; }
-  .skel-btn { height: 40px; }
-  .skel-app-row { flex-wrap: wrap; align-items: center; min-height: 137px; }
-  .skel-app-row > .skel-head { flex: 1 1 100%; }
-  .skel-app-row > .skel-btn { margin-left: 0; }
-}
-
-/* Keamanan: the real table head plus the chip cloud of the shared-policy row. */
-.skel-sec { display: flex; flex-direction: column; gap: var(--s-3); }
-.skel-sec .skel-body { gap: 6px; }
-.skel-sec-note { display: block; margin-bottom: 6px; }
-.skel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.skel-chip { height: 26px; border-radius: 999px; }
-@media (max-width: 640px) {
-  .skel-sec td .skel-body { flex: 1 1 auto; min-width: 0; align-items: flex-end; }
-  .skel-sec-note { text-align: right; }
-}
-
 /* Pengaturan > Anggota tim: one list, one form, no cards inside cards. */
 .set-sub {
   margin: 22px 0 8px;
@@ -480,7 +434,7 @@ input.tgl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   letter-spacing: 0.06em;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--ground);
   color: var(--text);
   min-width: 180px;

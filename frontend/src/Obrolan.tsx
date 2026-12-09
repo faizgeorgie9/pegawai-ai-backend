@@ -1,4 +1,5 @@
 import { useData } from './data'
+import { useTabIndicator } from './motion'
 import { botPath } from './router'
 import type { Route } from './router'
 import { ChatLayout, GroupLayout } from './ChatLayout'
@@ -20,6 +21,7 @@ export default function Obrolan({ route }: { route: ObrolanRoute }) {
   const { bots, groups } = useData()
   const grup = route.name === 'grup' || route.name === 'grup-list'
   const current = route.name === 'bot' ? route.id : route.name === 'grup' ? route.id : ''
+  const { track, ind } = useTabIndicator(grup ? 1 : 0)
   // A new conversation with the employee last used (or the first); never a stored session, so it starts empty.
   const freshBot = bots.find((b) => b.id === lastId('pa.lastBot')) ?? bots[0]
 
@@ -39,7 +41,8 @@ export default function Obrolan({ route }: { route: ObrolanRoute }) {
           )}
         </div>
       </header>
-      <div className="obrolan-tabs" role="tablist" aria-label="Jenis obrolan">
+      <div className="obrolan-tabs tab-track" role="tablist" aria-label="Jenis obrolan" ref={track}>
+        <span className="tab-ind" ref={ind} aria-hidden="true" />
         <a role="tab" aria-selected={!grup} href="#/obrolan">
           Pegawai
           {bots.length > 0 && <span className="quiet num">{bots.length}</span>}
