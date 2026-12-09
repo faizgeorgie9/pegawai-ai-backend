@@ -67,16 +67,26 @@ function tierOfModel(m: string, stated?: 'fast' | 'balanced' | 'advanced'): Tier
 }
 
 // tier -> available "provider|model" keys, cheapest first.
-// `slugs` (the employee's own connected accounts) narrows the catalog to those providers; without it the default
-// provider is used, exactly as before.
+// The curated list the BFF sends already puts each model in a tier and says whether this plan covers it, so a tier
+// choice lands on the same friendly model the Pegawai AI list shows (never on one that would read "Model khusus",
+// and never on a model the plan refuses). `slugs` (the employee's own connected accounts) narrows it to those
+// providers; an older reply without `models`, or an account the curated rows do not cover, falls back to the raw
+// provider scan exactly as before.
 export function tiersFrom(cat: ModelCatalog | null, slugs?: string[]): Record<TierId, string[]> {
   const out: Record<TierId, { k: string; m: string }[]> = { hemat: [], seimbang: [], teliti: [] }
-  const providers = slugs
-    ? (cat?.providers ?? []).filter((p) => slugs.some((s) => sameRoute(p.slug, s)))
-    : defaultProviders(cat)
-  for (const p of providers) {
-    const info = new Map((p.models_info ?? []).map((i) => [i.id, i.tier]))
-    for (const m of p.models) if (!m.startsWith('~')) out[tierOfModel(m, info.get(m))].push({ k: modelKey(p.slug, m), m })
+  const curated = (cat?.models ?? []).filter(
+    (m) => m.allowed && (!slugs || slugs.some((s) => sameRoute(m.provider, s))),
+  )
+  if (curated.length) {
+    for (const m of curated) out[TIER_TEXT[m.tier]].push({ k: m.key, m: m.model })
+  } else {
+    const providers = slugs
+      ? (cat?.providers ?? []).filter((p) => slugs.some((s) => sameRoute(p.slug, s)))
+      : defaultProviders(cat)
+    for (const p of providers) {
+      const info = new Map((p.models_info ?? []).map((i) => [i.id, i.tier]))
+      for (const m of p.models) if (!m.startsWith('~')) out[tierOfModel(m, info.get(m))].push({ k: modelKey(p.slug, m), m })
+    }
   }
   const r = {} as Record<TierId, string[]>
   for (const t of TIERS) r[t.id] = out[t.id].sort((a, b) => price(a.m) - price(b.m)).map((x) => x.k)

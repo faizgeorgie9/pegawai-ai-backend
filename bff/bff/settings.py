@@ -184,13 +184,15 @@ async def catalog(user_id: str, bot_id: str | None = None) -> dict:
     if r.status_code != 200 or provs is None:
         raise ApiError(502, "Daftar model belum bisa dibaca. Coba lagi sebentar")
     # With no employee of its own there is no profile default to report: "Bawaan" stays unspecific and the plan's
-    # own default_model (models_catalog) is what the first hire starts from.
+    # own default_model (models_catalog) is what the first hire starts from. `install_default` names the model the
+    # installation itself is configured with either way, so the curated list can offer it as the honest default.
     data = {
         "default": (
             {"model": None, "provider": None, "reasoning_effort": None}
             if anchored
             else {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": profile_effort(target_bot_id)}
         ),
+        "install_default": {"model": d.get("model"), "provider": d.get("provider")},
         "providers": provs,
     }
     _cache[cache_key] = {"at": time.monotonic(), "data": data}

@@ -199,8 +199,9 @@ export interface ModelInfo {
   locked_reason: string // '' when allowed, else "Tersedia di paket Pro"
 }
 export interface ModelOption {
-  provider: string
-  provider_name: string
+  provider: string // the route actually called ("opencode-zen"), never shown to the owner
+  provider_name: string // the brand shown: "DeepSeek", "Gemini", "Claude", "GPT"
+  brand?: string // same as provider_name for curated rows; kept explicit for screens that group by brand
   model: string
   id?: string // same value as `model`; present when a screen keys by the catalog's own id
   key: string // "provider|model"
@@ -212,10 +213,13 @@ export interface ModelOption {
 }
 export interface ModelChoices {
   models: ModelOption[]
-  default_model: string // the plan's best allowed model, same "provider|model" key; '' when nothing is allowed
+  // "provider|model" key a new employee starts on: the installation default when the plan covers it, else the
+  // cheapest model the plan covers; '' when none is covered.
+  default_model: string
 }
 export interface ModelCatalog {
   default: { model: string | null; provider: string | null; reasoning_effort?: string | null }
+  install_default?: { model: string | null; provider: string | null } // the model this installation is configured with
   plan?: { id: string; name: string; allowed_tiers: ModelTier[]; default_model: string | null }
   default_model?: string | null
   models?: ModelOption[]

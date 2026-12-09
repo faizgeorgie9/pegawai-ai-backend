@@ -1,0 +1,4476 @@
+{
+ "default": {
+  "model": "deepseek-v4.1-flash",
+  "provider": "opencode",
+  "reasoning_effort": "medium"
+ },
+ "plan": {
+  "id": "bisnis",
+  "name": "Bisnis",
+  "allowed_tiers": [
+   "fast",
+   "balanced",
+   "advanced",
+   "multimodal"
+  ],
+  "default_model": "gemini|gemini-2.5-pro"
+ },
+ "providers": [
+  {
+   "slug": "nous",
+   "name": "Nous · free tier",
+   "models": [
+    "nous/welcome"
+   ],
+   "own": false,
+   "models_info": [
+    {
+     "id": "nous/welcome",
+     "key": "nous|nous/welcome",
+     "label": "Welcome",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    }
+   ]
+  },
+  {
+   "slug": "gemini",
+   "name": "Gemini (Google)",
+   "models": [
+    "gemini-2.5-flash",
+    "gemini-3.7-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-pro",
+    "gemini-3.1-pro-preview",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-4-neon",
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+    "gemini-flash-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-4-carbon",
+    "gemini-pro-latest",
+    "gemini-4-argon",
+    "gemini-flash-lite-latest",
+    "gemini-3-pro-preview",
+    "gemini-3.1-flash-lite-preview"
+   ],
+   "own": false,
+   "models_info": [
+    {
+     "id": "gemini-2.5-flash",
+     "key": "gemini|gemini-2.5-flash",
+     "label": "Gemini 2.5 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.7-flash",
+     "key": "gemini|gemini-3.7-flash",
+     "label": "Gemini 3.7 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.1-flash-lite",
+     "key": "gemini|gemini-3.1-flash-lite",
+     "label": "Gemini 3.1 Flash Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-2.5-pro",
+     "key": "gemini|gemini-2.5-pro",
+     "label": "Gemini 2.5 Pro",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.1-pro-preview",
+     "key": "gemini|gemini-3.1-pro-preview",
+     "label": "Gemini 3.1 Pro Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.5-flash",
+     "key": "gemini|gemini-3.5-flash",
+     "label": "Gemini 3.5 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-2.5-flash-lite",
+     "key": "gemini|gemini-2.5-flash-lite",
+     "label": "Gemini 2.5 Flash Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-4-neon",
+     "key": "gemini|gemini-4-neon",
+     "label": "Gemini 4 Neon",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.5-flash-lite",
+     "key": "gemini|gemini-3.5-flash-lite",
+     "label": "Gemini 3.5 Flash Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-4-hydrogen",
+     "key": "gemini|gemini-4-hydrogen",
+     "label": "Gemini 4 Hydrogen",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-flash-latest",
+     "key": "gemini|gemini-flash-latest",
+     "label": "Gemini Flash Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3-flash-preview",
+     "key": "gemini|gemini-3-flash-preview",
+     "label": "Gemini 3 Flash Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.8-flash",
+     "key": "gemini|gemini-3.8-flash",
+     "label": "Gemini 3.8 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.6-flash",
+     "key": "gemini|gemini-3.6-flash",
+     "label": "Gemini 3.6 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-4-carbon",
+     "key": "gemini|gemini-4-carbon",
+     "label": "Gemini 4 Carbon",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-pro-latest",
+     "key": "gemini|gemini-pro-latest",
+     "label": "Gemini Pro Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-4-argon",
+     "key": "gemini|gemini-4-argon",
+     "label": "Gemini 4 Argon",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-flash-lite-latest",
+     "key": "gemini|gemini-flash-lite-latest",
+     "label": "Gemini Flash Lite Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3-pro-preview",
+     "key": "gemini|gemini-3-pro-preview",
+     "label": "Gemini 3 Pro Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gemini-3.1-flash-lite-preview",
+     "key": "gemini|gemini-3.1-flash-lite-preview",
+     "label": "Gemini 3.1 Flash Lite Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    }
+   ]
+  },
+  {
+   "slug": "deepseek",
+   "name": "DeepSeek",
+   "models": [
+    "deepseek-v4-pro",
+    "deepseek-flash"
+   ],
+   "own": false,
+   "models_info": [
+    {
+     "id": "deepseek-v4-pro",
+     "key": "deepseek|deepseek-v4-pro",
+     "label": "DeepSeek V4 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek-flash",
+     "key": "deepseek|deepseek-flash",
+     "label": "DeepSeek Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    }
+   ]
+  },
+  {
+   "slug": "opencode-zen",
+   "name": "OpenCode Zen",
+   "models": [
+    "deepseek-v4.1-flash",
+    "openai/gpt-6.2-astra-pro",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "anthropic/claude-haiku-5.5",
+    "anthropic/claude-haiku-5.5:batch",
+    "anthropic/claude-sonnet-5.5",
+    "anthropic/claude-sonnet-5.5:batch",
+    "anthropic/claude-opus-5.5",
+    "anthropic/claude-opus-5.5:batch",
+    "deepseek/deepseek-v4.1-flash",
+    "deepseek/deepseek-v4.1-flash:batch",
+    "google/gemini-3.8-flash",
+    "google/gemini-3.8-flash:batch",
+    "deepseek/deepseek-v4-flash-vision-exp",
+    "deepseek/deepseek-v4-pro-0813",
+    "deepseek/deepseek-v4-flash-0731",
+    "~anthropic/claude-haiku-latest",
+    "~google/gemini-pro-latest",
+    "openai/gpt-5.5-pro",
+    "openai/gpt-5.5",
+    "deepseek/deepseek-v4-pro",
+    "deepseek/deepseek-v4-flash",
+    "openai/gpt-5.4-nano",
+    "openai/gpt-5.4-mini",
+    "openai/gpt-5.4-mini:batch",
+    "openai/gpt-5.4-pro",
+    "google/gemini-3.1-pro-preview",
+    "anthropic/claude-sonnet-4.6",
+    "openai/gpt-5-pro",
+    "deepseek/deepseek-r1-0528",
+    "openai/o3",
+    "deepseek/deepseek-chat"
+   ],
+   "own": false,
+   "models_info": [
+    {
+     "id": "deepseek-v4.1-flash",
+     "key": "opencode-zen|deepseek-v4.1-flash",
+     "label": "DeepSeek V4.1 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.4",
+     "key": "opencode-zen|z-ai/glm-5.4",
+     "label": "GLM 5.4",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "amazon/ergo-1.0",
+     "key": "opencode-zen|amazon/ergo-1.0",
+     "label": "Ergo 1.0",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "scaledown/toolcall:free",
+     "key": "opencode-zen|scaledown/toolcall:free",
+     "label": "Toolcall Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~google/gemini-hydrogen-latest",
+     "key": "opencode-zen|~google/gemini-hydrogen-latest",
+     "label": "Gemini Hydrogen Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~google/gemini-carbon-latest",
+     "key": "opencode-zen|~google/gemini-carbon-latest",
+     "label": "Gemini Carbon Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~google/gemini-neon-latest",
+     "key": "opencode-zen|~google/gemini-neon-latest",
+     "label": "Gemini Neon Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~moonshotai/kimi-pro-latest",
+     "key": "opencode-zen|~moonshotai/kimi-pro-latest",
+     "label": "Kimi Pro Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "stepfun/step-5",
+     "key": "opencode-zen|stepfun/step-5",
+     "label": "Step 5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inclusionai/lingsante-3.1-air-vl",
+     "key": "opencode-zen|inclusionai/lingsante-3.1-air-vl",
+     "label": "Lingsante 3.1 Air Vl",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inclusionai/ling-3.2-air",
+     "key": "opencode-zen|inclusionai/ling-3.2-air",
+     "label": "Ling 3.2 Air",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "upstage/solar-mini-4-5",
+     "key": "opencode-zen|upstage/solar-mini-4-5",
+     "label": "Solar Mini 4.5",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "upstage/solar-pro-4-contributor",
+     "key": "opencode-zen|upstage/solar-pro-4-contributor",
+     "label": "Solar Pro 4 Contributor",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "xiaomi/mimo-v2.6-flash-mopd",
+     "key": "opencode-zen|xiaomi/mimo-v2.6-flash-mopd",
+     "label": "MiMo V2.6 Flash Mopd",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thinkingmachines/inkling-2-mini",
+     "key": "opencode-zen|thinkingmachines/inkling-2-mini",
+     "label": "Inkling 2 Mini",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "radixark/daisyrose-27b",
+     "key": "opencode-zen|radixark/daisyrose-27b",
+     "label": "Daisyrose 27B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/pixtral-large-2502",
+     "key": "opencode-zen|mistralai/pixtral-large-2502",
+     "label": "Pixtral Large 2502",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-neon",
+     "key": "opencode-zen|google/gemini-4-neon",
+     "label": "Gemini 4 Neon",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-neon:batch",
+     "key": "opencode-zen|google/gemini-4-neon:batch",
+     "label": "Gemini 4 Neon Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-astra-pro",
+     "key": "opencode-zen|openai/gpt-6.2-astra-pro",
+     "label": "GPT 6.2 Astra Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-astra-pro:batch",
+     "key": "opencode-zen|openai/gpt-6.2-astra-pro:batch",
+     "label": "GPT 6.2 Astra Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-astra",
+     "key": "opencode-zen|openai/gpt-6.2-astra",
+     "label": "GPT 6.2 Astra",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-astra:batch",
+     "key": "opencode-zen|openai/gpt-6.2-astra:batch",
+     "label": "GPT 6.2 Astra Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-sol-pro",
+     "key": "opencode-zen|openai/gpt-6.2-sol-pro",
+     "label": "GPT 6.2 Sol Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-sol-pro:batch",
+     "key": "opencode-zen|openai/gpt-6.2-sol-pro:batch",
+     "label": "GPT 6.2 Sol Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-sol",
+     "key": "opencode-zen|openai/gpt-6.2-sol",
+     "label": "GPT 6.2 Sol",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.2-sol:batch",
+     "key": "opencode-zen|openai/gpt-6.2-sol:batch",
+     "label": "GPT 6.2 Sol Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy4-flash",
+     "key": "opencode-zen|tencent/hy4-flash",
+     "label": "HY 4 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen4-max",
+     "key": "opencode-zen|qwen/qwen4-max",
+     "label": "Qwen 4 Max",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-hydrogen",
+     "key": "opencode-zen|google/gemini-4-hydrogen",
+     "label": "Gemini 4 Hydrogen",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-hydrogen:batch",
+     "key": "opencode-zen|google/gemini-4-hydrogen:batch",
+     "label": "Gemini 4 Hydrogen Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "baidu/ernie-5.5-flash-preview:free",
+     "key": "opencode-zen|baidu/ernie-5.5-flash-preview:free",
+     "label": "Ernie 5.5 Flash Preview Free",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "baidu/ernie-light-dt-1.0-intl",
+     "key": "opencode-zen|baidu/ernie-light-dt-1.0-intl",
+     "label": "Ernie Light Dt 1.0 Intl",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-carbon",
+     "key": "opencode-zen|google/gemini-4-carbon",
+     "label": "Gemini 4 Carbon",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-carbon:batch",
+     "key": "opencode-zen|google/gemini-4-carbon:batch",
+     "label": "Gemini 4 Carbon Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thinkingmachines/inkling-2-small",
+     "key": "opencode-zen|thinkingmachines/inkling-2-small",
+     "label": "Inkling 2 Small",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-fable-5.2",
+     "key": "opencode-zen|anthropic/claude-fable-5.2",
+     "label": "Claude Fable 5.2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-fable-5.2:batch",
+     "key": "opencode-zen|anthropic/claude-fable-5.2:batch",
+     "label": "Claude Fable 5.2 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-ember",
+     "key": "opencode-zen|meta/muse-ember",
+     "label": "Muse Ember",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "liquid/lfm-3-1.7b",
+     "key": "opencode-zen|liquid/lfm-3-1.7b",
+     "label": "Lfm 3.1.7B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "liquid/lfm-3-1.7b:free",
+     "key": "opencode-zen|liquid/lfm-3-1.7b:free",
+     "label": "Lfm 3.1.7B Free",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-omni-1.2-flash",
+     "key": "opencode-zen|google/gemini-omni-1.2-flash",
+     "label": "Gemini Omni 1.2 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "kt/midm-k-3.0-pro",
+     "key": "opencode-zen|kt/midm-k-3.0-pro",
+     "label": "Midm K3.0 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-omni-1.1-flash",
+     "key": "opencode-zen|google/gemini-omni-1.1-flash",
+     "label": "Gemini Omni 1.1 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "ricursiveai/ripple-65b-preview",
+     "key": "opencode-zen|ricursiveai/ripple-65b-preview",
+     "label": "Ripple 65B Preview",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy4",
+     "key": "opencode-zen|tencent/hy4",
+     "label": "HY 4",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "motif-technologies/motif-3",
+     "key": "opencode-zen|motif-technologies/motif-3",
+     "label": "Motif 3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3-flashx-legal",
+     "key": "opencode-zen|z-ai/glm-5.3-flashx-legal",
+     "label": "GLM 5.3 Flashx Legal",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "particle-ai/particle-1",
+     "key": "opencode-zen|particle-ai/particle-1",
+     "label": "Particle 1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-terra-pro",
+     "key": "opencode-zen|openai/gpt-6.1-terra-pro",
+     "label": "GPT 6.1 Terra Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-terra-pro:batch",
+     "key": "opencode-zen|openai/gpt-6.1-terra-pro:batch",
+     "label": "GPT 6.1 Terra Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-terra",
+     "key": "opencode-zen|openai/gpt-6.1-terra",
+     "label": "GPT 6.1 Terra",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-terra:batch",
+     "key": "opencode-zen|openai/gpt-6.1-terra:batch",
+     "label": "GPT 6.1 Terra Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k3.1-pro",
+     "key": "opencode-zen|moonshotai/kimi-k3.1-pro",
+     "label": "Kimi K3.1 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k3.1-pro:batch",
+     "key": "opencode-zen|moonshotai/kimi-k3.1-pro:batch",
+     "label": "Kimi K3.1 Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "recursive/flint-v1.0:free",
+     "key": "opencode-zen|recursive/flint-v1.0:free",
+     "label": "Flint V1.0 Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "minimax/minimax-m3.1-flash",
+     "key": "opencode-zen|minimax/minimax-m3.1-flash",
+     "label": "MiniMax M3.1 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4.1-flash-1017",
+     "key": "opencode-zen|deepseek/deepseek-v4.1-flash-1017",
+     "label": "DeepSeek V4.1 Flash 1017",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4.1-flash-1017:batch",
+     "key": "opencode-zen|deepseek/deepseek-v4.1-flash-1017:batch",
+     "label": "DeepSeek V4.1 Flash 1017 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "elorian/glimpse",
+     "key": "opencode-zen|elorian/glimpse",
+     "label": "Glimpse",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "reflection/beam-1.0-501b-a23b",
+     "key": "opencode-zen|reflection/beam-1.0-501b-a23b",
+     "label": "Beam 1.0.501B A23b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "prism-ml/ternary-bonsai-2-9b",
+     "key": "opencode-zen|prism-ml/ternary-bonsai-2-9b",
+     "label": "Ternary Bonsai 2.9B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-spark-open",
+     "key": "opencode-zen|meta/muse-spark-open",
+     "label": "Muse Spark Open",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3.5-super-vl",
+     "key": "opencode-zen|nvidia/nemotron-3.5-super-vl",
+     "label": "Nemotron 3.5 Super Vl",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3.5-super-vl:free",
+     "key": "opencode-zen|nvidia/nemotron-3.5-super-vl:free",
+     "label": "Nemotron 3.5 Super Vl Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~unbiased/pareto-latest",
+     "key": "opencode-zen|~unbiased/pareto-latest",
+     "label": "Pareto Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "liquid/lfm-2.5-24b-a2b",
+     "key": "opencode-zen|liquid/lfm-2.5-24b-a2b",
+     "label": "Lfm 2.5.24B A2b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-argon",
+     "key": "opencode-zen|google/gemini-4-argon",
+     "label": "Gemini 4 Argon",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-4-argon:batch",
+     "key": "opencode-zen|google/gemini-4-argon:batch",
+     "label": "Gemini 4 Argon Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "scaledown/summarize",
+     "key": "opencode-zen|scaledown/summarize",
+     "label": "Summarize",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "scaledown/extract",
+     "key": "opencode-zen|scaledown/extract",
+     "label": "Extract",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-wonder",
+     "key": "opencode-zen|meta/muse-wonder",
+     "label": "Muse Wonder",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "stepfun/step-5-preview",
+     "key": "opencode-zen|stepfun/step-5-preview",
+     "label": "Step 5 Preview",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-haiku-5.5",
+     "key": "opencode-zen|anthropic/claude-haiku-5.5",
+     "label": "Claude Haiku 5.5",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-haiku-5.5:batch",
+     "key": "opencode-zen|anthropic/claude-haiku-5.5:batch",
+     "label": "Claude Haiku 5.5 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-nano-banana-2.1",
+     "key": "opencode-zen|google/gemini-nano-banana-2.1",
+     "label": "Gemini Nano Banana 2.1",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-large-4-0",
+     "key": "opencode-zen|mistralai/mistral-large-4-0",
+     "label": "Mistral Large 4.0",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inclusionai/ling-3.1-flash",
+     "key": "opencode-zen|inclusionai/ling-3.1-flash",
+     "label": "Ling 3.1 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-sol-pro",
+     "key": "opencode-zen|openai/gpt-6.1-sol-pro",
+     "label": "GPT 6.1 Sol Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-sol-pro:batch",
+     "key": "opencode-zen|openai/gpt-6.1-sol-pro:batch",
+     "label": "GPT 6.1 Sol Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-sol",
+     "key": "opencode-zen|openai/gpt-6.1-sol",
+     "label": "GPT 6.1 Sol",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6.1-sol:batch",
+     "key": "opencode-zen|openai/gpt-6.1-sol:batch",
+     "label": "GPT 6.1 Sol Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-5.5",
+     "key": "opencode-zen|anthropic/claude-sonnet-5.5",
+     "label": "Claude Sonnet 5.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-5.5:batch",
+     "key": "opencode-zen|anthropic/claude-sonnet-5.5:batch",
+     "label": "Claude Sonnet 5.5 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perceptron/perceptron-mk1.5",
+     "key": "opencode-zen|perceptron/perceptron-mk1.5",
+     "label": "Perceptron Mk 1.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "fireworks/ember-1",
+     "key": "opencode-zen|fireworks/ember-1",
+     "label": "Ember 1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3-prime",
+     "key": "opencode-zen|z-ai/glm-5.3-prime",
+     "label": "GLM 5.3 Prime",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-max-prime",
+     "key": "opencode-zen|qwen/qwen3.8-max-prime",
+     "label": "Qwen 3.8 Max Prime",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "aion-labs/aion-3.5-mini",
+     "key": "opencode-zen|aion-labs/aion-3.5-mini",
+     "label": "Aion 3.5 Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "aion-labs/aion-3.5",
+     "key": "opencode-zen|aion-labs/aion-3.5",
+     "label": "Aion 3.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "upstage/solar-mini4",
+     "key": "opencode-zen|upstage/solar-mini4",
+     "label": "Solar Mini 4",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "cohere/command-a-plus",
+     "key": "opencode-zen|cohere/command-a-plus",
+     "label": "Command A Plus",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-luna-pro",
+     "key": "opencode-zen|openai/gpt-6-luna-pro",
+     "label": "GPT 6 Luna Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-luna-pro:batch",
+     "key": "opencode-zen|openai/gpt-6-luna-pro:batch",
+     "label": "GPT 6 Luna Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-luna",
+     "key": "opencode-zen|openai/gpt-6-luna",
+     "label": "GPT 6 Luna",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-luna:batch",
+     "key": "opencode-zen|openai/gpt-6-luna:batch",
+     "label": "GPT 6 Luna Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-sol-pro",
+     "key": "opencode-zen|openai/gpt-6-sol-pro",
+     "label": "GPT 6 Sol Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-sol-pro:batch",
+     "key": "opencode-zen|openai/gpt-6-sol-pro:batch",
+     "label": "GPT 6 Sol Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-sol",
+     "key": "opencode-zen|openai/gpt-6-sol",
+     "label": "GPT 6 Sol",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-sol:batch",
+     "key": "opencode-zen|openai/gpt-6-sol:batch",
+     "label": "GPT 6 Sol Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-5.5",
+     "key": "opencode-zen|anthropic/claude-opus-5.5",
+     "label": "Claude Opus 5.5",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-5.5:batch",
+     "key": "opencode-zen|anthropic/claude-opus-5.5:batch",
+     "label": "Claude Opus 5.5 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "xiaomi/mimo-v2.6-pro-ultraspeed",
+     "key": "opencode-zen|xiaomi/mimo-v2.6-pro-ultraspeed",
+     "label": "MiMo V2.6 Pro Ultraspeed",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "xiaomi/mimo-v2.6-flash",
+     "key": "opencode-zen|xiaomi/mimo-v2.6-flash",
+     "label": "MiMo V2.6 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "xiaomi/mimo-v2.6-pro",
+     "key": "opencode-zen|xiaomi/mimo-v2.6-pro",
+     "label": "MiMo V2.6 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.7",
+     "key": "opencode-zen|x-ai/grok-4.7",
+     "label": "Grok 4.7",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.7:batch",
+     "key": "opencode-zen|x-ai/grok-4.7:batch",
+     "label": "Grok 4.7 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-omni-flash",
+     "key": "opencode-zen|qwen/qwen3.8-omni-flash",
+     "label": "Qwen 3.8 Omni Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "prism-ml/ternary-bonsai-2-27b",
+     "key": "opencode-zen|prism-ml/ternary-bonsai-2-27b",
+     "label": "Ternary Bonsai 2.27B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3-flashx",
+     "key": "opencode-zen|z-ai/glm-5.3-flashx",
+     "label": "GLM 5.3 Flashx",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~deepseek/deepseek-pro-latest",
+     "key": "opencode-zen|~deepseek/deepseek-pro-latest",
+     "label": "DeepSeek Pro Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~deepseek/deepseek-flash-latest",
+     "key": "opencode-zen|~deepseek/deepseek-flash-latest",
+     "label": "DeepSeek Flash Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inference-net/schematron-v2-turbo",
+     "key": "opencode-zen|inference-net/schematron-v2-turbo",
+     "label": "Schematron V2 Turbo",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inference-net/schematron-v2-small",
+     "key": "opencode-zen|inference-net/schematron-v2-small",
+     "label": "Schematron V2 Small",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~openai/gpt-astra-latest",
+     "key": "opencode-zen|~openai/gpt-astra-latest",
+     "label": "GPT Astra Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~openai/gpt-sol-latest",
+     "key": "opencode-zen|~openai/gpt-sol-latest",
+     "label": "GPT Sol Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~openai/gpt-terra-latest",
+     "key": "opencode-zen|~openai/gpt-terra-latest",
+     "label": "GPT Terra Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~openai/gpt-luna-latest",
+     "key": "opencode-zen|~openai/gpt-luna-latest",
+     "label": "GPT Luna Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "sakana/fugu-ultra-v2",
+     "key": "opencode-zen|sakana/fugu-ultra-v2",
+     "label": "Fugu Ultra V2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "sakana/fugu-max",
+     "key": "opencode-zen|sakana/fugu-max",
+     "label": "Fugu Max",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inclusionai/ling-3.0-flash-vl",
+     "key": "opencode-zen|inclusionai/ling-3.0-flash-vl",
+     "label": "Ling 3.0 Flash Vl",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4.1-flash",
+     "key": "opencode-zen|deepseek/deepseek-v4.1-flash",
+     "label": "DeepSeek V4.1 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4.1-flash:batch",
+     "key": "opencode-zen|deepseek/deepseek-v4.1-flash:batch",
+     "label": "DeepSeek V4.1 Flash Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-astra",
+     "key": "opencode-zen|openai/gpt-6-astra",
+     "label": "GPT 6 Astra",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-astra:batch",
+     "key": "opencode-zen|openai/gpt-6-astra:batch",
+     "label": "GPT 6 Astra Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-astra-pro",
+     "key": "opencode-zen|openai/gpt-6-astra-pro",
+     "label": "GPT 6 Astra Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-6-astra-pro:batch",
+     "key": "opencode-zen|openai/gpt-6-astra-pro:batch",
+     "label": "GPT 6 Astra Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-max-0902",
+     "key": "opencode-zen|qwen/qwen3.8-max-0902",
+     "label": "Qwen 3.8 Max 0902",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-max-0902:batch",
+     "key": "opencode-zen|qwen/qwen3.8-max-0902:batch",
+     "label": "Qwen 3.8 Max 0902 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-spark-1.3-contributor",
+     "key": "opencode-zen|meta/muse-spark-1.3-contributor",
+     "label": "Muse Spark 1.3 Contributor",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-spark-1.3",
+     "key": "opencode-zen|meta/muse-spark-1.3",
+     "label": "Muse Spark 1.3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.8-flash",
+     "key": "opencode-zen|google/gemini-3.8-flash",
+     "label": "Gemini 3.8 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.8-flash:batch",
+     "key": "opencode-zen|google/gemini-3.8-flash:batch",
+     "label": "Gemini 3.8 Flash Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-fable-5.1",
+     "key": "opencode-zen|anthropic/claude-fable-5.1",
+     "label": "Claude Fable 5.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-fable-5.1:batch",
+     "key": "opencode-zen|anthropic/claude-fable-5.1:batch",
+     "label": "Claude Fable 5.1 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "ibm-granite/granite-4.2-8b",
+     "key": "opencode-zen|ibm-granite/granite-4.2-8b",
+     "label": "Granite 4.2.8B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy4-preview",
+     "key": "opencode-zen|tencent/hy4-preview",
+     "label": "HY 4 Preview",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~z-ai/glm-flash-latest",
+     "key": "opencode-zen|~z-ai/glm-flash-latest",
+     "label": "GLM Flash Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-flash",
+     "key": "opencode-zen|qwen/qwen3.8-flash",
+     "label": "Qwen 3.8 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3-flash",
+     "key": "opencode-zen|z-ai/glm-5.3-flash",
+     "label": "GLM 5.3 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3-flash:batch",
+     "key": "opencode-zen|z-ai/glm-5.3-flash:batch",
+     "label": "GLM 5.3 Flash Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-spark-1.2-contributor",
+     "key": "opencode-zen|meta/muse-spark-1.2-contributor",
+     "label": "Muse Spark 1.2 Contributor",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4-flash-vision-exp",
+     "key": "opencode-zen|deepseek/deepseek-v4-flash-vision-exp",
+     "label": "DeepSeek V4 Flash Vision Exp",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy-mt2-1.8b",
+     "key": "opencode-zen|tencent/hy-mt2-1.8b",
+     "label": "HY Mt 2.1.8B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy-mt2-30b-a3b",
+     "key": "opencode-zen|tencent/hy-mt2-30b-a3b",
+     "label": "HY Mt 2.30B A3b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~z-ai/glm-latest",
+     "key": "opencode-zen|~z-ai/glm-latest",
+     "label": "GLM Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy-mt2-7b",
+     "key": "opencode-zen|tencent/hy-mt2-7b",
+     "label": "HY Mt 2.7B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3",
+     "key": "opencode-zen|z-ai/glm-5.3",
+     "label": "GLM 5.3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.3:batch",
+     "key": "opencode-zen|z-ai/glm-5.3:batch",
+     "label": "GLM 5.3 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-27b",
+     "key": "opencode-zen|qwen/qwen3.8-27b",
+     "label": "Qwen 3.8.27B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-27b:batch",
+     "key": "opencode-zen|qwen/qwen3.8-27b:batch",
+     "label": "Qwen 3.8.27B Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.7-flash",
+     "key": "opencode-zen|google/gemini-3.7-flash",
+     "label": "Gemini 3.7 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.7-flash:batch",
+     "key": "opencode-zen|google/gemini-3.7-flash:batch",
+     "label": "Gemini 3.7 Flash Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "bytedance-seed/seed-2-1-turbo",
+     "key": "opencode-zen|bytedance-seed/seed-2-1-turbo",
+     "label": "Seed 2.1 Turbo",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.8-2.4t-a95b",
+     "key": "opencode-zen|qwen/qwen3.8-2.4t-a95b",
+     "label": "Qwen 3.8.2.4 T A95b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4-pro-0813",
+     "key": "opencode-zen|deepseek/deepseek-v4-pro-0813",
+     "label": "DeepSeek V4 Pro 0813",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.6",
+     "key": "opencode-zen|x-ai/grok-4.6",
+     "label": "Grok 4.6",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.6:batch",
+     "key": "opencode-zen|x-ai/grok-4.6:batch",
+     "label": "Grok 4.6 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3.5-lightning",
+     "key": "opencode-zen|nvidia/nemotron-3.5-lightning",
+     "label": "Nemotron 3.5 Lightning",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3.5-lightning:free",
+     "key": "opencode-zen|nvidia/nemotron-3.5-lightning:free",
+     "label": "Nemotron 3.5 Lightning Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "sakana/sakana-namazu",
+     "key": "opencode-zen|sakana/sakana-namazu",
+     "label": "Sakana Namazu",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "upstage/solar-pro4",
+     "key": "opencode-zen|upstage/solar-pro4",
+     "label": "Solar Pro 4",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-glimmer-30b",
+     "key": "opencode-zen|meta/muse-glimmer-30b",
+     "label": "Muse Glimmer 30B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-glimmer-30b:batch",
+     "key": "opencode-zen|meta/muse-glimmer-30b:batch",
+     "label": "Muse Glimmer 30B Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-spark-1.2",
+     "key": "opencode-zen|meta/muse-spark-1.2",
+     "label": "Muse Spark 1.2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~deepseek/deepseek-v4-flash-latest",
+     "key": "opencode-zen|~deepseek/deepseek-v4-flash-latest",
+     "label": "DeepSeek V4 Flash Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4-flash-0731",
+     "key": "opencode-zen|deepseek/deepseek-v4-flash-0731",
+     "label": "DeepSeek V4 Flash 0731",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4-flash-0731:batch",
+     "key": "opencode-zen|deepseek/deepseek-v4-flash-0731:batch",
+     "label": "DeepSeek V4 Flash 0731 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thinkingmachines/inkling-small",
+     "key": "opencode-zen|thinkingmachines/inkling-small",
+     "label": "Inkling Small",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thinkingmachines/inkling-small:batch",
+     "key": "opencode-zen|thinkingmachines/inkling-small:batch",
+     "label": "Inkling Small Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.7-flash",
+     "key": "opencode-zen|qwen/qwen3.7-flash",
+     "label": "Qwen 3.7 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-5",
+     "key": "opencode-zen|anthropic/claude-opus-5",
+     "label": "Claude Opus 5",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-5:batch",
+     "key": "opencode-zen|anthropic/claude-opus-5:batch",
+     "label": "Claude Opus 5 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "inclusionai/ling-3.0-flash",
+     "key": "opencode-zen|inclusionai/ling-3.0-flash",
+     "label": "Ling 3.0 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.6-flash",
+     "key": "opencode-zen|google/gemini-3.6-flash",
+     "label": "Gemini 3.6 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.6-flash:batch",
+     "key": "opencode-zen|google/gemini-3.6-flash:batch",
+     "label": "Gemini 3.6 Flash Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.5-flash-lite",
+     "key": "opencode-zen|google/gemini-3.5-flash-lite",
+     "label": "Gemini 3.5 Flash Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.5-flash-lite:batch",
+     "key": "opencode-zen|google/gemini-3.5-flash-lite:batch",
+     "label": "Gemini 3.5 Flash Lite Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thinkingmachines/inkling",
+     "key": "opencode-zen|thinkingmachines/inkling",
+     "label": "Inkling",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k3",
+     "key": "opencode-zen|moonshotai/kimi-k3",
+     "label": "Kimi K3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k3:batch",
+     "key": "opencode-zen|moonshotai/kimi-k3:batch",
+     "label": "Kimi K3 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta/muse-spark-1.1",
+     "key": "opencode-zen|meta/muse-spark-1.1",
+     "label": "Muse Spark 1.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-luna-pro",
+     "key": "opencode-zen|openai/gpt-5.6-luna-pro",
+     "label": "GPT 5.6 Luna Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-luna-pro:batch",
+     "key": "opencode-zen|openai/gpt-5.6-luna-pro:batch",
+     "label": "GPT 5.6 Luna Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-luna",
+     "key": "opencode-zen|openai/gpt-5.6-luna",
+     "label": "GPT 5.6 Luna",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-luna:batch",
+     "key": "opencode-zen|openai/gpt-5.6-luna:batch",
+     "label": "GPT 5.6 Luna Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-terra-pro",
+     "key": "opencode-zen|openai/gpt-5.6-terra-pro",
+     "label": "GPT 5.6 Terra Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-terra-pro:batch",
+     "key": "opencode-zen|openai/gpt-5.6-terra-pro:batch",
+     "label": "GPT 5.6 Terra Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-terra",
+     "key": "opencode-zen|openai/gpt-5.6-terra",
+     "label": "GPT 5.6 Terra",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-terra:batch",
+     "key": "opencode-zen|openai/gpt-5.6-terra:batch",
+     "label": "GPT 5.6 Terra Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-sol-pro",
+     "key": "opencode-zen|openai/gpt-5.6-sol-pro",
+     "label": "GPT 5.6 Sol Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-sol-pro:batch",
+     "key": "opencode-zen|openai/gpt-5.6-sol-pro:batch",
+     "label": "GPT 5.6 Sol Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-sol",
+     "key": "opencode-zen|openai/gpt-5.6-sol",
+     "label": "GPT 5.6 Sol",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.6-sol:batch",
+     "key": "opencode-zen|openai/gpt-5.6-sol:batch",
+     "label": "GPT 5.6 Sol Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.5",
+     "key": "opencode-zen|x-ai/grok-4.5",
+     "label": "Grok 4.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~x-ai/grok-latest",
+     "key": "opencode-zen|~x-ai/grok-latest",
+     "label": "Grok Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "aion-labs/aion-3.0-mini",
+     "key": "opencode-zen|aion-labs/aion-3.0-mini",
+     "label": "Aion 3.0 Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "aion-labs/aion-3.0",
+     "key": "opencode-zen|aion-labs/aion-3.0",
+     "label": "Aion 3.0",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tencent/hy3",
+     "key": "opencode-zen|tencent/hy3",
+     "label": "HY 3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-5",
+     "key": "opencode-zen|anthropic/claude-sonnet-5",
+     "label": "Claude Sonnet 5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-5:batch",
+     "key": "opencode-zen|anthropic/claude-sonnet-5:batch",
+     "label": "Claude Sonnet 5 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "sakana/fugu-ultra",
+     "key": "opencode-zen|sakana/fugu-ultra",
+     "label": "Fugu Ultra",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.2",
+     "key": "opencode-zen|z-ai/glm-5.2",
+     "label": "GLM 5.2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k2.7-code",
+     "key": "opencode-zen|moonshotai/kimi-k2.7-code",
+     "label": "Kimi K2.7 Code",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~anthropic/claude-fable-latest",
+     "key": "opencode-zen|~anthropic/claude-fable-latest",
+     "label": "Claude Fable Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-fable-5",
+     "key": "opencode-zen|anthropic/claude-fable-5",
+     "label": "Claude Fable 5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-fable-5:batch",
+     "key": "opencode-zen|anthropic/claude-fable-5:batch",
+     "label": "Claude Fable 5 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3-ultra-550b-a55b",
+     "key": "opencode-zen|nvidia/nemotron-3-ultra-550b-a55b",
+     "label": "Nemotron 3 Ultra 550B A55b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+     "key": "opencode-zen|nvidia/nemotron-3-ultra-550b-a55b:free",
+     "label": "Nemotron 3 Ultra 550B A55b Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.7-plus",
+     "key": "opencode-zen|qwen/qwen3.7-plus",
+     "label": "Qwen 3.7 Plus",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.7-plus:batch",
+     "key": "opencode-zen|qwen/qwen3.7-plus:batch",
+     "label": "Qwen 3.7 Plus Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "minimax/minimax-m3",
+     "key": "opencode-zen|minimax/minimax-m3",
+     "label": "MiniMax M3",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "minimax/minimax-m3:batch",
+     "key": "opencode-zen|minimax/minimax-m3:batch",
+     "label": "MiniMax M3 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "stepfun/step-3.7-flash",
+     "key": "opencode-zen|stepfun/step-3.7-flash",
+     "label": "Step 3.7 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.8",
+     "key": "opencode-zen|anthropic/claude-opus-4.8",
+     "label": "Claude Opus 4.8",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.8:batch",
+     "key": "opencode-zen|anthropic/claude-opus-4.8:batch",
+     "label": "Claude Opus 4.8 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.7-max",
+     "key": "opencode-zen|qwen/qwen3.7-max",
+     "label": "Qwen 3.7 Max",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.5-flash",
+     "key": "opencode-zen|google/gemini-3.5-flash",
+     "label": "Gemini 3.5 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.5-flash:batch",
+     "key": "opencode-zen|google/gemini-3.5-flash:batch",
+     "label": "Gemini 3.5 Flash Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perceptron/perceptron-mk1",
+     "key": "opencode-zen|perceptron/perceptron-mk1",
+     "label": "Perceptron Mk 1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.1-flash-lite",
+     "key": "opencode-zen|google/gemini-3.1-flash-lite",
+     "label": "Gemini 3.1 Flash Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.1-flash-lite:batch",
+     "key": "opencode-zen|google/gemini-3.1-flash-lite:batch",
+     "label": "Gemini 3.1 Flash Lite Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-chat-latest",
+     "key": "opencode-zen|openai/gpt-chat-latest",
+     "label": "GPT Chat Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.3",
+     "key": "opencode-zen|x-ai/grok-4.3",
+     "label": "Grok 4.3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.3:batch",
+     "key": "opencode-zen|x-ai/grok-4.3:batch",
+     "label": "Grok 4.3 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-medium-3-5",
+     "key": "opencode-zen|mistralai/mistral-medium-3-5",
+     "label": "Mistral Medium 3.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-medium-3-5:batch",
+     "key": "opencode-zen|mistralai/mistral-medium-3-5:batch",
+     "label": "Mistral Medium 3.5 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+     "key": "opencode-zen|nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+     "label": "Nemotron 3 Nano Omni 30B A3b Reasoning Free",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~anthropic/claude-haiku-latest",
+     "key": "opencode-zen|~anthropic/claude-haiku-latest",
+     "label": "Claude Haiku Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~openai/gpt-mini-latest",
+     "key": "opencode-zen|~openai/gpt-mini-latest",
+     "label": "GPT Mini Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~google/gemini-pro-latest",
+     "key": "opencode-zen|~google/gemini-pro-latest",
+     "label": "Gemini Pro Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~moonshotai/kimi-latest",
+     "key": "opencode-zen|~moonshotai/kimi-latest",
+     "label": "Kimi Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~google/gemini-flash-latest",
+     "key": "opencode-zen|~google/gemini-flash-latest",
+     "label": "Gemini Flash Latest",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~anthropic/claude-sonnet-latest",
+     "key": "opencode-zen|~anthropic/claude-sonnet-latest",
+     "label": "Claude Sonnet Latest",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-plus-20260420",
+     "key": "opencode-zen|qwen/qwen3.5-plus-20260420",
+     "label": "Qwen 3.5 Plus 20260420",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.6-flash",
+     "key": "opencode-zen|qwen/qwen3.6-flash",
+     "label": "Qwen 3.6 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.6-35b-a3b",
+     "key": "opencode-zen|qwen/qwen3.6-35b-a3b",
+     "label": "Qwen 3.6.35B A3b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.6-27b",
+     "key": "opencode-zen|qwen/qwen3.6-27b",
+     "label": "Qwen 3.6.27B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.5-pro",
+     "key": "opencode-zen|openai/gpt-5.5-pro",
+     "label": "GPT 5.5 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.5-pro:batch",
+     "key": "opencode-zen|openai/gpt-5.5-pro:batch",
+     "label": "GPT 5.5 Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.5",
+     "key": "opencode-zen|openai/gpt-5.5",
+     "label": "GPT 5.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.5:batch",
+     "key": "opencode-zen|openai/gpt-5.5:batch",
+     "label": "GPT 5.5 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4-pro",
+     "key": "opencode-zen|deepseek/deepseek-v4-pro",
+     "label": "DeepSeek V4 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v4-flash",
+     "key": "opencode-zen|deepseek/deepseek-v4-flash",
+     "label": "DeepSeek V4 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "~anthropic/claude-opus-latest",
+     "key": "opencode-zen|~anthropic/claude-opus-latest",
+     "label": "Claude Opus Latest",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k2.6",
+     "key": "opencode-zen|moonshotai/kimi-k2.6",
+     "label": "Kimi K2.6",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.7",
+     "key": "opencode-zen|anthropic/claude-opus-4.7",
+     "label": "Claude Opus 4.7",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.7:batch",
+     "key": "opencode-zen|anthropic/claude-opus-4.7:batch",
+     "label": "Claude Opus 4.7 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5.1",
+     "key": "opencode-zen|z-ai/glm-5.1",
+     "label": "GLM 5.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-4-26b-a4b-it",
+     "key": "opencode-zen|google/gemma-4-26b-a4b-it",
+     "label": "Gemma 4.26B A4b It",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-4-26b-a4b-it:free",
+     "key": "opencode-zen|google/gemma-4-26b-a4b-it:free",
+     "label": "Gemma 4.26B A4b It Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-4-31b-it",
+     "key": "opencode-zen|google/gemma-4-31b-it",
+     "label": "Gemma 4.31B It",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-4-31b-it:free",
+     "key": "opencode-zen|google/gemma-4-31b-it:free",
+     "label": "Gemma 4.31B It Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.6-plus",
+     "key": "opencode-zen|qwen/qwen3.6-plus",
+     "label": "Qwen 3.6 Plus",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5v-turbo",
+     "key": "opencode-zen|z-ai/glm-5v-turbo",
+     "label": "GLM 5 V Turbo",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.20-multi-agent",
+     "key": "opencode-zen|x-ai/grok-4.20-multi-agent",
+     "label": "Grok 4.20 Multi Agent",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "x-ai/grok-4.20",
+     "key": "opencode-zen|x-ai/grok-4.20",
+     "label": "Grok 4.20",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/lyria-3-pro-preview",
+     "key": "opencode-zen|google/lyria-3-pro-preview",
+     "label": "Lyria 3 Pro Preview",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/lyria-3-clip-preview",
+     "key": "opencode-zen|google/lyria-3-clip-preview",
+     "label": "Lyria 3 Clip Preview",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "rekaai/reka-edge",
+     "key": "opencode-zen|rekaai/reka-edge",
+     "label": "Reka Edge",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "minimax/minimax-m2.7",
+     "key": "opencode-zen|minimax/minimax-m2.7",
+     "label": "MiniMax M2.7",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4-nano",
+     "key": "opencode-zen|openai/gpt-5.4-nano",
+     "label": "GPT 5.4 Nano",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4-nano:batch",
+     "key": "opencode-zen|openai/gpt-5.4-nano:batch",
+     "label": "GPT 5.4 Nano Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4-mini",
+     "key": "opencode-zen|openai/gpt-5.4-mini",
+     "label": "GPT 5.4 Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4-mini:batch",
+     "key": "opencode-zen|openai/gpt-5.4-mini:batch",
+     "label": "GPT 5.4 Mini Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-small-2603",
+     "key": "opencode-zen|mistralai/mistral-small-2603",
+     "label": "Mistral Small 2603",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-small-2603:batch",
+     "key": "opencode-zen|mistralai/mistral-small-2603:batch",
+     "label": "Mistral Small 2603 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5-turbo",
+     "key": "opencode-zen|z-ai/glm-5-turbo",
+     "label": "GLM 5 Turbo",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3-super-120b-a12b",
+     "key": "opencode-zen|nvidia/nemotron-3-super-120b-a12b",
+     "label": "Nemotron 3 Super 120B A12b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "bytedance-seed/seed-2.0-lite",
+     "key": "opencode-zen|bytedance-seed/seed-2.0-lite",
+     "label": "Seed 2.0 Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-9b",
+     "key": "opencode-zen|qwen/qwen3.5-9b",
+     "label": "Qwen 3.5.9B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4-pro",
+     "key": "opencode-zen|openai/gpt-5.4-pro",
+     "label": "GPT 5.4 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4-pro:batch",
+     "key": "opencode-zen|openai/gpt-5.4-pro:batch",
+     "label": "GPT 5.4 Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4",
+     "key": "opencode-zen|openai/gpt-5.4",
+     "label": "GPT 5.4",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.4:batch",
+     "key": "opencode-zen|openai/gpt-5.4:batch",
+     "label": "GPT 5.4 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.1-flash-lite-preview",
+     "key": "opencode-zen|google/gemini-3.1-flash-lite-preview",
+     "label": "Gemini 3.1 Flash Lite Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "bytedance-seed/seed-2.0-mini",
+     "key": "opencode-zen|bytedance-seed/seed-2.0-mini",
+     "label": "Seed 2.0 Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-35b-a3b",
+     "key": "opencode-zen|qwen/qwen3.5-35b-a3b",
+     "label": "Qwen 3.5.35B A3b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-27b",
+     "key": "opencode-zen|qwen/qwen3.5-27b",
+     "label": "Qwen 3.5.27B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-122b-a10b",
+     "key": "opencode-zen|qwen/qwen3.5-122b-a10b",
+     "label": "Qwen 3.5.122B A10b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-flash-02-23",
+     "key": "opencode-zen|qwen/qwen3.5-flash-02-23",
+     "label": "Qwen 3.5 Flash 02.23",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.1-pro-preview-customtools",
+     "key": "opencode-zen|google/gemini-3.1-pro-preview-customtools",
+     "label": "Gemini 3.1 Pro Preview Customtools",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.3-codex",
+     "key": "opencode-zen|openai/gpt-5.3-codex",
+     "label": "GPT 5.3 Codex",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "aion-labs/aion-2.0",
+     "key": "opencode-zen|aion-labs/aion-2.0",
+     "label": "Aion 2.0",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.1-pro-preview",
+     "key": "opencode-zen|google/gemini-3.1-pro-preview",
+     "label": "Gemini 3.1 Pro Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3.1-pro-preview:batch",
+     "key": "opencode-zen|google/gemini-3.1-pro-preview:batch",
+     "label": "Gemini 3.1 Pro Preview Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-4.6",
+     "key": "opencode-zen|anthropic/claude-sonnet-4.6",
+     "label": "Claude Sonnet 4.6",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-4.6:batch",
+     "key": "opencode-zen|anthropic/claude-sonnet-4.6:batch",
+     "label": "Claude Sonnet 4.6 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-plus-02-15",
+     "key": "opencode-zen|qwen/qwen3.5-plus-02-15",
+     "label": "Qwen 3.5 Plus 02.15",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3.5-397b-a17b",
+     "key": "opencode-zen|qwen/qwen3.5-397b-a17b",
+     "label": "Qwen 3.5.397B A17b",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "minimax/minimax-m2.5",
+     "key": "opencode-zen|minimax/minimax-m2.5",
+     "label": "MiniMax M2.5",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-5",
+     "key": "opencode-zen|z-ai/glm-5",
+     "label": "GLM 5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.6",
+     "key": "opencode-zen|anthropic/claude-opus-4.6",
+     "label": "Claude Opus 4.6",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.6:batch",
+     "key": "opencode-zen|anthropic/claude-opus-4.6:batch",
+     "label": "Claude Opus 4.6 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-coder-next",
+     "key": "opencode-zen|qwen/qwen3-coder-next",
+     "label": "Qwen 3 Coder Next",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k2.5",
+     "key": "opencode-zen|moonshotai/kimi-k2.5",
+     "label": "Kimi K2.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "writer/palmyra-x5",
+     "key": "opencode-zen|writer/palmyra-x5",
+     "label": "Palmyra X5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-audio",
+     "key": "opencode-zen|openai/gpt-audio",
+     "label": "GPT Audio",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-audio-mini",
+     "key": "opencode-zen|openai/gpt-audio-mini",
+     "label": "GPT Audio Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.7-flash",
+     "key": "opencode-zen|z-ai/glm-4.7-flash",
+     "label": "GLM 4.7 Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.2-codex",
+     "key": "opencode-zen|openai/gpt-5.2-codex",
+     "label": "GPT 5.2 Codex",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.7",
+     "key": "opencode-zen|z-ai/glm-4.7",
+     "label": "GLM 4.7",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3-flash-preview",
+     "key": "opencode-zen|google/gemini-3-flash-preview",
+     "label": "Gemini 3 Flash Preview",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-3-flash-preview:batch",
+     "key": "opencode-zen|google/gemini-3-flash-preview:batch",
+     "label": "Gemini 3 Flash Preview Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/nemotron-3-nano-30b-a3b",
+     "key": "opencode-zen|nvidia/nemotron-3-nano-30b-a3b",
+     "label": "Nemotron 3 Nano 30B A3b",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.2-chat",
+     "key": "opencode-zen|openai/gpt-5.2-chat",
+     "label": "GPT 5.2 Chat",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.2-pro",
+     "key": "opencode-zen|openai/gpt-5.2-pro",
+     "label": "GPT 5.2 Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.2-pro:batch",
+     "key": "opencode-zen|openai/gpt-5.2-pro:batch",
+     "label": "GPT 5.2 Pro Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.2",
+     "key": "opencode-zen|openai/gpt-5.2",
+     "label": "GPT 5.2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.2:batch",
+     "key": "opencode-zen|openai/gpt-5.2:batch",
+     "label": "GPT 5.2 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/devstral-2512",
+     "key": "opencode-zen|mistralai/devstral-2512",
+     "label": "Devstral 2512",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "relace/relace-search",
+     "key": "opencode-zen|relace/relace-search",
+     "label": "Relace Search",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.6v",
+     "key": "opencode-zen|z-ai/glm-4.6v",
+     "label": "GLM 4.6 V",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.1-codex-max",
+     "key": "opencode-zen|openai/gpt-5.1-codex-max",
+     "label": "GPT 5.1 Codex Max",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "amazon/nova-2-lite-v1",
+     "key": "opencode-zen|amazon/nova-2-lite-v1",
+     "label": "Nova 2 Lite V1",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/ministral-14b-2512",
+     "key": "opencode-zen|mistralai/ministral-14b-2512",
+     "label": "Ministral 14B 2512",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/ministral-8b-2512",
+     "key": "opencode-zen|mistralai/ministral-8b-2512",
+     "label": "Ministral 8B 2512",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/ministral-8b-2512:batch",
+     "key": "opencode-zen|mistralai/ministral-8b-2512:batch",
+     "label": "Ministral 8B 2512 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/ministral-3b-2512",
+     "key": "opencode-zen|mistralai/ministral-3b-2512",
+     "label": "Ministral 3B 2512",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-large-2512",
+     "key": "opencode-zen|mistralai/mistral-large-2512",
+     "label": "Mistral Large 2512",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-large-2512:batch",
+     "key": "opencode-zen|mistralai/mistral-large-2512:batch",
+     "label": "Mistral Large 2512 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v3.2",
+     "key": "opencode-zen|deepseek/deepseek-v3.2",
+     "label": "DeepSeek V3.2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.5",
+     "key": "opencode-zen|anthropic/claude-opus-4.5",
+     "label": "Claude Opus 4.5",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.5:batch",
+     "key": "opencode-zen|anthropic/claude-opus-4.5:batch",
+     "label": "Claude Opus 4.5 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.1",
+     "key": "opencode-zen|openai/gpt-5.1",
+     "label": "GPT 5.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.1:batch",
+     "key": "opencode-zen|openai/gpt-5.1:batch",
+     "label": "GPT 5.1 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.1-codex",
+     "key": "opencode-zen|openai/gpt-5.1-codex",
+     "label": "GPT 5.1 Codex",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5.1-codex-mini",
+     "key": "opencode-zen|openai/gpt-5.1-codex-mini",
+     "label": "GPT 5.1 Codex Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "amazon/nova-premier-v1",
+     "key": "opencode-zen|amazon/nova-premier-v1",
+     "label": "Nova Premier V1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perplexity/sonar-pro-search",
+     "key": "opencode-zen|perplexity/sonar-pro-search",
+     "label": "Sonar Pro Search",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/voxtral-small-24b-2507",
+     "key": "opencode-zen|mistralai/voxtral-small-24b-2507",
+     "label": "Voxtral Small 24B 2507",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-oss-safeguard-20b",
+     "key": "opencode-zen|openai/gpt-oss-safeguard-20b",
+     "label": "GPT Oss Safeguard 20B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-haiku-4.5",
+     "key": "opencode-zen|anthropic/claude-haiku-4.5",
+     "label": "Claude Haiku 4.5",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-haiku-4.5:batch",
+     "key": "opencode-zen|anthropic/claude-haiku-4.5:batch",
+     "label": "Claude Haiku 4.5 Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-vl-8b-instruct",
+     "key": "opencode-zen|qwen/qwen3-vl-8b-instruct",
+     "label": "Qwen 3 Vl 8B Instruct",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-vl-30b-a3b-instruct",
+     "key": "opencode-zen|qwen/qwen3-vl-30b-a3b-instruct",
+     "label": "Qwen 3 Vl 30B A3b Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5-pro",
+     "key": "opencode-zen|openai/gpt-5-pro",
+     "label": "GPT 5 Pro",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5-pro:batch",
+     "key": "opencode-zen|openai/gpt-5-pro:batch",
+     "label": "GPT 5 Pro Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.6",
+     "key": "opencode-zen|z-ai/glm-4.6",
+     "label": "GLM 4.6",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-sonnet-4.5",
+     "key": "opencode-zen|anthropic/claude-sonnet-4.5",
+     "label": "Claude Sonnet 4.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v3.2-exp",
+     "key": "opencode-zen|deepseek/deepseek-v3.2-exp",
+     "label": "DeepSeek V3.2 Exp",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thedrummer/cydonia-24b-v4.1",
+     "key": "opencode-zen|thedrummer/cydonia-24b-v4.1",
+     "label": "Cydonia 24B V4.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "relace/relace-apply-3",
+     "key": "opencode-zen|relace/relace-apply-3",
+     "label": "Relace Apply 3",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-vl-235b-a22b-instruct",
+     "key": "opencode-zen|qwen/qwen3-vl-235b-a22b-instruct",
+     "label": "Qwen 3 Vl 235B A22b Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-v3.1-terminus",
+     "key": "opencode-zen|deepseek/deepseek-v3.1-terminus",
+     "label": "DeepSeek V3.1 Terminus",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-coder-flash",
+     "key": "opencode-zen|qwen/qwen3-coder-flash",
+     "label": "Qwen 3 Coder Flash",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-next-80b-a3b-instruct",
+     "key": "opencode-zen|qwen/qwen3-next-80b-a3b-instruct",
+     "label": "Qwen 3 Next 80B A3b Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "moonshotai/kimi-k2-0905",
+     "key": "opencode-zen|moonshotai/kimi-k2-0905",
+     "label": "Kimi K2.0905",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nousresearch/hermes-4-405b",
+     "key": "opencode-zen|nousresearch/hermes-4-405b",
+     "label": "Hermes 4.405B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-chat-v3.1",
+     "key": "opencode-zen|deepseek/deepseek-chat-v3.1",
+     "label": "DeepSeek Chat V3.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.5v",
+     "key": "opencode-zen|z-ai/glm-4.5v",
+     "label": "GLM 4.5 V",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5",
+     "key": "opencode-zen|openai/gpt-5",
+     "label": "GPT 5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5:batch",
+     "key": "opencode-zen|openai/gpt-5:batch",
+     "label": "GPT 5 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5-mini",
+     "key": "opencode-zen|openai/gpt-5-mini",
+     "label": "GPT 5 Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5-mini:batch",
+     "key": "opencode-zen|openai/gpt-5-mini:batch",
+     "label": "GPT 5 Mini Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5-nano",
+     "key": "opencode-zen|openai/gpt-5-nano",
+     "label": "GPT 5 Nano",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-5-nano:batch",
+     "key": "opencode-zen|openai/gpt-5-nano:batch",
+     "label": "GPT 5 Nano Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-oss-120b",
+     "key": "opencode-zen|openai/gpt-oss-120b",
+     "label": "GPT Oss 120B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-oss-120b:batch",
+     "key": "opencode-zen|openai/gpt-oss-120b:batch",
+     "label": "GPT Oss 120B Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-oss-20b",
+     "key": "opencode-zen|openai/gpt-oss-20b",
+     "label": "GPT Oss 20B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-oss-20b:batch",
+     "key": "opencode-zen|openai/gpt-oss-20b:batch",
+     "label": "GPT Oss 20B Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.1",
+     "key": "opencode-zen|anthropic/claude-opus-4.1",
+     "label": "Claude Opus 4.1",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthropic/claude-opus-4.1:batch",
+     "key": "opencode-zen|anthropic/claude-opus-4.1:batch",
+     "label": "Claude Opus 4.1 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/codestral-2508",
+     "key": "opencode-zen|mistralai/codestral-2508",
+     "label": "Codestral 2508",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/codestral-2508:batch",
+     "key": "opencode-zen|mistralai/codestral-2508:batch",
+     "label": "Codestral 2508 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-coder-30b-a3b-instruct",
+     "key": "opencode-zen|qwen/qwen3-coder-30b-a3b-instruct",
+     "label": "Qwen 3 Coder 30B A3b Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-30b-a3b-instruct-2507",
+     "key": "opencode-zen|qwen/qwen3-30b-a3b-instruct-2507",
+     "label": "Qwen 3.30B A3b Instruct 2507",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.5",
+     "key": "opencode-zen|z-ai/glm-4.5",
+     "label": "GLM 4.5",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "z-ai/glm-4.5-air",
+     "key": "opencode-zen|z-ai/glm-4.5-air",
+     "label": "GLM 4.5 Air",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-coder",
+     "key": "opencode-zen|qwen/qwen3-coder",
+     "label": "Qwen 3 Coder",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "bytedance/ui-tars-1.5-7b",
+     "key": "opencode-zen|bytedance/ui-tars-1.5-7b",
+     "label": "Ui Tars 1.5.7B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-2.5-flash-lite",
+     "key": "opencode-zen|google/gemini-2.5-flash-lite",
+     "label": "Gemini 2.5 Flash Lite",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-235b-a22b-2507",
+     "key": "opencode-zen|qwen/qwen3-235b-a22b-2507",
+     "label": "Qwen 3.235B A22b 2507",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "cognitivecomputations/dolphin-mistral-24b-venice-edition",
+     "key": "opencode-zen|cognitivecomputations/dolphin-mistral-24b-venice-edition",
+     "label": "Dolphin Mistral 24B Venice Edition",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "tngtech/deepseek-r1t2-chimera",
+     "key": "opencode-zen|tngtech/deepseek-r1t2-chimera",
+     "label": "DeepSeek R1 T2 Chimera",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "morph/morph-v3-large",
+     "key": "opencode-zen|morph/morph-v3-large",
+     "label": "Morph V3 Large",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "morph/morph-v3-large:batch",
+     "key": "opencode-zen|morph/morph-v3-large:batch",
+     "label": "Morph V3 Large Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "morph/morph-v3-fast",
+     "key": "opencode-zen|morph/morph-v3-fast",
+     "label": "Morph V3 Fast",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "morph/morph-v3-fast:batch",
+     "key": "opencode-zen|morph/morph-v3-fast:batch",
+     "label": "Morph V3 Fast Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-small-3.2-24b-instruct",
+     "key": "opencode-zen|mistralai/mistral-small-3.2-24b-instruct",
+     "label": "Mistral Small 3.2.24B Instruct",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/o3-pro",
+     "key": "opencode-zen|openai/o3-pro",
+     "label": "O3 Pro",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemini-2.5-pro-preview",
+     "key": "opencode-zen|google/gemini-2.5-pro-preview",
+     "label": "Gemini 2.5 Pro Preview",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-r1-0528",
+     "key": "opencode-zen|deepseek/deepseek-r1-0528",
+     "label": "DeepSeek R1.0528",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-guard-4-12b",
+     "key": "opencode-zen|meta-llama/llama-guard-4-12b",
+     "label": "Llama Guard 4.12B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-30b-a3b",
+     "key": "opencode-zen|qwen/qwen3-30b-a3b",
+     "label": "Qwen 3.30B A3b",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-14b",
+     "key": "opencode-zen|qwen/qwen3-14b",
+     "label": "Qwen 3.14B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen3-32b",
+     "key": "opencode-zen|qwen/qwen3-32b",
+     "label": "Qwen 3.32B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/o3",
+     "key": "opencode-zen|openai/o3",
+     "label": "O3",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/o3:batch",
+     "key": "opencode-zen|openai/o3:batch",
+     "label": "O3 Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/o4-mini:batch",
+     "key": "opencode-zen|openai/o4-mini:batch",
+     "label": "O4 Mini Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4.1",
+     "key": "opencode-zen|openai/gpt-4.1",
+     "label": "GPT 4.1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4.1:batch",
+     "key": "opencode-zen|openai/gpt-4.1:batch",
+     "label": "GPT 4.1 Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4.1-mini",
+     "key": "opencode-zen|openai/gpt-4.1-mini",
+     "label": "GPT 4.1 Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4.1-mini:batch",
+     "key": "opencode-zen|openai/gpt-4.1-mini:batch",
+     "label": "GPT 4.1 Mini Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4.1-nano",
+     "key": "opencode-zen|openai/gpt-4.1-nano",
+     "label": "GPT 4.1 Nano",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4.1-nano:batch",
+     "key": "opencode-zen|openai/gpt-4.1-nano:batch",
+     "label": "GPT 4.1 Nano Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-4-maverick",
+     "key": "opencode-zen|meta-llama/llama-4-maverick",
+     "label": "Llama 4 Maverick",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-4-scout",
+     "key": "opencode-zen|meta-llama/llama-4-scout",
+     "label": "Llama 4 Scout",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-chat-v3-0324",
+     "key": "opencode-zen|deepseek/deepseek-chat-v3-0324",
+     "label": "DeepSeek Chat V3.0324",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-small-3.1-24b-instruct",
+     "key": "opencode-zen|mistralai/mistral-small-3.1-24b-instruct",
+     "label": "Mistral Small 3.1.24B Instruct",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-3-4b-it",
+     "key": "opencode-zen|google/gemma-3-4b-it",
+     "label": "Gemma 3.4B It",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-3-12b-it",
+     "key": "opencode-zen|google/gemma-3-12b-it",
+     "label": "Gemma 3.12B It",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "cohere/command-a",
+     "key": "opencode-zen|cohere/command-a",
+     "label": "Command A",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "rekaai/reka-flash-3",
+     "key": "opencode-zen|rekaai/reka-flash-3",
+     "label": "Reka Flash 3",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-3-27b-it",
+     "key": "opencode-zen|google/gemma-3-27b-it",
+     "label": "Gemma 3.27B It",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thedrummer/skyfall-36b-v2",
+     "key": "opencode-zen|thedrummer/skyfall-36b-v2",
+     "label": "Skyfall 36B V2",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perplexity/sonar-reasoning-pro",
+     "key": "opencode-zen|perplexity/sonar-reasoning-pro",
+     "label": "Sonar Reasoning Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perplexity/sonar-pro",
+     "key": "opencode-zen|perplexity/sonar-pro",
+     "label": "Sonar Pro",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perplexity/sonar-deep-research",
+     "key": "opencode-zen|perplexity/sonar-deep-research",
+     "label": "Sonar Deep Research",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-saba",
+     "key": "opencode-zen|mistralai/mistral-saba",
+     "label": "Mistral Saba",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "aion-labs/aion-rp-llama-3.1-8b",
+     "key": "opencode-zen|aion-labs/aion-rp-llama-3.1-8b",
+     "label": "Aion Rp Llama 3.1.8B",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen2.5-vl-72b-instruct",
+     "key": "opencode-zen|qwen/qwen2.5-vl-72b-instruct",
+     "label": "Qwen 2.5 Vl 72B Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen-plus",
+     "key": "opencode-zen|qwen/qwen-plus",
+     "label": "Qwen Plus",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/o3-mini:batch",
+     "key": "opencode-zen|openai/o3-mini:batch",
+     "label": "O3 Mini Batch",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-small-24b-instruct-2501",
+     "key": "opencode-zen|mistralai/mistral-small-24b-instruct-2501",
+     "label": "Mistral Small 24B Instruct 2501",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "perplexity/sonar",
+     "key": "opencode-zen|perplexity/sonar",
+     "label": "Sonar",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "microsoft/phi-4",
+     "key": "opencode-zen|microsoft/phi-4",
+     "label": "Phi 4",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "deepseek/deepseek-chat",
+     "key": "opencode-zen|deepseek/deepseek-chat",
+     "label": "DeepSeek Chat",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "cohere/command-r7b-12-2024",
+     "key": "opencode-zen|cohere/command-r7b-12-2024",
+     "label": "Command R7b 12.2024",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-3.3-70b-instruct",
+     "key": "opencode-zen|meta-llama/llama-3.3-70b-instruct",
+     "label": "Llama 3.3.70B Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "amazon/nova-lite-v1",
+     "key": "opencode-zen|amazon/nova-lite-v1",
+     "label": "Nova Lite V1",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "amazon/nova-micro-v1",
+     "key": "opencode-zen|amazon/nova-micro-v1",
+     "label": "Nova Micro V1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "amazon/nova-pro-v1",
+     "key": "opencode-zen|amazon/nova-pro-v1",
+     "label": "Nova Pro V1",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o-2024-11-20",
+     "key": "opencode-zen|openai/gpt-4o-2024-11-20",
+     "label": "GPT 4 O2024.11.20",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-large-2407",
+     "key": "opencode-zen|mistralai/mistral-large-2407",
+     "label": "Mistral Large 2407",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen-2.5-coder-32b-instruct",
+     "key": "opencode-zen|qwen/qwen-2.5-coder-32b-instruct",
+     "label": "Qwen 2.5 Coder 32B Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "thedrummer/unslopnemo-12b",
+     "key": "opencode-zen|thedrummer/unslopnemo-12b",
+     "label": "Unslopnemo 12B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "anthracite-org/magnum-v4-72b",
+     "key": "opencode-zen|anthracite-org/magnum-v4-72b",
+     "label": "Magnum V4.72B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-3.2-3b-instruct",
+     "key": "opencode-zen|meta-llama/llama-3.2-3b-instruct",
+     "label": "Llama 3.2.3B Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "qwen/qwen-2.5-72b-instruct",
+     "key": "opencode-zen|qwen/qwen-2.5-72b-instruct",
+     "label": "Qwen 2.5.72B Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "cohere/command-r-08-2024",
+     "key": "opencode-zen|cohere/command-r-08-2024",
+     "label": "Command R08.2024",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "cohere/command-r-plus-08-2024",
+     "key": "opencode-zen|cohere/command-r-plus-08-2024",
+     "label": "Command R Plus 08.2024",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "sao10k/l3-lunaris-8b",
+     "key": "opencode-zen|sao10k/l3-lunaris-8b",
+     "label": "L3 Lunaris 8B",
+     "tier": "advanced",
+     "plain": "Paling pintar",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o-2024-08-06",
+     "key": "opencode-zen|openai/gpt-4o-2024-08-06",
+     "label": "GPT 4 O2024.08.06",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-3.1-70b-instruct",
+     "key": "opencode-zen|meta-llama/llama-3.1-70b-instruct",
+     "label": "Llama 3.1.70B Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "meta-llama/llama-3.1-8b-instruct",
+     "key": "opencode-zen|meta-llama/llama-3.1-8b-instruct",
+     "label": "Llama 3.1.8B Instruct",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-nemo",
+     "key": "opencode-zen|mistralai/mistral-nemo",
+     "label": "Mistral Nemo",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o-mini",
+     "key": "opencode-zen|openai/gpt-4o-mini",
+     "label": "GPT 4 O Mini",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o-mini-2024-07-18",
+     "key": "opencode-zen|openai/gpt-4o-mini-2024-07-18",
+     "label": "GPT 4 O Mini 2024.07.18",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o-mini:batch",
+     "key": "opencode-zen|openai/gpt-4o-mini:batch",
+     "label": "GPT 4 O Mini Batch",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "google/gemma-2-27b-it",
+     "key": "opencode-zen|google/gemma-2-27b-it",
+     "label": "Gemma 2.27B It",
+     "tier": "fast",
+     "plain": "Cepat & hemat",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o",
+     "key": "opencode-zen|openai/gpt-4o",
+     "label": "GPT 4 O",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o-2024-05-13",
+     "key": "opencode-zen|openai/gpt-4o-2024-05-13",
+     "label": "GPT 4 O2024.05.13",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4o:batch",
+     "key": "opencode-zen|openai/gpt-4o:batch",
+     "label": "GPT 4 O Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mixtral-8x22b-instruct",
+     "key": "opencode-zen|mistralai/mixtral-8x22b-instruct",
+     "label": "Mixtral 8 X22b Instruct",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4-turbo:batch",
+     "key": "opencode-zen|openai/gpt-4-turbo:batch",
+     "label": "GPT 4 Turbo Batch",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mistralai/mistral-large",
+     "key": "opencode-zen|mistralai/mistral-large",
+     "label": "Mistral Large",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-3.5-turbo-0613",
+     "key": "opencode-zen|openai/gpt-3.5-turbo-0613",
+     "label": "GPT 3.5 Turbo 0613",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-3.5-turbo-16k",
+     "key": "opencode-zen|openai/gpt-3.5-turbo-16k",
+     "label": "GPT 3.5 Turbo 16K",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "mancer/weaver",
+     "key": "opencode-zen|mancer/weaver",
+     "label": "Weaver",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "undi95/remm-slerp-l2-13b",
+     "key": "opencode-zen|undi95/remm-slerp-l2-13b",
+     "label": "Remm Slerp L2.13B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "gryphe/mythomax-l2-13b",
+     "key": "opencode-zen|gryphe/mythomax-l2-13b",
+     "label": "Mythomax L2.13B",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openai/gpt-4",
+     "key": "opencode-zen|openai/gpt-4",
+     "label": "GPT 4",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/auto",
+     "key": "opencode-zen|openrouter/auto",
+     "label": "Auto",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/auto-code",
+     "key": "opencode-zen|openrouter/auto-code",
+     "label": "Auto Code",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "typesafe/jev-router",
+     "key": "opencode-zen|typesafe/jev-router",
+     "label": "Jev Router",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "nvidia/switchyard",
+     "key": "opencode-zen|nvidia/switchyard",
+     "label": "Switchyard",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/auto-beta",
+     "key": "opencode-zen|openrouter/auto-beta",
+     "label": "Auto Beta",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/fusion",
+     "key": "opencode-zen|openrouter/fusion",
+     "label": "Fusion",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/pareto-code",
+     "key": "opencode-zen|openrouter/pareto-code",
+     "label": "Pareto Code",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/free",
+     "key": "opencode-zen|openrouter/free",
+     "label": "Free",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    },
+    {
+     "id": "openrouter/bodybuilder",
+     "key": "opencode-zen|openrouter/bodybuilder",
+     "label": "Bodybuilder",
+     "tier": "balanced",
+     "plain": "Seimbang",
+     "allowed": true,
+     "locked_reason": ""
+    }
+   ]
+  }
+ ]
+}
