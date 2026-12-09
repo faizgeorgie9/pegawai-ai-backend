@@ -10,7 +10,7 @@ import { BotAvatar, CHEVRON, COLORS, ErrorLine, Icon, I, LOCK, botColor, colorLa
 import { AgentSkills } from './skills-ui'
 import { TelegramRow, TelegramTab } from './telegram-ui'
 import { WhatsAppRow, WhatsAppTab } from './whatsapp-ui'
-import { EffortSelect, ModelPicker, ModelSelect, modelChoiceLabel, modelKey, splitModel, toModelChoices } from './ui-extra'
+import { EffortSelect, ModelPicker, modelChoiceLabel, modelKey, splitModel, toModelChoices, useModelChoices } from './ui-extra'
 import { Preparing } from './ai-alive'
 import { Empty, Opt, PageHead, statusText, useLoad } from './ui-basic'
 import { StaggerTbody } from './stagger'
@@ -651,6 +651,7 @@ export function AgentEdit({ id }: { id: string }) {
   const admin = useAdminMode()
   const botFn = useCallback(() => api.bot(id), [id])
   const bot = useLoad(botFn)
+  const choices = useModelChoices()
   const [f, setF] = useState({ name: '', role: '', team: '', color: 'plain', persona: '', model: '', effort: '' })
   const [newTeam, setNewTeam] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -764,7 +765,7 @@ export function AgentEdit({ id }: { id: string }) {
             <small className="counter num">{f.persona.length} / 2.000</small>
             {!personaRo && d.template && <small className="quiet">Pegawai ini dibuat dari paket. Menyimpan petunjuk baru menggantikan teks paket.</small>}
           </label>
-          <ModelSelect value={f.model} onChange={(v) => set('model', v)} />
+          <ModelPicker label="Model" choices={choices} value={f.model} onChange={(v) => set('model', v)} />
           <EffortSelect value={f.effort} onChange={(v) => set('effort', v)} />
           <small className="quiet">Bawaan memakai model standar agen ini. Pilihan baru berlaku di tugas berikutnya.</small>
         </fieldset>

@@ -1048,13 +1048,13 @@ async def clarify_run(rid: str, request: Request):
 @api.get("/models")
 async def models(bot: str | None = None, bot_id: str | None = None):
     data = await settings.catalog(current_user(), bot_id=bot or bot_id)
-    return {**data, **await models_catalog.decorate(current_user(), data["providers"])}
+    return {**data, **await models_catalog.decorate(current_user(), data["providers"], data.get("install_default"))}
 
 
 @api.get("/model/options")
 async def model_options(bot: str | None = None, bot_id: str | None = None):
     data = await settings.catalog(current_user(), bot_id=bot or bot_id)
-    return {**data, **await models_catalog.decorate(current_user(), data["providers"])}
+    return {**data, **await models_catalog.decorate(current_user(), data["providers"], data.get("install_default"))}
 
 
 # ---------- R4: User-Owned AI Accounts ----------
