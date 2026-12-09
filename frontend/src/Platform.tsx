@@ -5,7 +5,9 @@ import { api } from './bff'
 import { CATALOG_TOTAL } from './ProductPicker'
 import { ErrorLine } from './ui'
 import { toolsetText } from './ui-extra'
-import { BlockedBanner, CapChip, Empty, Loading, OFF_WHY, PageHead, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { BlockedBanner, CapChip, Empty, OFF_WHY, PageHead, useLoad } from './ui-basic'
+import { TabTrack } from './tabs'
 import './pages.css'
 import { forwardOldConnectLink } from './connections'
 import { go } from './router'
@@ -44,7 +46,7 @@ export function Tools() {
   return (
     <div className="tab-body">
       <p className="tab-hint">Daftar ini hanya untuk melihat. Pengaturan tiap pegawai ada di halaman Pegawai AI.</p>
-      {t.state === 'loading' && !slow && <Loading text="Memuat kemampuan..." shape="ledger" />}
+      {t.state === 'loading' && !slow && <Preparing what="kemampuan platform" min={240} />}
       {t.state === 'loading' && slow && <ErrorLine text="Daftar kemampuan belum bisa ditampilkan. Coba lagi sebentar." onRetry={t.retry} />}
       {t.state === 'error' && <ErrorLine text={t.error} onRetry={t.retry} />}
       {t.state === 'ok' && failed.length > 0 && (
@@ -154,14 +156,14 @@ export function Kemampuan({ tab }: { tab: Extract<Route['name'], 'tools' | 'comp
         Alat admin
       </a>
       <PageHead title="Alat & kemampuan" sub="Aplikasi dan kemampuan yang aktif untuk pegawai AI." />
-      <div className="tabs" role="tablist" aria-label="Alat dan kemampuan" onKeyDown={onKey}>
+      <TabTrack active={Math.max(0, i)} label="Alat dan kemampuan" onKeyDown={onKey} className="tabs">
         {tabs.map((t) => (
           <a key={t.name} id={'tab-' + t.name} role="tab" href={'#' + t.path} aria-selected={t.name === tab} aria-controls="tabpanel" tabIndex={t.name === tab ? 0 : -1}>
             {t.label}
             {t.name === 'computer-use' && <span className="tab-note">belum aktif</span>}
           </a>
         ))}
-      </div>
+      </TabTrack>
       <div id="tabpanel" role="tabpanel" aria-labelledby={'tab-' + tab}>
         {tab === 'tools' && <Tools />}
         {tab === 'computer-use' && <ComputerUse />}

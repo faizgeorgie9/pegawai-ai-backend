@@ -6,7 +6,8 @@ import { useData } from './data'
 import { useHandoverQueue } from './handover'
 import { agenPath } from './router'
 import { CHEVRON, ErrorLine, Icon, nf } from './ui'
-import { CapChip, Loading, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { CapChip, useLoad } from './ui-basic'
 import './whatsapp.css'
 
 // Item 2: only customer-service employees answer WhatsApp. The tab, the Ringkasan row and the Aplikasi
@@ -95,7 +96,7 @@ export function WhatsAppTab({ bot }: { bot: Bot }) {
         )}
       </div>
 
-      {wa.state === 'loading' && <Loading text="Memuat WhatsApp..." shape="lines" />}
+      {wa.state === 'loading' && <Preparing what="sambungan WhatsApp" size="sm" min={140} />}
       {wa.state === 'error' && <ErrorLine text={wa.error} onRetry={wa.retry} />}
 
       {st && (

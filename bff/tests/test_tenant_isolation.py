@@ -80,17 +80,20 @@ async def test_archived_employee_is_refused_for_chat_but_can_be_read(monkeypatch
 
 @pytest.mark.anyio
 async def test_templates_offer_no_builtin_employee_outside_colorbox(monkeypatch):
-    queried = False
+    seen: list[str] = []
 
-    async def q(_sql, *_p):
-        nonlocal queried
-        queried = True
+    async def q(sql, *_p):
+        seen.append(sql.lower())
         return []
 
     monkeypatch.setattr(db, "q", q)
-    monkeypatch.setattr(packages, "list_templates", lambda: [{"id": "CS-01", "kind": "package"}])
-    assert await bots.templates("user_x") == [{"id": "CS-01", "kind": "package"}]
-    assert queried is False
+    monkeypatch.setattr(packages, "list_templates", lambda *_a, **_k: [{"id": "CS-01", "kind": "package"}])
+    monkeypatch.setattr(packages, "sectors", lambda: [{"id": "01"}])
+    out = await bots.templates("user_x")
+    assert out["templates"] == [{"id": "CS-01", "kind": "package"}]
+    assert out["sectors"] == [{"id": "01"}]
+    # Only the names this workspace already uses are read; the five builtins are not even looked up.
+    assert all("builtin" not in sql for sql in seen)
 
 
 @pytest.mark.anyio

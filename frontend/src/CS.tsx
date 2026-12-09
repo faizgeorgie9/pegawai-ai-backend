@@ -8,7 +8,8 @@ import type { ContextRef, Cs21, CsResult, Validation } from './results'
 import { SCENARIOS } from './scenarios'
 import { useRun } from './useRun'
 import { ErrorLine } from './ui'
-import { Empty, Loading, PageHead } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty, PageHead } from './ui-basic'
 import { AgentSelect, ConfirmSwitch, OpenInChat, RunBar, Switch, hhmm, teamBots } from './ws-common'
 import './workspace.css'
 
@@ -68,7 +69,7 @@ function CSDesk() {
         ) : loadState === 'ok' ? (
           <Empty title="Belum ada pegawai layanan pelanggan">Halaman ini butuh pegawai di bagian layanan pelanggan. Buat pegawainya di halaman Pegawai AI.</Empty>
         ) : (
-          <Loading text="Memuat pegawai layanan pelanggan..." />
+          <Preparing what="pegawai layanan pelanggan" min={240} />
         )
       ) : <Desk key={cur.id + ':' + gen} bot={cur} agentSelect={<AgentSelect label="Pegawai" bots={team} value={cur.id} onChange={(id) => (id === cur.id ? null : dirty.current ? setPending(id) : setAgent(id))} />} onDirty={(v) => (dirty.current = v)} onNew={() => { dirty.current = false; setGen((g) => g + 1) }} />}
       {pending && (

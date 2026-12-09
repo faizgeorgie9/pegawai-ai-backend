@@ -1,0 +1,72 @@
+/* C · AI hidup — the living glyph, the word-by-word resolve and the typing mark.
+   Shapes and keyframes are lifted from the approved prototype (contoh-gaya/identitas.html). Transform and
+   opacity only, except the short blur on each arriving word. Reduced motion stops every loop and shows all. */
+
+.ai-glyph { display: block; flex: none; overflow: visible; color: currentColor; }
+.ai-glyph-ring { fill: none; stroke: currentColor; stroke-width: 1.3; opacity: .25; transition: opacity 400ms var(--ease); }
+.ai-glyph-lobe { fill: currentColor; opacity: .9; transform-box: fill-box; transform-origin: center; }
+.ai-glyph-core { fill: currentColor; transform-box: fill-box; transform-origin: center; }
+.ai-glyph-orbits { transform-box: fill-box; transform-origin: center; animation: ai-turn 16s linear infinite; }
+
+.ai-glyph[data-state="thinking"] .ai-glyph-orbits { animation-duration: 3s; }
+.ai-glyph[data-state="thinking"] .ai-glyph-lobe.l1 { animation: ai-lobe-one 1.7s ease-in-out infinite alternate; }
+.ai-glyph[data-state="thinking"] .ai-glyph-lobe.l2 { animation: ai-lobe-two 2.1s ease-in-out infinite alternate; }
+.ai-glyph[data-state="thinking"] .ai-glyph-core { animation: ai-core 1.2s ease-in-out infinite alternate; }
+
+.ai-glyph[data-state="working"] .ai-glyph-orbits { animation-duration: 6s; }
+.ai-glyph[data-state="working"] .ai-glyph-lobe.l1 { animation: ai-lobe-one 2.6s ease-in-out infinite alternate; }
+.ai-glyph[data-state="working"] .ai-glyph-lobe.l2 { animation: ai-lobe-two 3.1s ease-in-out infinite alternate; }
+
+.ai-glyph[data-state="done"] .ai-glyph-ring { opacity: .5; }
+
+/* words resolve from blur to sharp, with the spring on the way in */
+.ai-stream .ai-word { display: inline-block; opacity: 0; filter: blur(5px); transform: translateY(5px) scale(.97); transition: opacity 300ms ease, filter 300ms ease, transform 360ms var(--spring); }
+.ai-stream .ai-word.on { opacity: 1; filter: blur(0); transform: none; }
+
+.ai-typing { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.ai-typing .ai-glyph { color: var(--text); }
+.ai-dots { display: inline-flex; gap: 3px; }
+.ai-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: ai-dot 1.2s ease-in-out infinite; }
+.ai-dots i:nth-child(2) { animation-delay: .15s; }
+.ai-dots i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes ai-turn { to { transform: rotate(360deg); } }
+@keyframes ai-lobe-one {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-2px, -3px) scale(.72); }
+  100% { transform: translate(2px, 1px) scale(1.12); }
+}
+@keyframes ai-lobe-two {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(2px, 3px) scale(1.15); }
+  100% { transform: translate(-2px, -1px) scale(.76); }
+}
+@keyframes ai-core { from { opacity: .55; transform: scale(.85); } to { opacity: 1; transform: scale(1.15); } }
+@keyframes ai-dot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+
+/* The preparing mark (choice C, contoh-gaya/memuat.html): the glyph on a soft accent disc and one sentence.
+   It stays invisible for the first 250 ms so a fast answer never flashes it; the box holds its height either way. */
+.prep {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: var(--s-4); text-align: center;
+  opacity: 0; transition: opacity 200ms var(--ease);
+}
+.prep[data-on] { opacity: 1; }
+.prep-disc {
+  display: grid; place-items: center; width: 92px; height: 92px; flex: none; border-radius: 50%;
+  color: var(--accent); background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.prep-say {
+  max-width: min(340px, 100%); font-family: var(--font-display); font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking); font-size: 15px; line-height: 1.35; color: var(--text);
+}
+.prep[data-size="sm"] { gap: 8px; padding: var(--s-3); }
+.prep[data-size="sm"] .prep-disc { width: 56px; height: 56px; }
+.prep[data-size="sm"] .prep-say { max-width: min(240px, 100%); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-glyph-orbits, .ai-glyph-lobe, .ai-glyph-core, .ai-dots i { animation: none !important; }
+  .ai-stream .ai-word { opacity: 1 !important; filter: none !important; transform: none !important; transition: none !important; }
+  .prep { transition: none !important; }
+}

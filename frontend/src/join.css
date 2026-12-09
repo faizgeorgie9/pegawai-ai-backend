@@ -1,147 +1,23 @@
-/* #/undangan/<token>: the public join screen. Same tokens and card language as Masuk/Daftar. */
-.join-page {
-  min-height: 100svh;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: var(--s-4);
-  background: var(--ground);
-  color: var(--text);
-  overflow-y: auto;
-}
-.join-card {
+/* #/undangan/<token>: only the invite-specific pieces. The shell, headings, fields and buttons are the
+   shared auth language in auth.css. */
+.join-email { position: relative; display: block; }
+/* The address came with the invitation: a locked, dashed field, not something that only looks editable. */
+.auth-field .join-locked {
   width: 100%;
-  max-width: 460px;
-  align-self: flex-start;
-  margin: clamp(48px, 12vh, 120px) auto 0;
-  padding: var(--s-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.35);
-}
-.join-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.join-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-.join-lead {
-  margin: 0;
-  font-size: var(--t-body);
-  line-height: 1.5;
-  color: var(--muted);
-}
-.join-note {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.join-problem {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--bad-bg);
-  color: var(--bad-ink);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.join-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-}
-.join-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.join-field > span:first-child {
-  font-size: 13px;
-  font-weight: 500;
-}
-.join-field input {
-  width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  font-size: var(--t-body);
-}
-.join-field input[readonly] {
+  padding-right: 38px;
   background: var(--raised);
+  border-style: dashed;
   color: var(--muted);
+  cursor: default;
 }
-.join-hint {
-  font-size: 12px;
-  color: var(--muted);
+.auth-field .join-locked:hover {
+  border-color: var(--control);
 }
-.join-password {
-  position: relative;
-  display: block;
-}
-.join-password input {
-  padding-right: 92px;
-}
-.join-eye {
+.join-email > svg {
   position: absolute;
+  right: 12px;
   top: 50%;
-  right: 4px;
-  height: 34px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--link);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
   transform: translateY(-50%);
-}
-.join-eye:hover {
-  background: var(--raised);
-  color: var(--text);
-}
-.join-submit {
-  width: 100%;
-  height: 44px;
-  font-size: var(--t-body);
-}
-.join-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-.join-back {
-  align-self: flex-start;
-}
-@media (max-width: 420px) {
-  .join-page {
-    align-items: stretch;
-    padding: 0;
-  }
-  .join-card {
-    max-width: none;
-    min-height: 100svh;
-    margin: 0;
-    padding: var(--s-5) var(--s-4);
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
+  color: var(--muted);
+  pointer-events: none;
 }

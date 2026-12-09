@@ -1,0 +1,47 @@
+/* Motion B · Hangat & memantul — the prototype's curves, as reusable primitives.
+   Every move is transform/opacity only. Under prefers-reduced-motion the global rule in styles.css turns
+   animations and transitions off, and the helpers below have an explicit static state as well.
+   Curves: --ease cubic-bezier(.2,.7,.2,1) · --page-ease cubic-bezier(.22,1,.36,1) · --spring cubic-bezier(.34,1.56,.64,1) */
+
+/* ---- press and release: buttons, rows, chips and cards that act ---- */
+.btn { transition: transform 240ms var(--spring), background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), box-shadow 240ms var(--ease); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled):not(.link) { transform: translateY(-1px); }
+}
+.btn:active:not(:disabled):not(.link) { transform: translateY(1px) scale(.96); transition-duration: var(--m-press); }
+.row:active, .nav-link:active, .chip:active:not(:disabled), .pick-row:active, .tpl:active, .seg button:active:not(:disabled) { transform: scale(.985); transition-duration: 110ms; }
+.row, .nav-link, .chip, .pick-row, .tpl, .seg button { transition: transform 220ms var(--spring), background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), box-shadow 240ms var(--ease); }
+
+/* ---- hover lift with the warm shadow, opt-in on cards that are a target ---- */
+.lift { transition: transform 260ms var(--spring), box-shadow 260ms var(--ease), border-color 260ms var(--ease); }
+@media (hover: hover) {
+  .lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+}
+.lift:active { transform: translateY(0) scale(.995); transition-duration: 110ms; }
+
+/* ---- staggered entrance: set data-stagger on the parent, --i on each child (useStagger fills it) ---- */
+[data-stagger] > * { animation: stagger-in 620ms var(--spring) both; animation-delay: calc(var(--i, 0) * 70ms); }
+[data-stagger] > :nth-child(1) { --i: 0; }
+[data-stagger] > :nth-child(2) { --i: 1; }
+[data-stagger] > :nth-child(3) { --i: 2; }
+[data-stagger] > :nth-child(4) { --i: 3; }
+[data-stagger] > :nth-child(5) { --i: 4; }
+[data-stagger] > :nth-child(6) { --i: 5; }
+[data-stagger] > :nth-child(7) { --i: 6; }
+[data-stagger] > :nth-child(8) { --i: 7; }
+@keyframes stagger-in { from { opacity: 0; transform: translateY(20px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ---- tab indicator: .tab-track wraps the tabs, .tab-ind is the moving fill (the hook writes its width/offset) ---- */
+.tab-track { position: relative; }
+.tab-track > [role="tab"], .tab-track > button { position: relative; z-index: 1; }
+.tab-ind { position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 0; width: var(--tab-w, 50%); border-radius: var(--radius-control); background: var(--tab-ind-bg); box-shadow: var(--shadow-1); pointer-events: none; transform: translateX(var(--tab-x, 0)); transition: transform 280ms var(--spring), width 280ms var(--page-ease); }
+
+/* ---- route enter: App wraps the routed screen in .route-in (display: contents keeps the flex slot) ---- */
+.route-in { display: contents; }
+.route-in > * { animation: page-in 220ms var(--page-ease) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-stagger] > *, .route-in > * { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .btn, .row, .nav-link, .chip, .pick-row, .tpl, .seg button, .lift, .tab-ind { transition: none !important; }
+}

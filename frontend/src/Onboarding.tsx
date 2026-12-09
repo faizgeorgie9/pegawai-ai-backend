@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCountUp } from './motion'
 import { CLOSE, Icon, I } from './ui'
 
 // Checklist card on Beranda until every step is done or the user closes it ("ditutup" is remembered in this browser).
@@ -44,15 +45,16 @@ export function Onboarding({ steps }: { steps: Step[] }) {
   const [closed, setClosed] = useState(() => read(CLOSED))
   const [open, setOpen] = useState(false)
   const left = steps.filter((s) => !s.done).length
-  if (closed || left === 0) return null
   const done = steps.length - left
+  const shownDone = useCountUp(done, 500)
+  if (closed || left === 0) return null
   const next = steps.find((s) => !s.done && !s.optional) ?? steps.find((s) => !s.done)!
   return (
-    <section className="panel-card onboard onboard-row" aria-labelledby="onb-h">
+    <section className="panel-card onboard onboard-row dash-onb" aria-labelledby="onb-h">
       <div className="onb-bar">
         <div className="onb-text">
           <p className="onb-kicker">
-            Persiapan bisnis, {done} dari {steps.length}
+            Persiapan bisnis, <span className="num">{shownDone}</span> dari {steps.length}
           </p>
           <h2 id="onb-h">{next.title}</h2>
         </div>
@@ -77,8 +79,11 @@ export function Onboarding({ steps }: { steps: Step[] }) {
           </button>
         </span>
       </div>
+      <span className="onb-rail" aria-hidden="true">
+        <i style={{ transform: `scaleX(${done / steps.length})` }} />
+      </span>
       {open && (
-        <ol id="onb-list" className="onb-list">
+        <ol id="onb-list" className="onb-list" data-stagger>
           {steps.map((s) => (
             <li key={s.id} className="onb-step" data-done={s.done || undefined}>
               <span className="onb-mark" aria-hidden="true">

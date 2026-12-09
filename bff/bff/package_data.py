@@ -452,6 +452,32 @@ TOOL_INFO = {
     "bookkeeping_pos_connector": ("Pembukuan & kasir", "unavailable", "Belum ada sambungan kasir atau aplikasi pembukuan"),
 }
 
+# Default human name per role, and the next alternates used when this workspace already employs that name.
+# One place only: GET /templates serves the first free one as `default_name`, so onboarding and the
+# "Pegawai baru" dialog prefill the same name, and a second hire of the same role gets a different person.
+DEFAULT_NAMES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "CS-01": ("Siti", ("Putri", "Rina")),
+    "CRE-01": ("Diana", ("Sinta", "Maya")),
+    "CRE-02": ("Rian", ("Joko", "Bayu")),
+    "CRE-03": ("Budi", ("Galih", "Doni")),
+    "CRE-04": ("Tika", ("Nia", "Yuni")),
+    "FIN-01": ("Ayu", ("Dewi", "Indah")),
+    "HR-01": ("Sari", ("Fitri", "Kartika")),
+    "MGT-01": ("Dimas", ("Bagas", "Adit")),
+    "MGT-02": ("Laras", ("Siska", "Reni")),
+    "MKT-01": ("Hendra", ("Yudi", "Tono")),
+    "MKT-02": ("Bimo", ("Zaki", "Imam")),
+    "MKT-03": ("Reza", ("Rizky", "Andri")),
+    "MKT-04": ("Mira", ("Lina", "Ratna")),
+    "MKT-05": ("Vino", ("Dewa", "Surya")),
+    "OPS-01": ("Fajar", ("Rudi", "Asep")),
+    "OPS-02": ("Afwan", ("Hakim", "Ilham")),
+    "OPS-03": ("Nadia", ("Ani", "Citra")),
+    "OPS-04": ("Wulan", ("Eka", "Tuti")),
+    "TEC-01": ("Arif", ("Ari", "Dito")),
+    "TEC-02": ("Yoga", ("Iqbal", "Raka")),
+}
+
 # model_tier in config.yaml -> BFF reasoning effort (the model itself stays the profile default;
 # choosing a paid model is the owner's decision, never silently forced).
 MODEL_TIER_EFFORT = {"Fast": "low", "Balanced": "low", "Advanced Reasoning": "medium", "Multimodal": "medium"}

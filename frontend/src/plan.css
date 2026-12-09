@@ -97,7 +97,8 @@
 .archived-group h3 {
   font-size: var(--t-body);
   font-weight: 600;
-  color: var(--muted);
+  /* Archived is secondary, not a warning: the terracotta second accent, never red. */
+  color: var(--accent-2);
 }
 .archived-row {
   align-items: center;

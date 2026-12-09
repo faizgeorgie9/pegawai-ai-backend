@@ -105,12 +105,18 @@ async def get_bot_view(user_id: str, bot_id: str) -> dict:
     return {**view(b), "persona": persona, "template": b.get("template")}
 
 
-async def templates(user_id: str) -> list[dict]:
-    """Hireable templates: the package employees for every workspace, plus the five builtin employees only in the
-    Colorbox example (elsewhere they do not exist)."""
+async def templates(user_id: str) -> dict:
+    """Hireable templates and the business sectors onboarding offers, in one payload.
+
+    `templates`: the package employees for every workspace, plus the five builtin employees only in the
+    Colorbox example (elsewhere they do not exist). Each package row carries the free default human name.
+    `sectors`: every sector in industry_mapping.json (22 today) with its core roles and relevance groups.
+    """
     rows = await db.q("select * from bots where builtin order by created_at, id") if tenancy.is_colorbox(user_id) else []
     builtin = [packages.builtin_template_view(r, TEMPLATES.get(r["id"], "")) for r in rows]
-    return builtin + packages.list_templates()
+    names = await db.q("select name from bots where user_id = %s and deleted_at is null", user_id)
+    taken = frozenset(str(r.get("name") or "").strip().lower() for r in names)
+    return {"templates": builtin + packages.list_templates(taken), "sectors": packages.sectors()}
 
 
 async def template_detail(code: str, user_id: str) -> dict:
@@ -226,7 +232,40 @@ def _soul(name: str, role: str, team: str, template: str | None, persona: str | 
 CLONE_FROM = {"Customer-Service": "siti"}  # a close builtin profile; harden rewrites the toolset lists anyway
 
 
-async def _capacity(user_id: str) -> None:
+def _model_of(body: dict) -> tuple[str | None, str | None]:
+    """The (model, provider) an owner chose for this hire; both or neither, checked by settings' own rules."""
+    model, provider = body.get("model"), body.get("provider")
+    if not model and not provider:
+        return None, None
+    if not model or not provider:
+        raise ApiError(400, "Model dan provider harus diubah bersama")
+    picked = settings.clean_run_fields({"model": model, "provider": provider})
+    return picked["model"], picked["provider"]
+
+
+async def _check_model(plan: dict, user_id: str, model: str | None, provider: str | None) -> None:
+    """Refuse a model the plan does not include, and one the provider does not serve, before any profile exists.
+
+    A locked model gets 403 with a plain sentence (no model id, no tier word) so onboarding can show why it is
+    disabled. The provider check asks Hermes, which needs a profile to answer from; a workspace hiring its very
+    first employee has none, so that answer is deferred to the first run instead of refusing a valid hire.
+    """
+    if not model:
+        return
+    try:
+        subscription.check_model_tier(plan, model)
+    except ApiError as e:
+        raise ApiError(403, "Model ini belum termasuk paket Anda. Pilih model lain, atau ajukan naik paket.",
+                       upgrade=True) from e
+    try:
+        await settings.check_model(user_id, model, provider)
+    except ApiError as e:
+        if e.status == 404:
+            return
+        raise
+
+
+async def _capacity(user_id: str) -> dict:
     """Same plan limit as every other hire: counted per workspace, before any profile is created."""
     plan = await engine.get_plan(user_id)
     n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null "
@@ -235,6 +274,7 @@ async def _capacity(user_id: str) -> None:
         raise ApiError(402, (f"Pegawai AI di paket {plan['name']} sudah penuh ({n} dari {plan['max_bots']}). "
                              f"Butuh lebih? Hubungi tim Pegawai AI di {config.CONTACT_EMAIL}."),
                        upgrade=True, contact=config.CONTACT_EMAIL, plan=plan["name"], used=n, limit=plan["max_bots"])
+    return plan
 
 
 async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
@@ -254,7 +294,9 @@ async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
     base = make_slug(name)
     if not base:
         raise ApiError(400, "Nama harus memuat huruf atau angka")
-    await _capacity(user_id)
+    model, provider = _model_of(body)
+    plan = await _capacity(user_id)
+    await _check_model(plan, user_id, model, provider)
     slug = await _free_slug(base)
     instance = await packages.next_instance_code(user_id, pkg.code)
     system = await packages.system_values(user_id, pkg.code, instance)
@@ -281,10 +323,10 @@ async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
             raise ApiError(502, "Pembatasan alat bot belum aktif")
         row = await db.q1(
             "insert into bots (id, user_id, name, role, team, color, template, persona, builtin, "
-            "template_code, package_values, package_meta, reasoning_effort) "
-            "values (%s, %s, %s, %s, %s, %s, null, %s, false, %s, %s::jsonb, %s::jsonb, %s) returning *",
+            "template_code, package_values, package_meta, reasoning_effort, model, provider) "
+            "values (%s, %s, %s, %s, %s, %s, null, %s, false, %s, %s::jsonb, %s::jsonb, %s, %s, %s) returning *",
             slug, user_id, name, role, team, color, pkg.summary or pkg.title, pkg.code,
-            json.dumps(values), json.dumps(meta), effort,
+            json.dumps(values), json.dumps(meta), effort, model, provider,
         )
     except Exception as e:
         await asyncio.to_thread(_cleanup, slug)
@@ -327,7 +369,9 @@ async def create_bot(user_id: str, body: dict) -> dict:
     base = make_slug(name)
     if not base:
         raise ApiError(400, "Nama harus memuat huruf atau angka")
+    model, provider = _model_of(body)
     plan = await engine.get_plan(user_id)
+    await _check_model(plan, user_id, model, provider)
     n = (await db.q1("select count(*)::int as n from bots where user_id = %s and deleted_at is null "
                      "and archived_at is null", user_id))["n"]
     if n >= plan["max_bots"]:
@@ -348,9 +392,9 @@ async def create_bot(user_id: str, body: dict) -> dict:
         left = await asyncio.to_thread(harden.verify, slug, 20)
         if left:
             raise ApiError(502, "Pembatasan alat bot belum aktif")
-        row = await db.q1("insert into bots (id, user_id, name, role, team, color, template, persona, builtin) "
-                          "values (%s, %s, %s, %s, %s, %s, %s, %s, false) returning *",
-                          slug, user_id, name, role, team, color, template, persona)
+        row = await db.q1("insert into bots (id, user_id, name, role, team, color, template, persona, builtin, "
+                          "model, provider) values (%s, %s, %s, %s, %s, %s, %s, %s, false, %s, %s) returning *",
+                          slug, user_id, name, role, team, color, template, persona, model, provider)
     except Exception as e:
         await asyncio.to_thread(_cleanup, slug)
         if isinstance(e, ApiError):

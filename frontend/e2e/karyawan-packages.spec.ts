@@ -16,18 +16,16 @@ test('isi Profil Bisnis, buat pegawai CS-01, lihat keahlian bawaan dan persetuju
 
   // 2. The catalog, with package roles ready.
   await expect(page.getByRole('heading', { name: 'Usaha Anda bergerak di bidang apa?' })).toBeVisible()
-  await page.getByRole('button', { name: /Fashion dan pakaian/ }).click()
+  await page.getByRole('button', { name: /Food & Beverage/ }).click()
   await page.getByRole('button', { name: 'Lanjut' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Pegawai yang kami sarankan untuk Fashion dan pakaian' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pegawai yang kami sarankan untuk Food & Beverage' })).toBeVisible()
   const cs = page.getByRole('checkbox', { name: /^Layanan pelanggan/ })
   await expect(cs).toBeVisible()
-  // The account already has Rian, Budi, and Siti, so keep their suggested names free; hire one package employee.
-  for (const name of [/^Penulis naskah dan caption/, /^Perancang visual/, /^Penjawab pelanggan/]) {
-    const box = page.getByRole('checkbox', { name })
-    if (await box.isChecked()) await box.uncheck()
+  // The sector arrives with its core roles ticked; hire one package employee, so untick the others.
+  for (const box of await page.getByRole('checkbox').all()) {
+    if ((await box.isChecked()) && (await box.getAttribute('aria-label')) !== 'Layanan pelanggan') await box.uncheck()
   }
-  await cs.check()
   await page.getByLabel('Nama untuk Layanan pelanggan').fill('Rina')
 
   const create = page.getByRole('button', { name: /^Buat \d+ pegawai$/ })

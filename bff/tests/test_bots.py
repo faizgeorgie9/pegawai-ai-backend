@@ -280,9 +280,9 @@ async def test_create_from_persona_writes_the_house_soul(tmp_path, monkeypatch):
         if "count(*)::int" in sql:
             return {"n": 0}
         if "insert into bots" in sql:
-            slug, uid, name, role, team, color, template, _persona = params
+            slug, uid, name, role, team, color, template, _persona, model, provider = params
             return {"id": slug, "name": name, "role": role, "team": team, "color": color, "builtin": False,
-                    "template": template, "persona": _persona, "model": None, "provider": None,
+                    "template": template, "persona": _persona, "model": model, "provider": provider,
                     "reasoning_effort": None, "created_at": None, "delete_error": None, "template_code": None,
                     "package_meta": {}}
         return None

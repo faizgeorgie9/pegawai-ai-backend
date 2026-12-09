@@ -4,7 +4,8 @@ import type { Bot, TelegramInfo, TelegramPairing, TelegramPerson, TelegramState 
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { CHEVRON, ErrorLine, Icon, useMedia } from './ui'
-import { CopyButton, Loading, Spinner } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { CopyButton, Spinner } from './ui-basic'
 import './telegram.css'
 
 // R3: connect the employee's own Telegram bot from its page. The bot is created in Telegram itself,
@@ -78,7 +79,7 @@ function QrCode({ text, size }: { text: string; size: number }) {
     )
   return (
     <svg viewBox={`0 0 ${qr.size} ${qr.size}`} width={size} height={size} role="img" aria-label="Kode QR untuk membuat bot Telegram" shapeRendering="crispEdges">
-      <path d={qr.d} fill="#15171c" />
+      <path d={qr.d} fill="#1e1b16" />
     </svg>
   )
 }
@@ -441,7 +442,7 @@ export function TelegramTab({ bot }: { bot: Bot }) {
     <div className="cbox tg">
       <h2>{heading}</h2>
 
-      {state === 'loading' && <Loading text="Memuat Telegram..." shape="lines" rows={3} />}
+      {state === 'loading' && <Preparing what="sambungan Telegram" size="sm" min={140} />}
       {state === 'error' && <ErrorLine text="Status Telegram belum bisa dimuat. Coba lagi sebentar." onRetry={retry} />}
 
       {state === 'ok' && status === 'none' && (

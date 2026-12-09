@@ -60,11 +60,11 @@ export async function pngBlob(w: number, h: number, label: string, tone = 0): Pr
   const size = Math.min(w, h)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = '#15171c'
-  ctx.font = `600 ${Math.round(size * 0.075)}px "DM Sans", system-ui, sans-serif`
+  ctx.fillStyle = '#1e1b16'
+  ctx.font = `600 ${Math.round(size * 0.075)}px "Karla", system-ui, sans-serif`
   ctx.fillText(label, w / 2, h / 2)
-  ctx.fillStyle = '#4e5562'
-  ctx.font = `400 ${Math.round(size * 0.038)}px "DM Sans", system-ui, sans-serif`
+  ctx.fillStyle = '#5a5245'
+  ctx.font = `400 ${Math.round(size * 0.038)}px "Karla", system-ui, sans-serif`
   ctx.fillText('Contoh berkas · data palsu', w / 2, h / 2 + size * 0.08)
   return toPng(canvas)
 }
@@ -119,13 +119,13 @@ export async function webmBlob(w: number, h: number, label: string): Promise<Blo
     g.addColorStop(1, `hsl(${28 + t * 18} 42% 88%)`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#15171c'
+    ctx.fillStyle = '#1e1b16'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `600 ${Math.round(Math.min(w, h) * 0.07)}px "DM Sans", system-ui, sans-serif`
+    ctx.font = `600 ${Math.round(Math.min(w, h) * 0.07)}px "Karla", system-ui, sans-serif`
     ctx.fillText(label, w / 2, h / 2)
-    ctx.fillStyle = '#4e5562'
-    ctx.font = `400 ${Math.round(Math.min(w, h) * 0.035)}px "DM Sans", system-ui, sans-serif`
+    ctx.fillStyle = '#5a5245'
+    ctx.font = `400 ${Math.round(Math.min(w, h) * 0.035)}px "Karla", system-ui, sans-serif`
     ctx.fillText(`Contoh video · ${(t * 2).toFixed(1)} dtk · data palsu`, w / 2, h / 2 + Math.min(w, h) * 0.075)
   }
   bg(0)

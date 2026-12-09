@@ -70,6 +70,8 @@ const tpl: Template = {
   division: { id: 'layanan-pelanggan', name: 'Layanan pelanggan' },
   title: 'Layanan pelanggan',
   summary: 'Menjawab pertanyaan pelanggan lewat WhatsApp.',
+  default_name: 'Siti',
+  name_alternates: ['Putri', 'Rina'],
   skills: [{ name: 'customer-inquiry-answer', title: 'Jawab pertanyaan pelanggan', description: '' }],
   fields: [{ key: 'kanal_pelanggan', label: 'Kanal pelanggan', help: '', default: 'WhatsApp' }],
   channels: ['whatsapp'],

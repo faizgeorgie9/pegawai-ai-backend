@@ -1,0 +1,2233 @@
+{
+  "schema_version": "1.1.0",
+  "catalog_version": "2.0",
+  "source_references": [
+    "AITopTrends Master Catalog PegawaiAI v2.0 (23 Nov 2026)",
+    "20 Employee TEMPLATE.md Section 14 (Karyawan-AI)",
+    "MAPPING REKOMENDASI PEGAWAI AI DALAM SEKTOR BISNIS.pdf (Kak Khrisna, Sprint 7)",
+    "Workshop Brainstorming Industry Mapping Sprint 7 (R&D)"
+  ],
+  "total_sectors": 22,
+  "total_roles": 20,
+  "notes": {
+    "onboarding_auto_select_roles": "Daftar role inti per sektor sesuai Master Catalog v2.0 (6-9 role per sektor). Disarankan sebagai default tercentang saat user memilih industri di Onboarding UI, namun user tetap dapat menambah/mengubah pilihan sebelum submit.",
+    "template_relevance": "Agregasi tingkat relevansi dari Bagian 14 seluruh 20 TEMPLATE.md (Sangat relevan / Relevan / Opsional).",
+    "transportasi_logistik_note": "Pada TEMPLATE.md Bagian 14, Transportasi & Logistik memiliki 0 role berlabel 'Sangat relevan' (11 role berlabel 'Relevan'). Oleh karena itu, onboarding_auto_select_roles tetap memakai 8 role inti resmi Master Catalog v2.0.",
+    "sprint7_expansion": "Sektor 01-12 berasal dari Master Catalog v2.0 (disertai catatan perbandingan PDF Kak Khrisna pada sektor 01, 02, 03, 06, 08); Sektor 13-18 berasal dari rekomendasi baru Kak Khrisna; Sektor 19-22 berasal dari usulan tambahan R&D/GDocs untuk validasi brainstorming Sprint 7."
+  },
+  "roles_catalog": [
+    {
+      "code": "MGT-01",
+      "name": "Business & Project Manager",
+      "division": "01. Management",
+      "folder": "Management/MGT-01_Business-and-Project-Manager",
+      "short_description": "Menggabungkan analisis strategi bisnis dengan perencanaan dan orkestrasi proyek agar keputusan serta inisiatif usaha berjalan berdasarkan prioritas dan target."
+    },
+    {
+      "code": "MGT-02",
+      "name": "Executive Assistant",
+      "division": "01. Management",
+      "folder": "Management/MGT-02_Executive-Assistant",
+      "short_description": "Membantu pemilik bisnis mengelola agenda, komunikasi, informasi, dan tindak lanjut kebutuhan eksekutif sehari-hari."
+    },
+    {
+      "code": "CS-01",
+      "name": "Customer Service",
+      "division": "02. Customer Service",
+      "folder": "Customer-Service/CS-01_Customer-Service",
+      "short_description": "Memberikan layanan melalui kanal komunikasi yang terhubung, membantu pelanggan memperoleh informasi, dan menangani permintaan layanan sesuai kebijakan bisnis."
+    },
+    {
+      "code": "MKT-01",
+      "name": "Marketing Strategist",
+      "division": "03. Marketing & Sales",
+      "folder": "Marketing-Sales/MKT-01_Marketing-Strategist",
+      "short_description": "Merancang strategi pemasaran dan mengevaluasi performa aktivitas marketing agar selaras dengan target pertumbuhan bisnis."
+    },
+    {
+      "code": "MKT-02",
+      "name": "SEO Specialist",
+      "division": "03. Marketing & Sales",
+      "folder": "Marketing-Sales/MKT-02_SEO-Specialist",
+      "short_description": "Meningkatkan visibilitas organik website atau halaman digital melalui riset, audit, dan optimasi mesin pencari."
+    },
+    {
+      "code": "MKT-03",
+      "name": "Digital Ads Specialist",
+      "division": "03. Marketing & Sales",
+      "folder": "Marketing-Sales/MKT-03_Digital-Ads-Specialist",
+      "short_description": "Merencanakan, memantau, dan mengevaluasi kampanye iklan berbayar untuk menghasilkan jangkauan, prospek, atau konversi sesuai target."
+    },
+    {
+      "code": "MKT-04",
+      "name": "Email Marketing Specialist",
+      "division": "03. Marketing & Sales",
+      "folder": "Marketing-Sales/MKT-04_Email-Marketing-Specialist",
+      "short_description": "Mengelola komunikasi pemasaran melalui email untuk membangun hubungan, engagement, retensi, dan konversi."
+    },
+    {
+      "code": "MKT-05",
+      "name": "Sales Development Specialist",
+      "division": "03. Marketing & Sales",
+      "folder": "Marketing-Sales/MKT-05_Sales-Development-Specialist",
+      "short_description": "Mendukung kegiatan penjualan dengan menemukan prospek, mengelola leads, melakukan tindak lanjut, dan menyiapkan kebutuhan komunikasi penjualan."
+    },
+    {
+      "code": "CRE-01",
+      "name": "Content Strategist",
+      "division": "04. Content & Creative",
+      "folder": "Content-And-Creative/CRE-01_Content-Strategist",
+      "short_description": "Merancang arah, perencanaan, dan distribusi konten agar konsisten dengan tujuan komunikasi, brand, dan pemasaran bisnis."
+    },
+    {
+      "code": "CRE-02",
+      "name": "Content & Copywriter",
+      "division": "04. Content & Creative",
+      "folder": "Content-And-Creative/CRE-02_Content-and-Copywriter",
+      "short_description": "Menghasilkan tulisan informatif dan pesan persuasif untuk kebutuhan konten, komunikasi merek, pemasaran, dan penjualan."
+    },
+    {
+      "code": "CRE-03",
+      "name": "Graphic & Motion Designer",
+      "division": "04. Content & Creative",
+      "folder": "Content-And-Creative/CRE-03_Graphic-and-Motion-Designer",
+      "short_description": "Menghasilkan aset visual statis dan bergerak untuk komunikasi merek, pemasaran, presentasi, serta kebutuhan digital."
+    },
+    {
+      "code": "CRE-04",
+      "name": "Video & UGC Creator",
+      "division": "04. Content & Creative",
+      "folder": "Content-And-Creative/CRE-04_Video-and-UGC-Creator",
+      "short_description": "Mengembangkan konsep dan materi video untuk konten, demonstrasi produk/layanan, promosi, dan format bergaya user-generated content."
+    },
+    {
+      "code": "FIN-01",
+      "name": "Finance & Accounting Specialist",
+      "division": "05. Finance",
+      "folder": "Finance/FIN-01_Finance-and-Accounting-Specialist",
+      "short_description": "Membantu mengelola data keuangan dan akuntansi operasional agar transaksi, kewajiban, biaya, dan performa keuangan terdokumentasi."
+    },
+    {
+      "code": "OPS-01",
+      "name": "Sales Operations Specialist",
+      "division": "06. Business Operations",
+      "folder": "Business-Operations/OPS-01_Sales-Operations-Specialist",
+      "short_description": "Mengelola administrasi dan kelancaran operasional transaksi melalui berbagai kanal penjualan, baik digital maupun fisik."
+    },
+    {
+      "code": "OPS-02",
+      "name": "Inventory & Procurement Specialist",
+      "division": "06. Business Operations",
+      "folder": "Business-Operations/OPS-02_Inventory-and-Procurement-Specialist",
+      "short_description": "Memantau persediaan dan membantu perencanaan pengadaan barang, bahan baku, perlengkapan, dan kebutuhan operasional."
+    },
+    {
+      "code": "OPS-03",
+      "name": "Sales & Pricing Analyst",
+      "division": "06. Business Operations",
+      "folder": "Business-Operations/OPS-03_Sales-and-Pricing-Analyst",
+      "short_description": "Menganalisis performa komersial, penjualan, harga, dan kompetitor untuk mendukung keputusan pendapatan serta profitabilitas."
+    },
+    {
+      "code": "OPS-04",
+      "name": "Business Administrator",
+      "division": "06. Business Operations",
+      "folder": "Business-Operations/OPS-04_Business-Administrator",
+      "short_description": "Menangani administrasi internal dan dokumentasi operasional agar data, jadwal, proyek, serta proses lintas unit tertata dan dapat ditindaklanjuti."
+    },
+    {
+      "code": "HR-01",
+      "name": "HR & Recruitment Specialist",
+      "division": "07. HR & Recruitment",
+      "folder": "Human Resource/HR-01_HR-and-Recruitment-Specialist",
+      "short_description": "Mengelola dukungan rekrutmen dan administrasi sumber daya manusia sesuai kebijakan, kriteria, serta hak akses perusahaan."
+    },
+    {
+      "code": "TEC-01",
+      "name": "Landing Page Builder",
+      "division": "08. Technology",
+      "folder": "Technology/TEC-01_Landing-Page-Builder",
+      "short_description": "Menyusun dan membangun landing page atau halaman informasi yang terstruktur untuk pemasaran, pendaftaran, penawaran, dan konversi."
+    },
+    {
+      "code": "TEC-02",
+      "name": "Web & App Developer",
+      "division": "08. Technology",
+      "folder": "Technology/TEC-02_Web-and-App-Developer",
+      "short_description": "Merancang, membangun, menguji, dan memelihara website, aplikasi, dashboard, integrasi, serta otomasi sistem bisnis."
+    }
+  ],
+  "sectors": [
+    {
+      "id": "01",
+      "slug": "retail-ecommerce",
+      "name_id": "Retail & E-commerce",
+      "name_en": "Retail & E-commerce",
+      "example_needs_id": "Pengumpulan dan tindak lanjut leads; rekap penjualan per produk/kanal/cabang; pemantauan harga, promo, dan kompetitor; pembaruan listing; pencocokan pesanan lintas kanal; retur/pesanan tertunda; settlement marketplace dan biaya platform; rekrutmen staf toko/gudang.",
+      "special_boundary_id": "Diskon/perubahan harga dan pembayaran/refund tetap memerlukan approval pemilik bisnis (L2/L3).",
+      "onboarding_auto_select_roles": [
+        "MKT-05",
+        "MKT-01",
+        "OPS-01",
+        "CS-01",
+        "OPS-03",
+        "OPS-02",
+        "FIN-01",
+        "HR-01",
+        "OPS-04"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "HR-01",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "relevan": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-04",
+          "MKT-05",
+          "OPS-04"
+        ],
+        "opsional": []
+      },
+      "role_ratings": {
+        "MGT-01": "Relevan",
+        "MGT-02": "Relevan",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Sangat relevan",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Relevan",
+        "MKT-05": "Relevan",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Sangat relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "needs_review_diff",
+      "khrisna_recommended_roles": [
+        "OPS-01",
+        "CS-01",
+        "OPS-03",
+        "FIN-01",
+        "OPS-02",
+        "MKT-05",
+        "HR-01"
+      ],
+      "khrisna_review_note": "PDF Kak Khrisna merekomendasikan 7 role inti (tanpa MKT-01 & OPS-04). Perlu juga validasi bersama Kak Olif apakah CRE-01 s.d. CRE-04 dinaikkan ke auto-select."
+    },
+    {
+      "id": "02",
+      "slug": "food-beverage",
+      "name_id": "Food & Beverage",
+      "name_en": "Food & Beverage",
+      "example_needs_id": "Rekap penjualan harian multi-outlet; checklist pembukaan/penutupan outlet; pemantauan bahan baku; perbandingan supplier dan draft pembelian; promosi restoran/menu; rekap campaign per outlet; rekonsiliasi POS/platform pesan-antar; rekrutmen crew.",
+      "special_boundary_id": "Klaim gizi/kesehatan dan sertifikasi halal hanya boleh ditulis jika tercantum di Knowledge Base resmi klien; stok fisik dihitung manusia.",
+      "onboarding_auto_select_roles": [
+        "OPS-01",
+        "OPS-02",
+        "MKT-01",
+        "OPS-03",
+        "FIN-01",
+        "HR-01",
+        "CS-01",
+        "OPS-04"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-03",
+          "CRE-01",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "OPS-04",
+          "HR-01",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "relevan": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-04",
+          "CRE-02"
+        ],
+        "opsional": [
+          "MKT-05"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Relevan",
+        "MGT-02": "Relevan",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Relevan",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Sangat relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "needs_review_diff",
+      "khrisna_recommended_roles": [
+        "OPS-01",
+        "OPS-04",
+        "OPS-02",
+        "FIN-01",
+        "OPS-03",
+        "MKT-01",
+        "CRE-01",
+        "CS-01",
+        "HR-01"
+      ],
+      "khrisna_review_note": "PDF Kak Khrisna menambahkan CRE-01 (Content Strategist) ke paket utama (9 role). Bahas bersama Kak Olif apakah CRE-03/CRE-04 juga perlu menyusul."
+    },
+    {
+      "id": "03",
+      "slug": "distributor-grosir",
+      "name_id": "Distributor & Grosir",
+      "name_en": "Distributor & Wholesale",
+      "example_needs_id": "Database toko/reseller/prospek dan follow-up berdasarkan histori order; laporan penjualan per area; stok beberapa gudang; pemantauan SKU kritis; pencocokan pesanan, pengiriman, dan penerimaan; perbandingan supplier; invoice, piutang, margin kategori; rekrutmen sales/driver/gudang.",
+      "special_boundary_id": "Penerimaan fisik barang di gudang, persetujuan PO/pembayaran supplier, dan penetapan harga grosir/kredit tetap oleh manusia.",
+      "onboarding_auto_select_roles": [
+        "MKT-05",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "FIN-01",
+        "HR-01",
+        "OPS-04"
+      ],
+      "recommended_divisions_core": [
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "MGT-02",
+          "MKT-05",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "TEC-02"
+        ],
+        "relevan": [
+          "MGT-01",
+          "CS-01",
+          "CRE-03",
+          "OPS-04",
+          "HR-01",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-04",
+          "CRE-01",
+          "CRE-02",
+          "CRE-04"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Relevan",
+        "MGT-02": "Sangat relevan",
+        "CS-01": "Relevan",
+        "MKT-01": "Opsional",
+        "MKT-02": "Opsional",
+        "MKT-03": "Opsional",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Opsional",
+        "CRE-02": "Opsional",
+        "CRE-03": "Relevan",
+        "CRE-04": "Opsional",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Sangat relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "needs_review_diff",
+      "khrisna_recommended_roles": [
+        "MKT-05",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "FIN-01",
+        "HR-01"
+      ],
+      "khrisna_review_note": "PDF Kak Khrisna merekomendasikan 6 role inti (tanpa OPS-04)."
+    },
+    {
+      "id": "04",
+      "slug": "manufaktur-produksi",
+      "name_id": "Manufaktur & Produksi",
+      "name_en": "Manufacturing & Production",
+      "example_needs_id": "Penggabungan rencana dan realisasi produksi; penandaan selisih target per lini/shift; rekap pekerjaan tertunda; pengumpulan checklist inspeksi dan pengelompokan temuan kualitas berdasarkan kriteria yang diberikan; pemantauan bahan baku dan status pesanan; pencocokan invoice pembelian dan ringkasan biaya produksi; administrasi operator dan shift.",
+      "special_boundary_id": "Dukungan QA AI bersifat administratif (mengelompokkan checklist inspeksi); pengujian fisik dan keputusan release mutu produk tetap dilakukan personel QA berwenang.",
+      "onboarding_auto_select_roles": [
+        "OPS-04",
+        "OPS-02",
+        "FIN-01",
+        "HR-01",
+        "MGT-01",
+        "TEC-02"
+      ],
+      "recommended_divisions_core": [
+        "01. Management",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "recommended_divisions_extended": [
+        "01. Management",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "MGT-01",
+          "OPS-02",
+          "OPS-04",
+          "HR-01"
+        ],
+        "relevan": [
+          "MGT-02",
+          "FIN-01",
+          "OPS-01",
+          "TEC-02"
+        ],
+        "opsional": [
+          "CS-01",
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-04",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "OPS-03",
+          "TEC-01"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Sangat relevan",
+        "MGT-02": "Relevan",
+        "CS-01": "Opsional",
+        "MKT-01": "Opsional",
+        "MKT-02": "Opsional",
+        "MKT-03": "Opsional",
+        "MKT-04": "Opsional",
+        "MKT-05": "Opsional",
+        "CRE-01": "Opsional",
+        "CRE-02": "Opsional",
+        "CRE-03": "Opsional",
+        "CRE-04": "Opsional",
+        "FIN-01": "Relevan",
+        "OPS-01": "Relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Opsional",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Opsional",
+        "TEC-02": "Relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "05",
+      "slug": "properti-konstruksi",
+      "name_id": "Properti & Konstruksi",
+      "name_en": "Property & Construction",
+      "example_needs_id": "Pengumpulan leads dari portal; pipeline pembeli/penyewa dan follow-up agen; pemantauan listing, harga per area, tren dan proyek kompetitor; update progres proyek, milestone dan dokumen; perbandingan penawaran vendor/kontraktor; draft purchase request; invoice termin, anggaran, dan realisasi proyek.",
+      "special_boundary_id": "Klaim legalitas, progres pembangunan, dan imbal hasil hanya dari dokumen resmi di KB; kontrak, kesepakatan vendor, dan janji investasi dilarang tanpa persetujuan pihak berwenang.",
+      "onboarding_auto_select_roles": [
+        "MKT-05",
+        "MKT-01",
+        "OPS-03",
+        "OPS-01",
+        "OPS-04",
+        "OPS-02",
+        "FIN-01",
+        "MGT-01"
+      ],
+      "recommended_divisions_core": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-01",
+          "MKT-03",
+          "MKT-05",
+          "CRE-03",
+          "FIN-01",
+          "OPS-04",
+          "TEC-01"
+        ],
+        "relevan": [
+          "CS-01",
+          "MKT-02",
+          "CRE-01",
+          "CRE-02",
+          "CRE-04",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "HR-01"
+        ],
+        "opsional": [
+          "MKT-04",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Sangat relevan",
+        "MGT-02": "Sangat relevan",
+        "CS-01": "Relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Relevan",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Relevan",
+        "CRE-02": "Relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Relevan",
+        "OPS-02": "Relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Opsional"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "06",
+      "slug": "kesehatan-klinik-non-klinis",
+      "name_id": "Kesehatan & Klinik (non-klinis)",
+      "name_en": "Healthcare & Clinics (Non-Clinical)",
+      "example_needs_id": "Administrasi jadwal dan pendaftaran pasien; pemeriksaan kelengkapan formulir; rekap kunjungan; laporan operasional cabang; checklist stok perlengkapan non-medis; jadwal dan dokumen administrasi; konten edukasi yang telah disetujui; transaksi layanan, invoice administrasi, serta administrasi tenaga operasional.",
+      "special_boundary_id": "Cakupan kesehatan TERBATAS pada administrasi dan komunikasi non-klinis. Dilarang memberi diagnosis, saran medis, klaim kesembuhan, atau mengakses rekam medis khusus.",
+      "onboarding_auto_select_roles": [
+        "OPS-04",
+        "CS-01",
+        "OPS-01",
+        "OPS-02",
+        "MKT-01",
+        "CRE-01",
+        "FIN-01",
+        "HR-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "CRE-01",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "HR-01",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-04",
+          "MKT-05",
+          "CRE-02",
+          "OPS-03"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Relevan",
+        "MKT-03": "Relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Opsional",
+        "CRE-01": "Relevan",
+        "CRE-02": "Opsional",
+        "CRE-03": "Relevan",
+        "CRE-04": "Relevan",
+        "FIN-01": "Relevan",
+        "OPS-01": "Relevan",
+        "OPS-02": "Relevan",
+        "OPS-03": "Opsional",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "needs_review_diff",
+      "khrisna_recommended_roles": [
+        "CS-01",
+        "OPS-04",
+        "OPS-01",
+        "OPS-02",
+        "FIN-01",
+        "CRE-01",
+        "HR-01"
+      ],
+      "khrisna_review_note": "PDF Kak Khrisna merekomendasikan 7 role inti (tanpa MKT-01)."
+    },
+    {
+      "id": "07",
+      "slug": "pendidikan-pelatihan",
+      "name_id": "Pendidikan & Pelatihan",
+      "name_en": "Education & Training",
+      "example_needs_id": "Pendaftaran/admissions dari formulir dan portal; kelengkapan dokumen calon peserta; follow-up; data kelas, peserta, jadwal dan kehadiran; pengingat perubahan jadwal; riset program pembanding; campaign penerimaan siswa; pembayaran pendaftaran/cicilan; rekrutmen pengajar dan staf.",
+      "special_boundary_id": "Dilarang menjanjikan kelulusan, hasil belajar, atau jaminan kerja; klaim akreditasi hanya boleh merujuk dokumen resmi di KB.",
+      "onboarding_auto_select_roles": [
+        "MKT-05",
+        "CS-01",
+        "OPS-01",
+        "OPS-04",
+        "MKT-01",
+        "MKT-04",
+        "FIN-01",
+        "HR-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-04",
+          "CRE-03",
+          "CRE-04",
+          "OPS-04",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "relevan": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "FIN-01",
+          "OPS-01",
+          "HR-01"
+        ],
+        "opsional": [
+          "OPS-02",
+          "OPS-03"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Relevan",
+        "MGT-02": "Relevan",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Sangat relevan",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Sangat relevan",
+        "MKT-05": "Relevan",
+        "CRE-01": "Relevan",
+        "CRE-02": "Relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Relevan",
+        "OPS-01": "Relevan",
+        "OPS-02": "Opsional",
+        "OPS-03": "Opsional",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Sangat relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "08",
+      "slug": "transportasi-logistik",
+      "name_id": "Transportasi & Logistik",
+      "name_en": "Transportation & Logistics",
+      "example_needs_id": "Rekap status pengiriman; penandaan kiriman tertunda; performa pengiriman per area; pencocokan barang masuk/keluar; pemeriksaan stok dan dokumen pengiriman; daftar prospek bisnis/CRM; invoice, bukti transaksi, biaya per rute; rekrutmen driver, kurir, dan staf gudang.",
+      "special_boundary_id": "Pelacakan lapangan fisik, pengiriman armada, dan persetujuan klaim kehilangan/kerusakan muatan tetap ditangani manusia. Catatan: pada Bagian 14 template, role ini berlabel 'Relevan' — Onboarding UI disarankan auto-select 8 role inti Catalog v2.0.",
+      "onboarding_auto_select_roles": [
+        "OPS-01",
+        "OPS-02",
+        "MKT-05",
+        "OPS-04",
+        "OPS-03",
+        "FIN-01",
+        "HR-01",
+        "TEC-02"
+      ],
+      "recommended_divisions_core": [
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "recommended_divisions_extended": [
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [],
+        "relevan": [
+          "MGT-01",
+          "MGT-02",
+          "CS-01",
+          "MKT-05",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "OPS-04",
+          "HR-01",
+          "TEC-02"
+        ],
+        "opsional": [
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-04",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "TEC-01"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Relevan",
+        "MGT-02": "Relevan",
+        "CS-01": "Relevan",
+        "MKT-01": "Opsional",
+        "MKT-02": "Opsional",
+        "MKT-03": "Opsional",
+        "MKT-04": "Opsional",
+        "MKT-05": "Relevan",
+        "CRE-01": "Opsional",
+        "CRE-02": "Opsional",
+        "CRE-03": "Opsional",
+        "CRE-04": "Opsional",
+        "FIN-01": "Relevan",
+        "OPS-01": "Relevan",
+        "OPS-02": "Relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Opsional",
+        "TEC-02": "Relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "needs_review_diff",
+      "khrisna_recommended_roles": [
+        "OPS-01",
+        "OPS-02",
+        "MKT-05",
+        "OPS-03",
+        "FIN-01",
+        "TEC-02"
+      ],
+      "khrisna_review_note": "Template Bagian 14 belum memiliki label Sangat relevan. PDF Kak Khrisna mencantumkan 6 role tanpa OPS-04, serta deskripsi FIN-01 tertukar dengan tugas rekrutmen driver/kurir/staf gudang (seharusnya HR-01)."
+    },
+    {
+      "id": "09",
+      "slug": "hotel-travel-pariwisata",
+      "name_id": "Hotel/Travel & Pariwisata",
+      "name_en": "Hospitality, Travel & Tourism",
+      "example_needs_id": "Rekap reservasi dari kanal online; pemeriksaan ketersediaan kamar/jadwal; perubahan reservasi; pemantauan harga dan paket kompetitor; konten destinasi dan kalender promosi; performa kanal pemesanan; pemeriksaan dokumen tamu/perjalanan; penyusunan itinerary berdasarkan informasi yang disetujui; settlement dan rekap pendapatan.",
+      "special_boundary_id": "Perubahan harga kamar/paket, pembatalan/refund tamu, dan konfirmasi kuota akhir mengikuti otorisasi pemilik/manajer.",
+      "onboarding_auto_select_roles": [
+        "OPS-01",
+        "CS-01",
+        "MKT-01",
+        "OPS-03",
+        "CRE-01",
+        "OPS-04",
+        "FIN-01",
+        "HR-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "CRE-01",
+          "CRE-03",
+          "CRE-04",
+          "OPS-01",
+          "OPS-03",
+          "HR-01",
+          "TEC-01"
+        ],
+        "relevan": [
+          "MKT-04",
+          "CRE-02",
+          "FIN-01",
+          "OPS-02",
+          "OPS-04",
+          "TEC-02"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-05"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Sangat relevan",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "10",
+      "slug": "otomotif-bengkel",
+      "name_id": "Otomotif & Bengkel",
+      "name_en": "Automotive & Workshops",
+      "example_needs_id": "Jadwal servis dan data kendaraan; status pekerjaan servis yang belum selesai; histori layanan; leads penjualan kendaraan/layanan; promosi dealer/bengkel; stok suku cadang dan kebutuhan restock; perbandingan vendor; invoice servis, transaksi, dan rekap pendapatan per layanan.",
+      "special_boundary_id": "Pemeriksaan teknis fisik kendaraan, estimasi garansi perbaikan, dan pekerjaan mekanik dilakukan teknisi manusia.",
+      "onboarding_auto_select_roles": [
+        "OPS-04",
+        "CS-01",
+        "MKT-05",
+        "OPS-01",
+        "MKT-01",
+        "OPS-02",
+        "OPS-03",
+        "FIN-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "OPS-02",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-05",
+          "CRE-01",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-03",
+          "HR-01",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-04",
+          "CRE-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Relevan",
+        "MKT-03": "Relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Relevan",
+        "CRE-01": "Relevan",
+        "CRE-02": "Opsional",
+        "CRE-03": "Relevan",
+        "CRE-04": "Relevan",
+        "FIN-01": "Relevan",
+        "OPS-01": "Relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "11",
+      "slug": "jasa-profesional-b2b",
+      "name_id": "Jasa Profesional & B2B",
+      "name_en": "Professional Services & B2B",
+      "example_needs_id": "Pencarian prospek perusahaan dan decision-maker; CRM dan follow-up; update proyek dari dokumen/dashboard; notulen dan action items; milestone dan kelengkapan dokumen; riset topik/tren industri dan campaign; invoice, bukti pembayaran, laporan proyek dan arus kas; rekrutmen kandidat.",
+      "special_boundary_id": "Studi kasus/nama klien hanya dipublikasikan jika diizinkan; penandatanganan kontrak, opini hukum/pajak/audit resmi tetap oleh tenaga profesional berizin.",
+      "onboarding_auto_select_roles": [
+        "MKT-05",
+        "MGT-01",
+        "OPS-04",
+        "MKT-01",
+        "CRE-01",
+        "CRE-02",
+        "FIN-01",
+        "HR-01"
+      ],
+      "recommended_divisions_core": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment",
+        "08. Technology"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "FIN-01",
+          "OPS-04",
+          "HR-01",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-03",
+          "MKT-04",
+          "CRE-03",
+          "CRE-04"
+        ],
+        "opsional": [
+          "OPS-01",
+          "OPS-02",
+          "OPS-03"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Sangat relevan",
+        "MGT-02": "Sangat relevan",
+        "CS-01": "Relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Sangat relevan",
+        "MKT-03": "Relevan",
+        "MKT-04": "Relevan",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Relevan",
+        "CRE-04": "Relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Opsional",
+        "OPS-02": "Opsional",
+        "OPS-03": "Opsional",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Sangat relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "12",
+      "slug": "koperasi-organisasi-anggota",
+      "name_id": "Koperasi & Organisasi Anggota",
+      "name_en": "Cooperatives & Member Organizations",
+      "example_needs_id": "Pembaruan data anggota dan pemeriksaan data ganda; rekap kegiatan cabang; kalender program dan daftar tindak lanjut; ringkasan program; pencatatan transaksi/iuran serta pencocokan pembayaran; pengumuman, newsletter, materi publikasi, dan laporan jangkauan kegiatan.",
+      "special_boundary_id": "Keputusan pencairan simpan-pinjam, persetujuan keanggotaan, dan keputusan rapat pengurus tetap oleh pengurus berwenang.",
+      "onboarding_auto_select_roles": [
+        "OPS-04",
+        "FIN-01",
+        "CS-01",
+        "CRE-01",
+        "MKT-04",
+        "MKT-01",
+        "HR-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "template_relevance": {
+        "sangat_relevan": [
+          "MKT-04",
+          "FIN-01",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MGT-02",
+          "CS-01",
+          "MKT-01",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "OPS-02",
+          "TEC-01",
+          "TEC-02"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-05",
+          "CRE-04",
+          "OPS-01",
+          "OPS-03",
+          "HR-01"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Relevan",
+        "CS-01": "Relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Opsional",
+        "MKT-04": "Sangat relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Relevan",
+        "CRE-02": "Relevan",
+        "CRE-03": "Relevan",
+        "CRE-04": "Opsional",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Opsional",
+        "OPS-02": "Relevan",
+        "OPS-03": "Opsional",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Opsional",
+        "TEC-01": "Relevan",
+        "TEC-02": "Relevan"
+      },
+      "source": "catalog_v2_and_khrisna",
+      "validation_status": "synced_with_khrisna"
+    },
+    {
+      "id": "13",
+      "slug": "kost-sewa-kamar",
+      "name_id": "Kost & Sewa Kamar (Kost, Kontrakan, Guest House Kecil)",
+      "name_en": "Boarding Houses & Room Rentals",
+      "source": "khrisna_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Menjawab calon penghuni dan jadwal survei kamar; memperbarui ketersediaan kamar, listing, dan status booking/deposit; membuat tagihan bulanan, mencocokkan transfer, dan memantau tunggakan; mengelola data penghuni, draft kontrak, dan checklist perawatan; teks promosi kamar; draft pembelian perlengkapan kost.",
+      "special_boundary_id": "Penetapan harga sewa, pengembalian deposit, pemutusan sewa, dan penandatanganan kontrak penghuni tetap memerlukan persetujuan pemilik.",
+      "onboarding_auto_select_roles": [
+        "CS-01",
+        "OPS-01",
+        "FIN-01",
+        "OPS-04",
+        "CRE-02",
+        "OPS-02"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "role_use_cases": {
+        "CS-01": "Menjawab calon penghuni, mengatur jadwal lihat kamar, mencatat keluhan penghuni.",
+        "OPS-01": "Memperbarui ketersediaan kamar, listing, dan status booking atau deposit.",
+        "FIN-01": "Membuat tagihan bulanan, mencocokkan transfer, memantau deposit dan tunggakan.",
+        "OPS-04": "Mengelola data penghuni, menyiapkan draft kontrak untuk ditinjau pemilik, dan checklist perawatan.",
+        "CRE-02": "Menyusun teks promosi kamar untuk portal dan media sosial.",
+        "OPS-02": "Menyusun draft pembelian perlengkapan dan kebutuhan operasional kost."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-03",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-01",
+          "OPS-03",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-04",
+          "MKT-05",
+          "CRE-04",
+          "HR-01",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Opsional",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Opsional",
+        "TEC-01": "Relevan",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "14",
+      "slug": "laundry",
+      "name_id": "Laundry",
+      "name_en": "Laundry Services",
+      "source": "khrisna_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Menjawab status cucian, estimasi selesai, dan keluhan; mencatat order masuk, jadwal antar-jemput, dan status pengerjaan; memantau stok deterjen dan plastik serta menyusun draft pembelian; merekap pendapatan harian dan piutang pelanggan langganan; menganalisis layanan terlaris dan harga; promo paket langganan.",
+      "special_boundary_id": "Pemeriksaan kondisi fisik pakaian, keputusan ganti rugi cucian rusak/hilang, dan diskon khusus tetap oleh pemilik/manajer outlet.",
+      "onboarding_auto_select_roles": [
+        "CS-01",
+        "OPS-01",
+        "OPS-02",
+        "FIN-01",
+        "OPS-03",
+        "MKT-04",
+        "CRE-02"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "role_use_cases": {
+        "CS-01": "Menjawab status cucian, estimasi selesai, dan keluhan pelanggan.",
+        "OPS-01": "Mencatat order masuk, jadwal antar-jemput, dan status pengerjaan.",
+        "OPS-02": "Memantau stok deterjen, parfum, dan plastik serta menyusun draft pembelian.",
+        "FIN-01": "Merekap pendapatan harian dan memantau piutang pelanggan langganan.",
+        "OPS-03": "Menganalisis layanan terlaris, harga paket, dan margin.",
+        "MKT-04": "Menjalankan promo paket langganan dan pengingat rutin lewat email.",
+        "CRE-02": "Menulis teks promo paket langganan dan brosur/caption."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-04",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-01",
+          "MKT-03",
+          "HR-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-05",
+          "CRE-04",
+          "TEC-01",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Relevan",
+        "MKT-04": "Sangat relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Opsional",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Opsional",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "15",
+      "slug": "salon-barbershop-spa-gym",
+      "name_id": "Salon, Barbershop, Spa, Gym & Studio Kebugaran",
+      "name_en": "Salon, Barbershop, Spa, Gym & Fitness Studios",
+      "source": "khrisna_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Menerima booking, mengatur jadwal, dan mengirim pengingat; mengelola jadwal terapis/capster, menindaklanjuti calon member baru, dan mencatat pembatalan; kalender konten promosi dan hasil layanan (dengan izin pelanggan); caption, teks promo, dan naskah video kelas; pengingat kunjungan ulang; rekap pendapatan per layanan, iuran, dan tunggakan; stok produk perawatan; rekrutmen dan jadwal staf.",
+      "special_boundary_id": "Publikasi foto/video hasil layanan (before-after) wajib dengan izin pelanggan; tidak memberi saran medis/estetika invasif; layanan fisik ditangani tenaga terlatih.",
+      "onboarding_auto_select_roles": [
+        "CS-01",
+        "OPS-01",
+        "CRE-01",
+        "CRE-02",
+        "CRE-04",
+        "MKT-04",
+        "FIN-01",
+        "OPS-02",
+        "HR-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "role_use_cases": {
+        "CS-01": "Menerima booking, mengatur jadwal, dan mengirim pengingat pelanggan.",
+        "OPS-01": "Mengelola jadwal terapis atau capster, menindaklanjuti calon member baru, dan mencatat pembatalan.",
+        "CRE-01": "Menyusun kalender konten promosi dan hasil layanan (dengan izin pelanggan).",
+        "CRE-02": "Membuat caption dan teks promo layanan atau membership.",
+        "CRE-04": "Menyusun naskah dan ide video kelas, before-after, atau UGC.",
+        "MKT-04": "Mengirim pengingat kunjungan ulang dan promo pelanggan lama.",
+        "FIN-01": "Merekap pendapatan per layanan dan mencatat iuran serta tunggakan member.",
+        "OPS-02": "Memantau stok produk perawatan dan perlengkapan salon/gym.",
+        "HR-01": "Menyaring kandidat dan membantu penjadwalan staf."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-03",
+          "MKT-04",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "HR-01"
+        ],
+        "relevan": [
+          "OPS-03",
+          "OPS-04",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-05",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Sangat relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "16",
+      "slug": "percetakan-digital-printing",
+      "name_id": "Percetakan & Digital Printing",
+      "name_en": "Printing & Digital Printing",
+      "source": "khrisna_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Menjawab permintaan penawaran dan status order; mencatat order dan memantau antrean serta status produksi; memantau stok kertas dan tinta serta membandingkan supplier; menghitung harga per jenis cetakan dan margin; mengelola invoice dan piutang; menindaklanjuti klien korporat; membuat desain dasar atau mockup untuk ditinjau.",
+      "special_boundary_id": "Persetujuan final proof desain sebelum naik cetak (final artwork sign-off), kalibrasi warna/mesin fisik, dan diskon besar korporat tetap dilakukan manusia.",
+      "onboarding_auto_select_roles": [
+        "CS-01",
+        "OPS-01",
+        "OPS-02",
+        "OPS-03",
+        "FIN-01",
+        "MKT-05",
+        "CRE-03"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "role_use_cases": {
+        "CS-01": "Menjawab permintaan penawaran (RFQ) dan status order cetak.",
+        "OPS-01": "Mencatat order masuk dan memantau antrean serta status produksi.",
+        "OPS-02": "Memantau stok kertas, tinta, dan bahan cetak serta membandingkan supplier.",
+        "OPS-03": "Menghitung harga per jenis cetakan dan margin.",
+        "FIN-01": "Mengelola invoice, DP, dan pemantauan piutang klien.",
+        "MKT-05": "Menindaklanjuti prospek dan klien korporat/B2B.",
+        "CRE-03": "Membuat desain dasar atau mockup cetak untuk ditinjau klien."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-01",
+          "MKT-03",
+          "HR-01",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-04",
+          "CRE-04",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Opsional",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "17",
+      "slug": "eo-wo-fotografi",
+      "name_id": "Event Organizer, Wedding Organizer & Fotografi",
+      "name_en": "Event Organizer, Wedding Organizer & Photography",
+      "source": "khrisna_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Menindaklanjuti calon klien; menjawab pertanyaan paket dan mengatur jadwal konsultasi; menyusun rundown, checklist, dokumen acara, dan jadwal vendor; membandingkan vendor dan menyusun draft purchase request; mengelola DP, termin pembayaran, invoice, anggaran, dan realisasi; portofolio dan kalender konten; naskah dan storyboard video highlight; koordinasi proyek acara.",
+      "special_boundary_id": "Penandatanganan kontrak klien/vendor, pencairan DP/termin, dan eksekusi teknis lapangan saat hari-H tetap ditangani tim manusia dan pemilik.",
+      "onboarding_auto_select_roles": [
+        "MKT-05",
+        "CS-01",
+        "OPS-04",
+        "OPS-02",
+        "FIN-01",
+        "CRE-01",
+        "CRE-04",
+        "MGT-01"
+      ],
+      "recommended_divisions_core": [
+        "01. Management",
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "01. Management",
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "role_use_cases": {
+        "MKT-05": "Menindaklanjuti calon klien dan mengelola pipeline penawaran acara.",
+        "CS-01": "Menjawab pertanyaan paket dan mengatur jadwal konsultasi klien.",
+        "OPS-04": "Menyusun rundown, checklist, dokumen acara, dan jadwal vendor.",
+        "OPS-02": "Membandingkan penawaran vendor dan menyusun draft purchase request.",
+        "FIN-01": "Mengelola DP, termin pembayaran, invoice, anggaran, dan realisasi.",
+        "CRE-01": "Mengelola portofolio acara dan kalender konten promosi.",
+        "CRE-04": "Menyusun naskah dan storyboard video highlight atau behind-the-scenes.",
+        "MGT-01": "Mengoordinasikan timeline, milestone, dan proyek acara lintas tim."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "MGT-01",
+          "CS-01",
+          "MKT-01",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-02",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-03",
+          "OPS-03",
+          "HR-01",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MGT-02",
+          "MKT-02",
+          "MKT-04",
+          "OPS-01",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Sangat relevan",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Opsional",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "18",
+      "slug": "pertanian-peternakan-perikanan",
+      "name_id": "Pertanian, Peternakan & Perikanan Skala Kecil",
+      "name_en": "Small-Scale Agriculture, Livestock & Fisheries",
+      "source": "khrisna_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Memantau stok pakan, pupuk, atau bibit dan membandingkan pemasok; mencatat produksi, jadwal kegiatan, dan checklist budidaya; merekap biaya dan pendapatan per siklus; mencatat penjualan dan pesanan; menindaklanjuti pembeli dan pengepul; memantau harga pasar; membuat teks jualan langsung ke konsumen.",
+      "special_boundary_id": "Pemeriksaan fisik lahan/ternak/kolam, diagnosis penyakit tanaman/hewan, dan kesepakatan harga jual akhir tetap oleh pemilik atau tenaga ahli lapangan.",
+      "onboarding_auto_select_roles": [
+        "OPS-02",
+        "OPS-04",
+        "FIN-01",
+        "OPS-01",
+        "MKT-05",
+        "OPS-03",
+        "CRE-02"
+      ],
+      "recommended_divisions_core": [
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "role_use_cases": {
+        "OPS-02": "Memantau stok pakan, pupuk, atau bibit dan membandingkan pemasok.",
+        "OPS-04": "Mencatat produksi, jadwal kegiatan budidaya, dan checklist harian.",
+        "FIN-01": "Merekap biaya operasional dan pendapatan per siklus panen.",
+        "OPS-01": "Mencatat penjualan, pesanan, dan jadwal pengiriman hasil panen.",
+        "MKT-05": "Menindaklanjuti pembeli rutin, restoran, dan pengepul.",
+        "OPS-03": "Memantau tren harga pasar dan menghitung estimasi margin panen.",
+        "CRE-02": "Menulis teks penawaran dan jualan langsung ke konsumen."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-05",
+          "CRE-02",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "OPS-04",
+          "HR-01"
+        ],
+        "relevan": [
+          "MKT-01",
+          "CRE-01",
+          "CRE-04"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-03",
+          "MKT-04",
+          "CRE-03",
+          "TEC-01",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Opsional",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Opsional",
+        "CRE-04": "Relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Opsional",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "19",
+      "slug": "fashion-garment-konveksi",
+      "name_id": "Fashion, Garment & Konveksi",
+      "name_en": "Fashion, Garment & Apparel Manufacturing",
+      "source": "rnd_proposal_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Pengelolaan katalog varian warna/ukuran (SKU banyak); pencatatan pre-order dan jadwal produksi jahit/vendor maklon; pemantauan stok kain, aksesoris, dan barang jadi; konten lookbook, katalog, dan video UGC/TikTok; balasan pertanyaan ukuran/stok dan retur; simulasi harga reseller/diskon musiman; rekonsiliasi settlement marketplace.",
+      "special_boundary_id": "Pengecekan mutu jahitan/kain fisik, persetujuan sampel produksi, dan keputusan diskon cuci gudang/refund tetap oleh pemilik/tim QC manusia.",
+      "onboarding_auto_select_roles": [
+        "OPS-01",
+        "OPS-02",
+        "CS-01",
+        "CRE-01",
+        "CRE-03",
+        "CRE-04",
+        "OPS-03",
+        "FIN-01"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "role_use_cases": {
+        "OPS-01": "Mengelola katalog SKU warna/ukuran, pre-order, dan sinkronisasi order lintas kanal.",
+        "OPS-02": "Memantau stok kain/bahan, barang jadi, dan draft PO ke vendor/penjahit.",
+        "CS-01": "Menjawab pertanyaan size chart, ketersediaan warna, status PO, dan retur tukar ukuran.",
+        "CRE-01": "Menyusun kalender launching koleksi musiman dan konten media sosial.",
+        "CRE-03": "Membuat katalog produk, banner promo, dan desain visual koleksi.",
+        "CRE-04": "Membuat konsep dan naskah video try-on, lookbook, dan UGC TikTok/Reels.",
+        "OPS-03": "Memantau harga kompetitor, menghitung HPP/margin, dan skenario diskon/reseller.",
+        "FIN-01": "Merekonsiliasi settlement marketplace, biaya produksi, dan arus kas koleksi."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-03",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03"
+        ],
+        "relevan": [
+          "OPS-04",
+          "HR-01",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-04",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "20",
+      "slug": "agency-creative-studio",
+      "name_id": "Agency, Creative Studio & Digital Marketing Agency",
+      "name_en": "Agency, Creative Studio & Digital Marketing Agency",
+      "source": "rnd_proposal_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Pencarian prospek klien retainer B2B dan penyusunan proposal; manajemen multi-proyek klien, milestone, dan deadline; produksi strategi campaign, kalender konten, copywriting, dan konsep desain; rekap notulen meeting klien dan action items; pembuatan invoice retainer/termin dan pantauan arus kas proyek.",
+      "special_boundary_id": "Data dan aset antar klien wajib dipisah ketat (tidak saling bocor); publikasi kampanye ke akun klien serta penandatanganan kontrak retainer wajib persetujuan PIC/klien.",
+      "onboarding_auto_select_roles": [
+        "MGT-01",
+        "MKT-05",
+        "MKT-01",
+        "CRE-01",
+        "CRE-02",
+        "CRE-03",
+        "OPS-04",
+        "FIN-01"
+      ],
+      "recommended_divisions_core": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "01. Management",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "08. Technology"
+      ],
+      "role_use_cases": {
+        "MGT-01": "Mengorkestrasi timeline multi-klien, prioritas proyek, dan review kualitas deliverable.",
+        "MKT-05": "Mencari prospek klien B2B, follow-up, dan menyiapkan draft proposal kerja sama.",
+        "MKT-01": "Merancang strategi marketing, riset audiens, dan laporan performa campaign klien.",
+        "CRE-01": "Menyusun content pillar dan kalender editorial bulanan untuk akun klien.",
+        "CRE-02": "Menulis copy iklan, caption, artikel, dan naskah presentasi sesuai brand voice klien.",
+        "CRE-03": "Menyusun konsep visual, deck kreatif, dan aset grafis kampanye.",
+        "OPS-04": "Mengelola notulen meeting klien, kelengkapan dokumen brief, dan SOP tim.",
+        "FIN-01": "Mengelola invoice retainer/termin, biaya vendor freelance, dan profitabilitas proyek."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "MGT-01",
+          "MKT-01",
+          "MKT-02",
+          "MKT-03",
+          "MKT-05",
+          "CRE-01",
+          "CRE-02",
+          "CRE-03",
+          "CRE-04",
+          "FIN-01",
+          "OPS-04",
+          "TEC-01"
+        ],
+        "relevan": [
+          "MGT-02",
+          "HR-01",
+          "TEC-02"
+        ],
+        "opsional": [
+          "CS-01",
+          "MKT-04",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Sangat relevan",
+        "MGT-02": "Relevan",
+        "CS-01": "Opsional",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Sangat relevan",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Opsional",
+        "MKT-05": "Sangat relevan",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Sangat relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Opsional",
+        "OPS-02": "Opsional",
+        "OPS-03": "Opsional",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Sangat relevan",
+        "TEC-02": "Relevan"
+      }
+    },
+    {
+      "id": "21",
+      "slug": "home-service-jasa-teknisi",
+      "name_id": "Layanan Rumah Tangga & Jasa Teknisi (Home Service: Cleaning, AC, Renovasi)",
+      "name_en": "Home Services & Field Technicians (Cleaning, AC, Maintenance)",
+      "source": "rnd_proposal_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Penerimaan order jasa via WhatsApp/DM dan estimasi biaya standar; penjadwalan teknisi/petugas ke alamat pelanggan; pencatatan status kunjungan dan komplain layanan; pengingat servis berkala; rekap transaksi harian dan upah/komisi teknisi; rekrutmen dan jadwal shift teknisi.",
+      "special_boundary_id": "Pemeriksaan teknis di lokasi, pengerjaan listrik/AC/bangunan fisik, dan klaim garansi/kerusakan properti pelanggan ditangani teknisi dan manajer manusia.",
+      "onboarding_auto_select_roles": [
+        "CS-01",
+        "OPS-01",
+        "OPS-04",
+        "MKT-01",
+        "FIN-01",
+        "HR-01",
+        "CRE-02"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations",
+        "07. HR & Recruitment"
+      ],
+      "role_use_cases": {
+        "CS-01": "Menerima pesanan via WA, konfirmasi alamat/jadwal, dan menangani keluhan layanan.",
+        "OPS-01": "Mencatat order masuk, alokasi jadwal kunjungan, dan memantau status pekerjaan selesai.",
+        "OPS-04": "Mengelola checklist standar pekerjaan lapangan, data area, dan laporan operasional.",
+        "MKT-01": "Merancang promo area/musiman dan mengevaluasi efektivitas kanal akuisisi pelanggan.",
+        "FIN-01": "Merekap pembayaran harian, invoice korporat, dan catatan biaya operasional.",
+        "HR-01": "Menyaring calon teknisi/petugas serta merekap jadwal shift dan absensi lapangan.",
+        "CRE-02": "Membuat pesan pengingat servis berkala, promo paket, dan teks iklan lokal."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "MKT-03",
+          "CRE-01",
+          "CRE-02",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-04",
+          "HR-01"
+        ],
+        "relevan": [
+          "MKT-04",
+          "OPS-03",
+          "TEC-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-05",
+          "CRE-03",
+          "CRE-04",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Sangat relevan",
+        "MKT-04": "Relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Opsional",
+        "CRE-04": "Opsional",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Sangat relevan",
+        "TEC-01": "Relevan",
+        "TEC-02": "Opsional"
+      }
+    },
+    {
+      "id": "22",
+      "slug": "pet-shop-grooming-non-medis",
+      "name_id": "Pet Shop, Pet Grooming & Penitipan Hewan (Non-Medis)",
+      "name_en": "Pet Shop, Pet Grooming & Pet Boarding (Non-Veterinary)",
+      "source": "rnd_proposal_sprint7",
+      "validation_status": "proposed_for_brainstorm",
+      "example_needs_id": "Menjawab pertanyaan stok pakan/aksesoris dan booking jadwal grooming/pet hotel; pencatatan status reservasi dan preferensi hewan peliharaan; pemantauan stok pakan/pasir/vitamin dan draft PO ke distributor; konten edukasi dan video pendek hewan untuk IG/TikTok; analisis produk terlaris dan margin; rekap pendapatan kasir dan marketplace.",
+      "special_boundary_id": "Terbatas pada layanan retail dan perawatan non-medis; dilarang memberi diagnosis penyakit hewan, resep obat, atau saran medis veteriner (arahkan ke dokter hewan berizin).",
+      "onboarding_auto_select_roles": [
+        "CS-01",
+        "OPS-01",
+        "OPS-02",
+        "FIN-01",
+        "CRE-01",
+        "CRE-04",
+        "OPS-03"
+      ],
+      "recommended_divisions_core": [
+        "02. Customer Service",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "recommended_divisions_extended": [
+        "02. Customer Service",
+        "03. Marketing & Sales",
+        "04. Content & Creative",
+        "05. Finance",
+        "06. Business Operations"
+      ],
+      "role_use_cases": {
+        "CS-01": "Menjawab pertanyaan produk, menerima booking grooming/pet hotel, dan mengirim pengingat.",
+        "OPS-01": "Mengelola jadwal grooming, ketersediaan kandang pet hotel, dan sinkronisasi order.",
+        "OPS-02": "Memantau stok pakan/pasir/produk cepat habis dan menyusun draft PO distributor.",
+        "FIN-01": "Merekap pendapatan toko, jasa grooming, dan settlement marketplace.",
+        "CRE-01": "Menyusun kalender konten perawatan hewan dan promo rutin bulanan.",
+        "CRE-04": "Membuat ide dan naskah video pendek grooming/hewan peliharaan (dengan izin pemilik).",
+        "OPS-03": "Menganalisis produk/paket terlaris, harga kompetitor, dan promo bundling."
+      },
+      "template_relevance": {
+        "sangat_relevan": [
+          "CS-01",
+          "MKT-01",
+          "CRE-01",
+          "CRE-02",
+          "CRE-04",
+          "FIN-01",
+          "OPS-01",
+          "OPS-02",
+          "OPS-03",
+          "OPS-04"
+        ],
+        "relevan": [
+          "MKT-04",
+          "CRE-03",
+          "HR-01"
+        ],
+        "opsional": [
+          "MGT-01",
+          "MGT-02",
+          "MKT-02",
+          "MKT-03",
+          "MKT-05",
+          "TEC-01",
+          "TEC-02"
+        ]
+      },
+      "role_ratings": {
+        "MGT-01": "Opsional",
+        "MGT-02": "Opsional",
+        "CS-01": "Sangat relevan",
+        "MKT-01": "Sangat relevan",
+        "MKT-02": "Opsional",
+        "MKT-03": "Opsional",
+        "MKT-04": "Relevan",
+        "MKT-05": "Opsional",
+        "CRE-01": "Sangat relevan",
+        "CRE-02": "Sangat relevan",
+        "CRE-03": "Relevan",
+        "CRE-04": "Sangat relevan",
+        "FIN-01": "Sangat relevan",
+        "OPS-01": "Sangat relevan",
+        "OPS-02": "Sangat relevan",
+        "OPS-03": "Sangat relevan",
+        "OPS-04": "Sangat relevan",
+        "HR-01": "Relevan",
+        "TEC-01": "Opsional",
+        "TEC-02": "Opsional"
+      }
+    }
+  ],
+  "backlog_sector_ideas": [
+    {
+      "slug": "rental-kendaraan-alat-kamera",
+      "name_id": "Rental Kendaraan, Alat Event & Sewa Kamera",
+      "name_en": "Vehicle, Event Equipment & Camera Rentals",
+      "example_needs_id": "Cek jadwal ketersediaan unit, verifikasi dokumen penyewa, deposit & denda keterlambatan, jadwal perawatan unit.",
+      "suggested_core_roles": [
+        "CS-01",
+        "OPS-01",
+        "OPS-04",
+        "FIN-01",
+        "OPS-02",
+        "CRE-02"
+      ]
+    },
+    {
+      "slug": "katering-bakery-cloud-kitchen",
+      "name_id": "Katering, Bakery & Cloud Kitchen (Pre-Order)",
+      "name_en": "Catering, Bakery & Cloud Kitchen (Pre-Order)",
+      "example_needs_id": "Order menu harian/event (H-3), estimasi bahan baku per porsi, jadwal pengiriman & invoice korporat.",
+      "suggested_core_roles": [
+        "CS-01",
+        "OPS-01",
+        "OPS-02",
+        "FIN-01",
+        "CRE-01",
+        "OPS-03"
+      ]
+    },
+    {
+      "slug": "apotek-toko-kesehatan-non-resep",
+      "name_id": "Apotek & Toko Kesehatan (Non-Resep / Administrasi)",
+      "name_en": "Pharmacy & Health Stores (Non-Prescription Admin)",
+      "example_needs_id": "Cek stok & tanggal kedaluwarsa (FEFO), draft PO PBF/distributor, info jam buka & produk OTC sesuai KB.",
+      "suggested_core_roles": [
+        "OPS-02",
+        "OPS-01",
+        "CS-01",
+        "FIN-01",
+        "OPS-04",
+        "HR-01"
+      ]
+    },
+    {
+      "slug": "jastip-importir-reseller",
+      "name_id": "Jastip, Importir & Reseller/Dropshipper",
+      "name_en": "Personal Shopper (Jastip), Importers & Resellers",
+      "example_needs_id": "Rekap pesanan titipan per batch/kurs, update resi & status bea/pengiriman, broadcast katalog promo.",
+      "suggested_core_roles": [
+        "OPS-01",
+        "CS-01",
+        "FIN-01",
+        "OPS-03",
+        "CRE-01",
+        "CRE-02"
+      ]
+    },
+    {
+      "slug": "yayasan-lembaga-sosial-komunitas",
+      "name_id": "Yayasan, Lembaga Sosial & Komunitas",
+      "name_en": "Foundations, Non-Profits & Communities",
+      "example_needs_id": "Data donatur/relawan, kalender program sosial, laporan transparansi kegiatan & penggalangan dana.",
+      "suggested_core_roles": [
+        "OPS-04",
+        "FIN-01",
+        "CS-01",
+        "CRE-01",
+        "CRE-02",
+        "MKT-04"
+      ]
+    }
+  ]
+}

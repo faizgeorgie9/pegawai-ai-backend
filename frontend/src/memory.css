@@ -9,6 +9,16 @@
 .mem-ask p { font-size: 13px; line-height: 1.5; color: var(--muted); }
 .mem-ask .btn { align-self: flex-start; }
 .mem-notice { padding: 10px 12px; border-radius: var(--radius-control); background: var(--raised); color: var(--text); font-size: 13px; }
+/* A note reads as one paragraph, never as a line running the whole page. */
+.mem-item .mem-text { max-width: 68ch; }
+/* Notes that belong to a technical run: hidden from owners, a quiet closed disclosure for admins. */
+.mem-tech { margin-top: 2px; }
+.mem-tech > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; width: fit-content; color: var(--muted); font-size: var(--t-small); font-weight: 500; list-style: none; cursor: pointer; }
+.mem-tech > summary::-webkit-details-marker { display: none; }
+.mem-tech > summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--m-in) var(--ease); }
+.mem-tech[open] > summary::after { transform: rotate(-135deg); }
+.mem-tech > summary:hover { color: var(--text); }
 @media (max-width: 640px) {
   .mem-group-head { flex-wrap: wrap; }
+  .mem-tech > summary { min-height: 40px; }
 }

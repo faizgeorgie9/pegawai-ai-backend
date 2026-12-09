@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -162,6 +162,12 @@ def is_admin() -> bool:
 async def admin_only() -> None:
     """Route dependency for every workspace-changing endpoint: a plain 403 for employees, before any work."""
     workspace.require_admin(current_role())
+
+
+async def platform_only() -> None:
+    """Route dependency for the Pegawai AI team's own tools (quality tests, tool status, customer-service simulator):
+    a workspace owner is not the platform team, so the answer is one plain sentence, before any work."""
+    await plan_requests.require_platform_admin(current_actor())
 
 
 def require_admin() -> str:
@@ -525,7 +531,7 @@ async def update_bot(bot_id: str, request: Request):
     return await bots.update_bot(require_admin(), bot_id, await body_of(request))
 
 
-@api.get("/tools")
+@api.get("/tools", dependencies=[Depends(platform_only)])
 async def tools(bot: str | None = None):
     """Toolsets each bot's Hermes API serves right now (GET /p/<bot>/v1/toolsets). A bot that does not answer is ok=false."""
     async def one(b: dict) -> dict:
@@ -1041,12 +1047,14 @@ async def clarify_run(rid: str, request: Request):
 
 @api.get("/models")
 async def models(bot: str | None = None, bot_id: str | None = None):
-    return await settings.catalog(current_user(), bot_id=bot or bot_id)
+    data = await settings.catalog(current_user(), bot_id=bot or bot_id)
+    return {**data, **await models_catalog.decorate(current_user(), data["providers"])}
 
 
 @api.get("/model/options")
 async def model_options(bot: str | None = None, bot_id: str | None = None):
-    return await settings.catalog(current_user(), bot_id=bot or bot_id)
+    data = await settings.catalog(current_user(), bot_id=bot or bot_id)
+    return {**data, **await models_catalog.decorate(current_user(), data["providers"])}
 
 
 # ---------- R4: User-Owned AI Accounts ----------
@@ -1316,7 +1324,7 @@ async def gmail_draft(request: Request):
     return await integrations.gmail_draft(current_user(), b.get("to"), b.get("subject"), b.get("body"))
 
 
-@api.get("/tools/integrations")
+@api.get("/tools/integrations", dependencies=[Depends(platform_only)])
 async def tools_integrations():
     """Unified status overview of all third-party tool integrations (Google Drive, Gmail, Notion, WhatsApp)."""
     try:
@@ -1447,19 +1455,19 @@ async def whatsapp_simulate(request: Request):
     )
 
 
-@api.get("/whatsapp/messages")
+@api.get("/whatsapp/messages", dependencies=[Depends(platform_only)])
 async def whatsapp_list_messages(sender: str | None = None, limit: int = 50):
     """Retrieve logged WhatsApp interactions."""
     return await whatsapp.list_messages(current_user(), limit=limit, sender=sender)
 
 
-@api.get("/whatsapp/takeover")
+@api.get("/whatsapp/takeover", dependencies=[Depends(platform_only)])
 async def whatsapp_get_takeover():
     """List all customers currently in human takeover mode (bot paused)."""
     return {"paused_senders": whatsapp.get_paused_senders()}
 
 
-@api.post("/whatsapp/takeover")
+@api.post("/whatsapp/takeover", dependencies=[Depends(platform_only)])
 async def whatsapp_toggle_takeover(request: Request):
     """Pause or resume automatic bot replies for a specific customer."""
     body = await body_of(request)
@@ -1476,7 +1484,7 @@ async def whatsapp_toggle_takeover(request: Request):
         return {"status": "ok", "sender": sender, "action": "resumed"}
 
 
-@api.get("/whatsapp/qr")
+@api.get("/whatsapp/qr", dependencies=[Depends(platform_only)])
 async def whatsapp_get_qr(request: Request, format: str | None = None):
     """Retrieve WhatsApp QR code for Evolution API connection."""
     data = await whatsapp.get_evolution_qr()
@@ -1589,7 +1597,7 @@ async def whatsapp_get_qr(request: Request, format: str | None = None):
     return HTMLResponse(content=html)
 
 
-@api.get("/whatsapp/connection")
+@api.get("/whatsapp/connection", dependencies=[Depends(platform_only)])
 async def whatsapp_get_connection():
     """Inspect live connection state from Evolution API."""
     return await whatsapp.get_evolution_connection_state()
@@ -1893,22 +1901,22 @@ async def office():
 
 # ---------- evaluations ----------
 
-@api.get("/evaluations")
+@api.get("/evaluations", dependencies=[Depends(platform_only)])
 async def list_evaluations():
     return await evaluations.list_all(current_user())
 
 
-@api.get("/evaluations/summary")
+@api.get("/evaluations/summary", dependencies=[Depends(platform_only)])
 async def evaluations_summary():
     return await evaluations.summary(current_user())
 
 
-@api.post("/evaluations", status_code=201, dependencies=[Depends(admin_only)])
+@api.post("/evaluations", status_code=201, dependencies=[Depends(admin_only), Depends(platform_only)])
 async def create_evaluation(request: Request):
     return await evaluations.create(current_user(), await body_of(request))
 
 
-@api.patch("/evaluations/{eid}", dependencies=[Depends(admin_only)])
+@api.patch("/evaluations/{eid}", dependencies=[Depends(admin_only), Depends(platform_only)])
 async def update_evaluation(eid: str, request: Request):
     return await evaluations.update(current_user(), eid, await body_of(request))
 

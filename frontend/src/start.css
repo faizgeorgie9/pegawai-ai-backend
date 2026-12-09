@@ -1,87 +1,223 @@
 /* Onboarding by business type: the Beranda choice card and the two steps of #/mulai.
-   Tokens in styles.css; the industry cards reuse .tpl-grid / .tpl from chat.css.
-   Kept small on purpose: start-choice.tsx is in the first chunk (Dashboard imports it statically). */
+   Tokens in styles.css; motion primitives in motion.css. Kept small on purpose: start-choice.tsx is in the
+   first chunk (Dashboard imports it statically). Motion: the rail slides with transform, employee rows enter
+   staggered, the tick pops, and a done glyph closes the run (Motion B + C from the approved prototype). */
 
-.start-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); padding: var(--s-3) 0 var(--s-4); }
+/* ---- page head: back, title, skip, then the step rail ---- */
+.start-page { gap: var(--s-4); }
+/* The one open step grows to the bottom of the page, so its foot can sit on the page edge instead of
+   hanging under short content (P1-5). The foot keeps its sticky behaviour for long steps. */
+.start-page > .start-step { flex: 1 0 auto; }
+/* A sticky foot sits on the scrollport's bottom edge; the page's own bottom padding would leave a strip of
+   rows showing under it, so the padding moves into the bar. */
+.start-page:has(.start-foot-sticky) { padding-bottom: 0; }
+.start-head { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.start-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; min-width: 0; }
+.start-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.start-titles h1 { font-size: var(--t-title); line-height: 1.2; text-wrap: balance; }
+.start-titles p { max-width: 58ch; }
+.start-skip { flex: none; margin-left: auto; }
+.start-skip .btn.link { min-height: 40px; display: inline-flex; align-items: center; color: var(--muted); font-weight: 500; }
+.start-skip .btn.link:hover { color: var(--text); }
+
+.start-rail { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.start-rail-track { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 999px; background: var(--accent-track); }
+.start-rail-fill { position: absolute; inset: 0; display: block; background: var(--accent); border-radius: inherit; transform-origin: left center; transition: transform 280ms var(--page-ease); }
+.start-rail-count { flex: none; font-size: var(--t-small); color: var(--muted); white-space: nowrap; }
+
+/* ---- one question of #/mulai: heading, helper line, content, foot ---- */
+.start-step { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; animation: start-step-in 260ms var(--page-ease) both; }
+.start-step > h2 { font-size: 20px; line-height: 1.3; font-weight: var(--display-weight); overflow-wrap: anywhere; width: fit-content; border-radius: 4px; }
+.start-step > h2:focus { outline: none; }
+.start-step > h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* the chosen sector, repeated on the employee step with one way back */
+.start-biz { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); font-size: var(--t-small); color: var(--muted); }
+.start-biz-label { color: var(--faint); }
+.start-biz strong { padding: 2px 8px; border-radius: var(--radius-control); background: var(--accent-wash); color: var(--accent-ink); font-weight: 600; }
+.start-biz .btn.link { font-size: var(--t-small); }
+
+/* what this sector usually needs, one quiet line, and the one boundary that matters for it */
+.start-sector-line { max-width: 72ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-small); color: var(--muted); }
+.start-sector-note { max-width: 72ch; color: var(--faint); font-size: 12px; line-height: 1.4; }
+
+/* one model control for the whole team, above the suggested employees */
+.start-model { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.start-model .field > span { font-size: var(--t-small); color: var(--muted); }
+.start-model select { max-width: 420px; }
+
+/* the one search field above the sector cards: it stays on one line with a quiet count beside it */
+.start-search { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; min-width: 0; }
+.start-search input { width: min(300px, 100%); }
+.start-search-note { margin-left: auto; }
+
+/* kind of business cards (reuses .tpl-grid from styles.css, one selected state in the app's accent).
+   The catalog ships 22 sectors plus "Usaha lain"; compact cards (one 2-line title + one quiet line) keep the
+   whole list on one screen: six columns at 1440, five at 1280, and the same grid never widens the page. */
+.start-industries { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px; }
+/* 23 cards enter in reading order, quick: 35ms apart, at most eight steps (the same idea as .start-list). */
+.start-industries[data-stagger] > * { animation-delay: calc(min(var(--i, 0), 8) * 35ms); }
+.start-industries .tpl { justify-content: center; gap: 1px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.start-industries .tpl:hover { border-color: var(--control); background: var(--raised); }
+.start-industries .tpl[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.start-industries .tpl[aria-pressed="true"] .start-industry-name { color: var(--accent-ink); }
+.start-industries .start-industry-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; font-size: 14px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+/* the bracket part of a long sector name, or its example needs: one line, so a long name can never stretch a row */
+.start-industries .start-industry-meta { display: block; max-width: 100%; margin-top: 2px; overflow: hidden; font-size: 11px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
+/* the last card is not a sector: it opens the same picker with every role unticked */
+.start-industries .start-industry-other { border-style: dashed; }
+.start-industries .start-industry-other .start-industry-name { color: var(--text); }
+
+/* ---- suggested employees, grouped per division ---- */
+.start-groups { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+.start-div { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.start-div-head { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.start-div-head h2, .start-div-head h3 { font-size: var(--t-lead); font-weight: 600; line-height: 1.3; }
+/* the optional relevance group is folded away: a summary that reads as a quiet link, not a heading */
+.start-more { min-width: 0; }
+.start-more > summary { width: fit-content; padding: 4px 0; color: var(--muted); font-size: var(--t-small); cursor: pointer; border-radius: var(--radius-control); }
+.start-more > summary:hover { color: var(--text); }
+.start-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.start-more[open] > summary { margin-bottom: var(--s-2); }
+
+.start-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+/* A long catalogue: the staggered entrance stays quick (45ms apart, at most eight steps) so the last row is
+   not still waiting to appear a second after the step opened. */
+.start-list[data-stagger] > * { animation-delay: calc(min(var(--i, 0), 8) * 45ms); }
+
+/* one employee: a card that answers the tick, the first letter as the avatar, and the name as the field */
+.start-emp { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 12px; border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--surface); transition: border-color 180ms var(--ease), background-color 180ms var(--ease); }
+@media (hover: hover) {
+  .start-emp:hover { border-color: var(--control); }
+}
+.start-emp[data-on] { border-color: var(--border); background: color-mix(in srgb, var(--accent-wash) 55%, var(--surface)); }
+.start-emp-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 44px; gap: 10px; align-items: start; cursor: pointer; }
+.start-emp-av { display: grid; place-items: center; width: 32px; height: 32px; margin-top: 1px; border-radius: 50%; background: var(--raised); color: var(--muted); font-size: 13px; font-weight: 700; transition: background-color 200ms var(--ease), color 200ms var(--ease); }
+.start-emp[data-on] .start-emp-av { background: var(--accent); color: var(--on-accent); }
+.start-emp-id { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.start-emp-id b { font-weight: 600; overflow-wrap: anywhere; }
+.start-emp-id small { font-size: var(--t-small); }
+.start-emp-name { width: 100%; max-width: 240px; height: 26px; margin-left: -4px; padding: 0 4px; border: 1px solid transparent; border-radius: calc(var(--radius-control) - 4px); background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: text; transition: border-color 140ms var(--ease), background-color 140ms var(--ease); }
+@media (hover: hover) {
+  .start-emp-name:hover { border-color: var(--border); background: var(--surface); }
+}
+.start-emp-name:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-wash); }
+.start-emp-name::placeholder { color: var(--faint); font-weight: 500; }
+.start-emp-role { font-size: var(--t-small); color: var(--muted); line-height: 1.3; }
+.start-emp-why { font-size: 12px; line-height: 1.35; color: var(--faint); }
+.start-emp-id .err { padding-top: 2px; color: var(--bad-ink); font-size: var(--t-small); }
+
+/* the visible tick is the checkbox's face; the real input covers the whole 44px target (touch size) */
+.start-emp-pick { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: -9px -9px 0 0; }
+.start-emp-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.start-emp-check { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--control); border-radius: 8px; background: var(--surface); color: transparent; pointer-events: none; transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease); }
+/* the tick is drawn, not an icon: one border corner turned 45°, so a row of ticks never reads as icon tiles */
+.start-emp-check::after { content: ""; width: 7px; height: 12px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.start-emp[data-on] .start-emp-check { border-color: var(--accent); background: var(--accent); color: var(--on-accent); animation: start-check-pop 560ms var(--spring) both; }
+.start-emp-input:focus-visible + .start-emp-check { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* the optional role fields of a package employee sit under the row they belong to */
+.start-emp-fields { min-width: 0; padding-top: var(--s-2); padding-left: calc(32px + var(--s-3)); border-top: 1px solid color-mix(in srgb, var(--accent) 18%, var(--rule)); }
+/* the model a row will use, with its one override */
+.start-emp-model { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding-left: calc(32px + var(--s-3)); }
+.start-emp-model .btn.link { min-height: 28px; padding: 0; font-size: var(--t-small); }
+/* the optional role fields stay folded: eight ticked rows of inputs would bury the rest of the list */
+.start-emp-more { padding-left: calc(32px + var(--s-3)); }
+.start-emp-more > summary { padding-top: 2px; }
+.start-emp-more .start-emp-fields { padding-left: 0; }
+.start-fields { min-width: 0; }
+.start-fields > p { padding-bottom: var(--s-2); }
+.start-fields .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.start-fields .fields > .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.start-fields .field span { font-size: var(--t-small); }
+.start-fields .field input { min-height: 40px; }
+
+/* ---- progress ---- */
+.start-run-line { font-size: var(--t-body); }
+.start-run-bar { display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--accent-track); }
+.start-run-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transform-origin: left center; transition: transform 280ms var(--page-ease); }
+.start-run-list { gap: var(--s-2); }
+.start-run { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; min-width: 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--radius-control); background: var(--surface); }
+.start-run-glyph { display: grid; place-items: center; color: var(--faint); }
+.start-run[data-status="doing"] .start-run-glyph { color: var(--accent); }
+.start-run[data-status="done"] .start-run-glyph { color: var(--ok-ink); animation: start-check-pop 480ms var(--spring) both; }
+.start-run .err { color: var(--bad-ink); font-size: var(--t-small); overflow-wrap: anywhere; }
+.start-run .pill { justify-self: end; }
+
+/* ---- result: one calm card, the count ticks up once ---- */
+.start-ready { display: flex; flex-direction: column; gap: var(--s-3); width: 100%; max-width: 760px; margin-inline: auto; padding: var(--s-5); border: 1px solid var(--border); border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent-wash) 42%, var(--surface)); }
+.start-ready-problem { background: var(--surface); }
+.start-ready-head { display: flex; align-items: flex-start; gap: var(--s-4); min-width: 0; }
+.start-ready-glyph { flex: none; color: var(--accent); }
+.start-ready-problem .start-ready-glyph { color: var(--faint); }
+.start-ready-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.start-ready-text h2 { font-size: 24px; line-height: 1.2; outline: none; }
+.start-ready-text h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.start-ready-line { font-size: var(--t-lead); color: var(--text); text-wrap: pretty; }
+.start-ready-n { font-family: var(--font-body); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.start-done-list { gap: 0; }
+.start-done { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: var(--s-2) 0; border-top: 1px solid var(--rule); }
+.start-done:first-child { border-top: 0; }
+.start-done .start-emp-id { flex: 1; }
+.start-ready > .quiet.small, .start-ready > .note-box { max-width: 62ch; }
+.start-ready .start-actions { padding-top: var(--s-1); }
+
+/* ---- feet: summary and buttons at the end of a step ---- */
+/* The next action stays reachable while the owner scrolls a long list of suggestions: the foot sticks to the
+   bottom of the page, full-bleed, so rows pass under a solid bar instead of showing through it. */
+.start-foot-sticky { position: sticky; bottom: 0; z-index: 2; margin-top: auto; margin-inline: calc(var(--gutter) * -1); padding: var(--s-2) var(--gutter); border-top: 1px solid var(--rule); background: var(--ground); }
+.start-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); padding-top: var(--s-1); }
+.start-foot > p { margin-right: auto; }
+.start-foot .num { color: var(--text); font-weight: 600; }
+.start-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+
+/* ---- Beranda: "Mulai dari mana?" (start-choice.tsx) ---- */
+.start-card { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.start-card h2 { padding-bottom: 0; }
+.start-card > .quiet { max-width: 62ch; }
+.start-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); padding-top: var(--s-1); }
 .start-opt { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); min-width: 0; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .start-opt-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
 .start-opt h3 { font-size: var(--t-lead); line-height: 1.3; font-weight: 600; }
 .start-opt p { font-size: var(--t-body); color: var(--muted); }
-.start-opt .btn { margin-top: auto; min-height: 36px; }
+.start-opt .btn { margin-top: auto; min-height: 40px; }
+.start-opt:hover { border-color: var(--control); }
 
-/* One step of #/mulai: heading, helper line, cards, then the foot. */
-.start-step { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
-.start-step > h2 { font-size: var(--t-lead); line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; width: fit-content; border-radius: 4px; }
-.start-step > h2:focus { outline: none; }
-.start-step > h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-
-/* suggestions per division */
-.start-div { gap: 0; }
-.start-div > .quiet { font-size: var(--t-small); }
-.start-div .ledger { margin-top: var(--s-1); }
-.start-div > .quiet.small { padding: var(--s-2) 0; }
-
-.start-emp { padding: var(--s-1) 0; }
-.start-pick { display: flex; align-items: flex-start; gap: var(--s-3); min-height: 44px; padding: var(--s-2) 0; cursor: pointer; }
-.start-pick input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
-.start-pick-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.start-pick-text b { font-weight: 500; overflow-wrap: anywhere; }
-.start-pick-text small { overflow-wrap: anywhere; }
-
-/* The name field sits on the row's own left edge, with its visible label above it. */
-.start-name { position: relative; max-width: 280px; padding: 0 0 var(--s-2) 0; }
-.start-name input { width: min(100%, 280px); }
-.start-name small.err { color: var(--bad-ink); font-size: var(--t-small); }
-
-.start-emp.is-planned { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; padding: var(--s-2) 0; }
-.start-emp.is-planned .start-pick-text b { font-weight: 500; color: var(--muted); }
-
-/* progress and result rows */
-.start-run small.err { display: block; padding: 0 0 var(--s-2); color: var(--bad-ink); font-size: var(--t-small); overflow-wrap: anywhere; }
-.start-done { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-2) 0; }
-.start-done .ledger-main { flex: 1; }
-
-/* The visible way out of the automatic start, on every step that can still be left. */
-.start-skip { display: flex; justify-content: flex-end; margin-top: calc(var(--s-2) * -1); }
-
-/* feet: summary and buttons at the end of a step */
-.start-foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); padding-top: var(--s-1); }
-.start-foot > p { margin-right: auto; }
-.start-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+@keyframes start-step-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes start-check-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
 @media (max-width: 640px) {
+  .start-page { gap: var(--s-3); }
+  .start-head-row { gap: var(--s-2); }
+  .start-skip { margin-left: 0; }
+  .start-step > h2 { font-size: 18px; }
   .start-options { grid-template-columns: minmax(0, 1fr); }
-  .start-opt .btn { min-height: 40px; width: 100%; }
-  .start-name { padding-left: 0; }
+  .start-opt .btn { width: 100%; }
+  .start-search { flex-direction: column; align-items: stretch; gap: var(--s-2); }
+  .start-search-note { margin-left: 0; }
+  .start-industries { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .start-emp-row { grid-template-columns: 28px minmax(0, 1fr) 44px; gap: var(--s-2); }
+  .start-emp-av { width: 28px; height: 28px; font-size: 12px; }
+  .start-emp-name { max-width: none; font-size: 16px; }
+  .start-emp-fields { padding-left: 0; }
+  .start-fields .fields { grid-template-columns: minmax(0, 1fr); }
+  .start-ready { padding: var(--s-4); }
+  .start-ready-head { gap: var(--s-3); }
+  .start-ready-text h2 { font-size: 21px; }
+  .start-ready-n { font-size: 22px; }
   .start-foot { flex-direction: column-reverse; align-items: stretch; }
   .start-foot > p { margin-right: 0; text-align: center; }
-  .start-foot .btn { min-height: 40px; }
+  .start-foot .btn, .start-actions .btn { min-height: 40px; }
+  /* The sticky bar keeps its summary on its own line and the two actions side by side, so it never covers
+     half the phone screen. */
+  .start-foot-sticky { flex-direction: row; align-items: center; }
+  .start-foot-sticky > p { flex: 1 1 100%; margin-right: 0; text-align: left; }
+  .start-foot-sticky .btn { flex: 1 1 auto; }
   .start-actions { flex-direction: column; align-items: stretch; }
-  .start-actions .btn { min-height: 40px; }
 
-  /* Step 1 is eight industry cards tall; its foot stays at the bottom of the screen so "Lanjut" is
-     reachable without scrolling the whole page. Full-bleed so content cannot show through the bar. */
-  .page[data-step="usaha"] { padding-bottom: 0; }
-  .start-foot-sticky {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    margin-inline: calc(var(--gutter) * -1);
-    padding: var(--s-2) var(--gutter);
-    border-top: 1px solid var(--rule);
-    background: var(--ground);
-  }
 }
 
-/* Package employees: the owner's own name, then the package's optional role fields. */
-.start-emp-fields { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; padding-left: var(--s-6); }
-.start-fields { min-width: 0; padding-left: var(--s-3); border-left: 2px solid var(--rule); }
-.start-fields .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-.start-fields .field span { font-size: var(--t-small); }
-.start-fields .field input { min-height: 40px; }
-
-@media (max-width: 640px) {
-  .start-emp-fields { padding-left: 0; }
-  .start-fields { padding-left: var(--s-2); }
-  .start-fields .fields { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) {
+  .start-step, .start-emp[data-on] .start-emp-check, .start-run[data-status="done"] .start-run-glyph { animation: none !important; }
+  .start-rail-fill, .start-run-bar i { transition: none !important; }
 }

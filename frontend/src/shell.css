@@ -1,0 +1,15 @@
+/* Every screen carries the shell, including Chat (which does not load pages.css): the menu's warm surface and
+   the one travelling layer behind the open page live in the entry stylesheet. */
+.side { background: var(--surface); border-right: 1px solid var(--rule); }
+.side-top .brand { font-size: 18px; }
+.side-scroll { position: relative; }
+.nav-ind { position: absolute; left: 8px; right: 8px; top: 0; border-radius: var(--radius-control); background: var(--accent-wash); opacity: 0; pointer-events: none; transition: transform 280ms var(--spring), height 220ms var(--page-ease), opacity 160ms var(--ease); }
+.nav-link { z-index: 1; }
+.nav-link[aria-current] { background: transparent; }
+.nav-link[aria-current]::before { content: none; }
+@media (hover: hover) {
+  .nav-link:hover:not([aria-current]) { background: color-mix(in srgb, var(--accent-2) 9%, var(--raised)); }
+}
+.runs-glyph { flex: none; }
+.runs-pill[data-busy] .runs-glyph { color: var(--st-run-ink); }
+@media (prefers-reduced-motion: reduce) { .nav-ind { transition: none !important; } }

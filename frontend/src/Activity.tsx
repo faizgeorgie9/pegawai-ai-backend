@@ -5,7 +5,7 @@ import type { ActivityRow, Scope } from './bff'
 import { useData } from './data'
 import { toolLabel } from './steps'
 import { ErrorLine, cleanTaskText, stamp } from './ui'
-import { Loading } from './ui-basic'
+import { Preparing } from './ai-alive'
 
 const PAGE = 20
 const dur = (s: number) => (s <= 0 ? '–' : s < 1 ? `${Math.round(s * 1000)} md` : `${s.toFixed(1).replace('.', ',')} dtk`)
@@ -115,7 +115,7 @@ export default function Activity({ scope, version }: { scope?: Scope; version?: 
       </header>
       )}
 
-      {state === 'loading' && <Loading text="Memuat catatan kerja..." shape="table" />}
+      {state === 'loading' && <Preparing what="catatan kerja" min={240} />}
       {state === 'error' && <ErrorLine text={error} onRetry={load} />}
       {state === 'ok' && rows.length === 0 && (
         <div className="state empty-box">

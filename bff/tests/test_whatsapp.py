@@ -1,6 +1,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from bff import config, db
 from bff.main import app
 from bff.whatsapp import WHATSAPP_VERIFY_TOKEN, classify_and_route, generate_cs_reply, parse_webhook_payload
 
@@ -110,7 +111,11 @@ async def test_whatsapp_simulate_endpoint(signed_in):
         assert data2["priority"] == "P1"
 
 @pytest.mark.anyio
-async def test_whatsapp_status_and_messages(signed_in):
+async def test_whatsapp_status_and_messages(signed_in, monkeypatch):
+    async def email_of(_sql, *_a, **_k):
+        return {"email": "uji@pegawai.ai"}
+
+    monkeypatch.setattr(db, "q1", email_of)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         r = await ac.get("/api/whatsapp/status", headers=signed_in)
@@ -120,13 +125,29 @@ async def test_whatsapp_status_and_messages(signed_in):
         assert st["primary_agent"]["id"] == "siti"
         assert st["escalation_agent"]["id"] == "hendra"
 
+        # The message log is the simulator's own screen: the platform team reads it, a workspace owner does not.
+        r_owner = await ac.get("/api/whatsapp/messages", headers=signed_in)
+        assert r_owner.status_code == 403
+        assert r_owner.json()["error"] == "Hanya tim Pegawai AI yang dapat membuka bagian ini."
+
+    monkeypatch.setattr(config, "PLATFORM_ADMIN_EMAILS", frozenset({"uji@pegawai.ai"}))
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
         r_msgs = await ac.get("/api/whatsapp/messages", headers=signed_in)
         assert r_msgs.status_code == 200
         assert isinstance(r_msgs.json(), list)
 
 @pytest.mark.anyio
-async def test_tools_integrations_overview(signed_in):
+async def test_tools_integrations_overview(signed_in, monkeypatch):
+    async def email_of(_sql, *_a, **_k):
+        return {"email": "uji@pegawai.ai"}
+
+    monkeypatch.setattr(db, "q1", email_of)
     transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        assert (await ac.get("/api/tools/integrations", headers=signed_in)).status_code == 403
+
+    # Alat admin > Alat & kemampuan is the platform team's screen; its status overview opens only to them.
+    monkeypatch.setattr(config, "PLATFORM_ADMIN_EMAILS", frozenset({"uji@pegawai.ai"}))
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         r = await ac.get("/api/tools/integrations", headers=signed_in)
         assert r.status_code == 200

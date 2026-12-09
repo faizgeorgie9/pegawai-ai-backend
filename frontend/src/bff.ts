@@ -187,14 +187,44 @@ export interface Settings {
   timezone: string
   notify: { done: boolean; failed: boolean; input: boolean }
 }
+// One model as the BFF describes it: a readable label, its tier in the owner's words, and whether this plan may use it.
+export type ModelTier = 'fast' | 'balanced' | 'advanced'
+export interface ModelInfo {
+  id: string
+  key: string // "provider|model", the value every picker stores
+  label: string
+  tier: ModelTier
+  plain: string // 'Cepat & hemat' | 'Seimbang' | 'Paling pintar'
+  allowed: boolean
+  locked_reason: string // '' when allowed, else "Tersedia di paket Pro"
+}
+export interface ModelOption {
+  provider: string
+  provider_name: string
+  model: string
+  id?: string // same value as `model`; present when a screen keys by the catalog's own id
+  key: string // "provider|model"
+  label: string
+  tier: ModelTier
+  plain: string
+  allowed: boolean
+  locked_reason: string
+}
+export interface ModelChoices {
+  models: ModelOption[]
+  default_model: string // the plan's best allowed model, same "provider|model" key; '' when nothing is allowed
+}
 export interface ModelCatalog {
   default: { model: string | null; provider: string | null; reasoning_effort?: string | null }
+  plan?: { id: string; name: string; allowed_tiers: ModelTier[]; default_model: string | null }
+  default_model?: string | null
+  models?: ModelOption[]
   providers: {
     slug: string
-    name: string
+    name: string // the brand the owner reads: "Claude (Anthropic)", "OpenCode Go"
     models: string[]
     own?: boolean // true when the provider comes from the user's own key (contract gap G7)
-    models_info?: { id: string; label?: string; tier?: 'hemat' | 'seimbang' | 'teliti' }[]
+    models_info?: ModelInfo[]
   }[]
 }
 export interface KnowledgeInfo {
@@ -356,6 +386,10 @@ export interface Template {
   division: { id: string; name: string } | null
   title: string
   summary: string
+  // The human name the hire is prefilled with (the first one this workspace does not already use), and the
+  // alternates behind it. Empty for a BFF that predates them, where the owner types a name themselves.
+  default_name: string
+  name_alternates: string[]
   skills: TemplateSkill[]
   fields: TemplateField[]
   channels: string[]
@@ -365,6 +399,21 @@ export interface Template {
   knowledge: { allowed: string[]; denied: string[] }
   model_tier: string
   tools_unavailable: string[]
+}
+// One business sector onboarding offers (templates/karyawan-ai/industry_mapping.json, schema 1.1.0: 22 today).
+// Role lists hold package codes; every code here is hireable, so the screen never shows a dead row.
+export interface SectorRoleGroups {
+  sangat_relevan: string[]
+  relevan: string[]
+  opsional: string[]
+}
+export interface Sector {
+  id: string
+  name_id: string
+  example_needs_id: string
+  special_boundary_id: string
+  onboarding_auto_select_roles: string[]
+  template_relevance: SectorRoleGroups
 }
 // Profil Bisnis (K8): filled once per account, read by every package employee.
 export interface BusinessProfileField {
@@ -1119,6 +1168,8 @@ const toTemplate = (r: Raw): Template => {
     division,
     title: asStr(r.title, asStr(r.role)),
     summary: asStr(r.summary, asStr(r.description ?? r.short)),
+    default_name: asStr(r.default_name),
+    name_alternates: strList(r.name_alternates),
     skills: list(r.skills).map((s) => ({ name: asStr(s.name), title: asStr(s.title, asStr(s.name)), description: asStr(s.description) })),
     fields: list(r.fields).map((f) => ({ key: asStr(f.key), label: asStr(f.label, asStr(f.key)), help: asStr(f.help), default: plainVar(asStr(f.default)) })),
     channels: strList(r.channels),
@@ -1128,6 +1179,30 @@ const toTemplate = (r: Raw): Template => {
     knowledge: { allowed: strList(r.knowledge?.allowed), denied: strList(r.knowledge?.denied) },
     model_tier: asStr(r.model_tier),
     tools_unavailable: strList(r.tools_unavailable),
+  }
+}
+const toSector = (r: Raw): Sector => {
+  const rel = (r.template_relevance && typeof r.template_relevance === 'object' ? r.template_relevance : {}) as Raw
+  return {
+    id: asStr(r.id),
+    name_id: asStr(r.name_id, asStr(r.name)),
+    example_needs_id: asStr(r.example_needs_id),
+    special_boundary_id: asStr(r.special_boundary_id),
+    onboarding_auto_select_roles: strList(r.onboarding_auto_select_roles),
+    template_relevance: {
+      sangat_relevan: strList(rel.sangat_relevan),
+      relevan: strList(rel.relevan),
+      opsional: strList(rel.opsional),
+    },
+  }
+}
+// Onboarding needs both lists at once: GET /templates answers {templates, sectors} (a bare array while the
+// sector list rolls out), so one call fills the screen.
+const fetchStart = async (): Promise<{ templates: Template[]; sectors: Sector[] }> => {
+  const r = await call<Raw>('GET', '/templates')
+  return {
+    templates: list(Array.isArray(r) ? r : r.templates).map(toTemplate),
+    sectors: list(r.sectors).map(toSector),
   }
 }
 const toBusinessProfile = (r: Raw): BusinessProfile => {
@@ -1752,12 +1827,15 @@ export const api = {
   archive: async (): Promise<ArchivedView> => toArchived(await call<Raw>('GET', '/workspace/archive')),
   reactivateArchived: (kind: 'bots' | 'groups' | 'members', id: string) =>
     call<Raw>('POST', `/workspace/archive/${kind}/${enc(id)}/reactivate`),
-  templates: async (): Promise<Template[]> => list(await call('GET', '/templates')).map(toTemplate),
+  // GET /templates feeds both lists; the onboarding screen reads them together with `start`.
+  templates: async (): Promise<Template[]> => (await fetchStart()).templates,
+  sectors: async (): Promise<Sector[]> => (await fetchStart()).sectors,
+  start: fetchStart,
   template: async (code: string): Promise<Template> => toTemplate(await call<Raw>('GET', `/templates/${enc(code)}`)),
   businessProfile: async (): Promise<BusinessProfile> => toBusinessProfile(await call<Raw>('GET', '/business-profile')),
   saveBusinessProfile: async (values: Record<string, string>): Promise<BusinessProfile> => toBusinessProfile(await call<Raw>('PUT', '/business-profile', { values })),
   bots: async () => list(await call('GET', '/bots')).map(toBot),
-  createBot: async (b: { name: string; role: string; team: string; color?: string; template?: string; persona?: string; values?: Record<string, string> }) =>
+  createBot: async (b: { name: string; role: string; team: string; color?: string; template?: string; persona?: string; values?: Record<string, string>; model?: string | null; provider?: string | null }) =>
     toBot(await call<Raw>('POST', '/bots', b)),
   bot: async (id: string): Promise<BotDetail> => {
     const r = await call<Raw>('GET', `/bots/${enc(id)}`)

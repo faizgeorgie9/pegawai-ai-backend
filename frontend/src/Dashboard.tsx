@@ -5,6 +5,7 @@ import { useIsAdmin } from './adminMode'
 import type { Connection, KbItem } from './bff'
 import { readBoard, readConnections, readKb, useData } from './data'
 import { HandoverAlert } from './handover-alert'
+import { useCountUp } from './motion'
 import { Onboarding, DEFAULT_NAME, hasName } from './Onboarding'
 import type { Step } from './Onboarding'
 import { groupPath } from './router'
@@ -13,10 +14,13 @@ import { ProfileReminder } from './profile-reminder'
 import { useAutoStart } from './onboarding-start'
 import { TimAnda } from './TimAnda'
 import { ErrorLine, stamp, taskLine } from './ui'
+import { Preparing } from './ai-alive'
 import { Empty, PageHead, useLoad } from './ui-basic'
 import { useRp } from './rupiah'
 import { QuotaWarning } from './plan'
 import './pages.css'
+import './start.css'
+import './dashboard.css'
 
 
 // What waits for the user and what is next, from the task board: the "Menunggu Anda" cards and the queue's scheduled tasks.
@@ -41,7 +45,7 @@ const PanelWaiting = () => (
 // Beranda answers one question: what do I need to do today? The owner sees the business; an employee sees only
 // the work that waits for them (no bill, no setup guide, no admin tools).
 export default function Dashboard() {
-  const { bots, groups, settings, loadState, error, reload } = useData()
+  const { bots, groups, settings, loadState, error, reload, me } = useData()
   const isAdmin = useIsAdmin()
   const workFn = useCallback(() => loadWork(), [])
   const work = useLoad(workFn)
@@ -52,6 +56,12 @@ export default function Dashboard() {
   const approvals = useVisibleActions() // risky agent actions waiting for the user (and the ones just decided)
   const ready = loadState === 'ok'
   useAutoStart(isAdmin, ready, bots)
+
+  const w = work.data
+  const upcoming = w?.upcoming ?? []
+  const waiting = w?.waiting ?? []
+  const waitingCount = approvals.length + waiting.length
+  const waitingShown = useCountUp(waitingCount, 500)
 
   // A failed first load keeps its own screen: the panels below would only repeat the same error.
   if (loadState === 'error')
@@ -64,13 +74,16 @@ export default function Dashboard() {
 
   const team = groups[0] // "Beri tugas ke tim" opens the first team (Marketing) with the message box ready
   const ask = team ? `#${groupPath(team.id)}?tulis=1` : '#/obrolan/grup'
-  const w = work.data
-  const upcoming = w?.upcoming ?? []
-  const waiting = w?.waiting ?? []
-  const waitingCount = approvals.length + waiting.length
   const defaultName = settings.company_name.trim() === DEFAULT_NAME
   // A brand-new workspace: the owner picks a way to get the first employees instead of the guide (its steps need them).
   const freshStart = ready && isAdmin && bots.length === 0
+
+  // "Selamat pagi, Sari." — the owner's own opening, not a generic "Welcome back". A short first name keeps the
+  // line to one row at every width; the page's own name stays in the screen-reader label so the H1 still says Beranda.
+  const hour = new Date().getHours()
+  const partOfDay = hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam'
+  const firstName = (me?.user.name ?? '').trim().split(/\s+/)[0]
+  const greeting = `Selamat ${partOfDay}${firstName ? `, ${firstName}` : ''}.`
 
   const steps: Step[] = [
     {
@@ -90,76 +103,84 @@ export default function Dashboard() {
   const stepsReady = work.state !== 'loading' && kb.state !== 'loading' && conn.state !== 'loading'
 
   return (
-    <section className="page">
-      <PageHead
-        inline
-        title="Beranda"
-        sub={isAdmin ? 'Yang perlu Anda kerjakan hari ini.' : 'Pekerjaan yang menunggu Anda hari ini.'}
-        actions={
-          isAdmin && ready && bots.length >= 2 ? (
-            <a className="btn primary" href={ask} aria-label="Beri tugas ke tim">
-              <span>
-                Beri tugas<span className="hide-sm"> ke tim</span>
-              </span>
-            </a>
-          ) : undefined
-        }
-      />
+    <section className="page dash">
+      <header className="dash-head">
+        <div className="dash-hello">
+          <h1 className="dash-greet">
+            <span className="sr">Beranda · </span>
+            {greeting}
+          </h1>
+          <p className="quiet">{isAdmin ? 'Yang perlu Anda kerjakan hari ini.' : 'Pekerjaan yang menunggu Anda hari ini.'}</p>
+        </div>
+        {isAdmin && ready && bots.length >= 2 && (
+          <a className="btn primary" href={ask} aria-label="Beri tugas ke tim">
+            <span>
+              Beri tugas<span className="hide-sm"> ke tim</span>
+            </span>
+          </a>
+        )}
+      </header>
+
+      {ready && <PlanStrip owner={isAdmin} />}
 
       <HandoverAlert />
       {freshStart && <StartChoice />}
       {isAdmin && ready && bots.length > 0 && <ProfileReminder />}
-      {isAdmin && !freshStart && !stepsReady && <div className="panel-card onboard-row onb-skel" aria-hidden="true" />}
+      {isAdmin && !freshStart && !stepsReady && (
+        <div className="panel-card onboard-row">
+          <Preparing what="langkah awal" size="sm" min={90} />
+        </div>
+      )}
       {isAdmin && !freshStart && stepsReady && <Onboarding steps={steps} />}
 
-      <section className="panel-card" aria-labelledby="need-h">
-        <h2 id="need-h">
-          {isAdmin ? 'Perlu tindakan Anda' : 'Untuk Anda'}
-          {waitingCount > 0 && <span className="pill warn count-pill">{waitingCount}</span>}
-        </h2>
-        {work.state === 'error' && <ErrorLine text={work.error} onRetry={work.retry} />}
-        {work.state !== 'error' && !w && approvals.length === 0 && <PanelWaiting />}
-        {approvals.length > 0 && (
-          <div className="action-list">
-            {approvals.map((a) => (
-              <ActionCard key={a.id} action={a} />
-            ))}
-          </div>
-        )}
-        {w && waiting.length === 0 && approvals.length === 0 && (
-          <p className="quiet state-note">{isAdmin ? 'Tidak ada yang menunggu.' : 'Belum ada pekerjaan untuk Anda. Obrolan terakhir ada di bawah.'}</p>
-        )}
-        {waiting.length > 0 && (
-          <ul className="ledger">
-            {waiting.slice(0, 5).map((c) => (
-              <li key={c.id} className="ledger-row">
-                <span className="ledger-main">
-                  <b>{c.title}</b>
-                  <small>{[c.assignee?.name, taskLine(c.line)].filter(Boolean).join(': ')}</small>
-                </span>
-                <a className="btn soft sm" href="#/kanban">
-                  {isAdmin ? 'Periksa' : 'Lihat'}
-                </a>
-              </li>
-            ))}
-            {waiting.length > 5 && (
-              <li>
-                <a className="ledger-row ledger-more" href="#/kanban">
-                  Dan {waiting.length - 5} lainnya di papan tugas
-                </a>
-              </li>
-            )}
-          </ul>
-        )}
-        {waitingCount > 0 && (
-          <a className="btn link small" href="#/kanban">
-            {isAdmin ? 'Lihat semua yang menunggu' : 'Lihat semua tugas saya'}
-          </a>
-        )}
-      </section>
+      <div className="dash-flow" data-stagger>
+        <section className="panel-card dash-card lift" aria-labelledby="need-h">
+          <h2 id="need-h">
+            {isAdmin ? 'Perlu tindakan Anda' : 'Untuk Anda'}
+            {waitingCount > 0 && <span className="pill count-pill num">{waitingShown}</span>}
+          </h2>
+          {work.state === 'error' && <ErrorLine text={work.error} onRetry={work.retry} />}
+          {work.state !== 'error' && !w && approvals.length === 0 && <PanelWaiting />}
+          {approvals.length > 0 && (
+            <div className="action-list">
+              {approvals.map((a) => (
+                <ActionCard key={a.id} action={a} />
+              ))}
+            </div>
+          )}
+          {w && waiting.length === 0 && approvals.length === 0 && (
+            <p className="quiet state-note">{isAdmin ? 'Tidak ada yang menunggu.' : 'Belum ada pekerjaan untuk Anda. Obrolan terakhir ada di bawah.'}</p>
+          )}
+          {waiting.length > 0 && (
+            <ul className="ledger">
+              {waiting.slice(0, 5).map((c) => (
+                <li key={c.id} className="ledger-row">
+                  <span className="ledger-main">
+                    <b>{c.title}</b>
+                    <small>{[c.assignee?.name, taskLine(c.line)].filter(Boolean).join(': ')}</small>
+                  </span>
+                  <a className="btn soft sm" href="#/kanban">
+                    {isAdmin ? 'Periksa' : 'Lihat'}
+                  </a>
+                </li>
+              ))}
+              {waiting.length > 5 && (
+                <li>
+                  <a className="ledger-row ledger-more" href="#/kanban">
+                    Dan {waiting.length - 5} lainnya di papan tugas
+                  </a>
+                </li>
+              )}
+            </ul>
+          )}
+          {waitingCount > 0 && (
+            <a className="btn link small" href="#/kanban">
+              {isAdmin ? 'Lihat semua yang menunggu' : 'Lihat semua tugas saya'}
+            </a>
+          )}
+        </section>
 
-      <div className="two two--fit">
-        <section className="panel-card" aria-labelledby="today-h">
+        <section className="panel-card dash-card lift" aria-labelledby="today-h">
           <h2 id="today-h">Hari ini</h2>
           {work.state === 'error' && <ErrorLine text={work.error} onRetry={work.retry} />}
           {work.state !== 'error' && !w && <PanelWaiting />}
@@ -184,66 +205,77 @@ export default function Dashboard() {
           )}
         </section>
 
-        <Usage owner={isAdmin} />
+        {ready && <TimAnda />}
+        {isAdmin && ready && bots.length === 0 && <Empty title="Belum ada pegawai AI">Mulai dari salah satu pilihan di atas untuk membuat pegawai pertama.</Empty>}
       </div>
-
-      {ready && <TimAnda />}
-      {isAdmin && ready && bots.length === 0 && <Empty title="Belum ada pegawai AI">Mulai dari salah satu pilihan di atas untuk membuat pegawai pertama.</Empty>}
     </section>
   )
 }
 
-// The month's usage. The owner sees rupiah and the plan it belongs to; an employee sees the team's share and
-// that the bill is the owner's business, never a dollar figure.
-function Usage({ owner }: { owner: boolean }) {
+// The plan's usage as a quiet status line under the greeting: what this month has used, what is left, and the way
+// to the billing screen. Near the limit the warning keeps its full-width alert below; there is no tall card that
+// has to fill a neighbour's height.
+function PlanStrip({ owner }: { owner: boolean }) {
   const { me } = useData()
   const rp = useRp()
   const u = me?.usage
-  const pct = u?.percent ?? 0
+  const realPct = u?.percent ?? 0
+  const pct = useCountUp(realPct, 700)
+  const costUsd = Number(u?.cost.usd ?? 0)
+  const shownCost = useCountUp(Number.isFinite(costUsd) ? costUsd : 0, 700)
+  if (!u)
+    return (
+      <div className="dash-plan" data-loading role="status">
+        <span className="quiet small">Memuat pemakaian paket…</span>
+      </div>
+    )
   return (
-    <section className="panel-card" aria-labelledby="usage-h">
-      <h2 id="usage-h">{owner ? 'Pemakaian paket' : 'Pemakaian tim'}</h2>
-      {!u ? (
-        <div className="cost-meter" role="status">
-          <div className="cost-head">
-            <span className="cost-spent num">–</span>
-            <span className="quiet">Memuat…</span>
-          </div>
-        </div>
-      ) : owner ? (
-        <div className="cost-meter" data-state={u.limit ? u.state : 'none'}>
-          <div className="cost-head">
-            <span className="cost-spent num">{rp(u.cost.usd)}</span>
-            <small className="usd-note">{u.cost.label}</small>
-            <span className="quiet">{u.limit ? `${pct}% dari paket bulan ini` : 'Tanpa batas biaya bulan ini.'}</span>
-          </div>
-          {u.limit && (
-            <span className="set-meter" role="img" aria-label={`${pct} persen dari paket bulan ini`}>
-              <span style={{ width: `${Math.min(100, pct)}%` }} />
+    <>
+      <section className="dash-plan" data-state={u.limit ? u.state : 'none'} aria-labelledby="usage-h">
+        <h2 id="usage-h" className="dash-plan-label">
+          {owner ? 'Pemakaian paket' : 'Pemakaian tim'}
+        </h2>
+        {owner ? (
+          <>
+            <span className="dash-plan-amount">
+              <b className="num">{rp(shownCost)}</b>
+              <small className="usd-note">{u.cost.label}</small>
             </span>
-          )}
-          <p className="quiet small">
-            {u.limit ? `Sisa ${rp(u.remaining?.usd ?? '0')}. Tidak ada biaya tambahan di luar paket.` : 'Tidak ada biaya tambahan di luar paket.'}
-          </p>
-          <QuotaWarning u={u} plan={me?.plan.name ?? ''} />
-          <a className="btn link small" href="#/pengaturan/paket">
-            Lihat rincian
-          </a>
-        </div>
-      ) : (
-        <div className="cost-meter" data-state={u.limit ? u.state : 'none'}>
-          <div className="cost-head">
-            <span className="cost-spent num">{pct}%</span>
-            <span className="quiet">dari paket tim bulan ini</span>
-          </div>
-          {u.limit && (
-            <span className="set-meter" role="img" aria-label={`${pct} persen dari paket tim bulan ini`}>
-              <span style={{ width: `${Math.min(100, pct)}%` }} />
+            {u.limit ? (
+              <>
+                <span className="dash-plan-meter">
+                  <span className="set-meter" role="img" aria-label={`${realPct} persen dari paket bulan ini`}>
+                    <span style={{ width: `${Math.min(100, realPct)}%` }} />
+                  </span>
+                </span>
+                <span className="dash-plan-note">
+                  <span className="num">{pct}%</span> dari paket bulan ini · sisa <span className="num">{rp(u.remaining?.usd ?? '0')}</span>
+                </span>
+              </>
+            ) : (
+              <span className="dash-plan-note quiet">Tanpa batas biaya bulan ini.</span>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="dash-plan-amount">
+              <b className="num">{pct}%</b>
             </span>
-          )}
-          <p className="quiet small">Tidak ada tagihan untuk staf. Pemilik yang mengatur paket.</p>
-        </div>
-      )}
-    </section>
+            {u.limit && (
+              <span className="dash-plan-meter">
+                <span className="set-meter" role="img" aria-label={`${realPct} persen dari paket tim bulan ini`}>
+                  <span style={{ width: `${Math.min(100, realPct)}%` }} />
+                </span>
+              </span>
+            )}
+            <span className="dash-plan-note quiet">dari paket tim bulan ini · tidak ada tagihan untuk staf</span>
+          </>
+        )}
+        <a className="btn link small dash-plan-more" href="#/pengaturan/paket">
+          Lihat rincian
+        </a>
+      </section>
+      {owner && <QuotaWarning u={u} plan={me?.plan.name ?? ''} />}
+    </>
   )
 }

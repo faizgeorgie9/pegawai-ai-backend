@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { errText } from './bff'
+import { AiGlyph } from './ai-alive'
 import { ErrorLine, I, Icon } from './ui'
 import type { Bot, EstimateReason, LimitInfo } from './bff'
 import { useRp } from './rupiah'
@@ -41,39 +42,6 @@ export function PageHead({ title, sub, actions, inline }: { title: string; sub?:
   )
 }
 
-// Skeleton loader: flat blocks shaped like the content, a slow opacity pulse (static under reduced motion). The words stay for screen readers.
-const SK = { lines: 3, ledger: 4, table: 5, page: 0 }
-export function Loading({ text = 'Memuat...', shape = 'lines', rows }: { text?: string; shape?: 'lines' | 'ledger' | 'table' | 'page'; rows?: number }) {
-  const n = rows ?? SK[shape]
-  return (
-    <div className={`skel skel-${shape}`} role="status" aria-busy="true">
-      <span className="sr">{text}</span>
-      <div aria-hidden="true" className="skel-body">
-        {shape === 'page' ? (
-          <>
-            <i className="skel-bar w40 tall" />
-            <i className="skel-block" />
-            <div className="skel-two"><i className="skel-block" /><i className="skel-block" /></div>
-          </>
-        ) : (
-          Array.from({ length: n }, (_, i) =>
-            shape === 'lines' ? (
-              <i key={i} className={`skel-bar${i === n - 1 ? ' w60' : ''}`} />
-            ) : (
-              <div key={i} className="skel-row">
-                <span className="skel-main"><i className="skel-bar w40" /><i className="skel-bar w70 thin" /></span>
-                {shape === 'table' && <i className="skel-bar w15 hide-sm" />}
-                <i className="skel-bar w15" />
-              </div>
-            ),
-          )
-        )}
-      </div>
-      {shape === 'ledger' && <p className="skel-text" aria-hidden="true" style={{ marginTop: 8, fontSize: 13, color: 'var(--muted)' }}>{text}</p>}
-    </div>
-  )
-}
-
 // Thin indeterminate line in the accent (a static line under reduced motion).
 export const ProgressLine = ({ label }: { label: string }) => (
   <span className="pline" role="status">
@@ -81,13 +49,8 @@ export const ProgressLine = ({ label }: { label: string }) => (
   </span>
 )
 
-// Waiting mark: a thin ring with one accent arc turning at a steady speed (rotation only, nothing pulses or bounces).
-export const Spinner = () => (
-  <svg className="spin-arc" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-    <circle cx="8" cy="8" r="6" fill="none" strokeWidth="2" className="spin-track" />
-    <circle cx="8" cy="8" r="6" fill="none" strokeWidth="2" strokeLinecap="round" strokeDasharray="10 28" className="spin-head" />
-  </svg>
-)
+// Waiting mark: the product's living glyph at work (shape and loop from the approved prototype).
+export const Spinner = () => <AiGlyph state="working" size={14} />
 
 const COPY = 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1'
 // Copy to clipboard; the icon turns into a check and the label into "Disalin" for 1.5 s. No clipboard (or refused): "Gagal menyalin".

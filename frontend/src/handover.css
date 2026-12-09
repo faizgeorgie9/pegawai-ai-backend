@@ -1,8 +1,22 @@
 /* Handover (K3): the Beranda card that names customers waiting for a human, and the Pelanggan page.
    Tokens only: the yellow/blue status colours already exist as --st-wait and --st-run. */
 
-/* ---- Beranda: "Pelanggan butuh manusia" ---- */
-.hv-alert { border-left: 3px solid var(--st-wait); }
+/* ---- Beranda: "Pelanggan butuh manusia" — the terracotta second accent marks the one card that asks for the owner ---- */
+.hv-alert {
+  background: color-mix(in srgb, var(--accent-2) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent-2) 26%, var(--border));
+}
+.hv-alert .ledger-row { margin-inline: 0; padding-inline: 0; border-radius: var(--radius-control); transition: background-color 180ms var(--ease), transform 240ms var(--spring); }
+.hv-alert .ledger li + li { border-top-color: color-mix(in srgb, var(--accent-2) 18%, transparent); }
+.hv-alert .ledger-row .btn { flex: none; }
+@media (hover: hover) {
+  .hv-alert .ledger-row:hover { background: color-mix(in srgb, var(--accent-2) 10%, transparent); }
+  .hv-alert a.ledger-row:hover { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hv-alert .ledger-row { transition: none; }
+  .hv-alert a.ledger-row:hover { transform: none; }
+}
 
 /* ---- Pelanggan: a queue, and one conversation beside it when one is open ---- */
 .hv { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-4); align-items: stretch; }
@@ -17,17 +31,20 @@
 
 /* list */
 .hv-list { gap: var(--s-3); padding-bottom: var(--s-3); }
-/* Three equal columns: wrapping inside a button is fine, an orphan "Semua" row is not. */
-.hv-list .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; }
+/* One row of short labels and their counts: the track stays 36 px and no label wraps (P1-2). */
+.hv-list .seg { display: flex; padding: 2px; align-self: stretch; }
 .hv:not([data-detail]) .hv-list .seg { width: min(100%, 520px); }
-.hv-list .seg button { height: auto; min-height: 32px; padding: 4px 6px; line-height: 1.25; white-space: normal; }
+.hv-list .seg button { flex: 1 1 auto; min-width: 0; height: 30px; min-height: 30px; padding: 0 8px; font-size: var(--t-small); line-height: 1; white-space: nowrap; }
+.hv-list .seg .seg-n { margin-left: 5px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: .8; }
 .hv-rows { display: flex; flex-direction: column; }
 .hv-row { padding-left: var(--s-3); } /* one inset for every row, so names line up with the accent bar */
 .hv-row + .hv-row { border-top: 1px solid var(--rule); }
 .hv-row[data-state="needs_human"] { box-shadow: inset 3px 0 0 var(--st-wait); }
 .hv-row[data-state="human"] { box-shadow: inset 3px 0 0 var(--st-run); }
 .hv-row:has(> a[aria-current="true"]) { background: var(--raised); }
-.hv-row > a { display: block; min-height: 72px; padding: var(--s-3) 0; color: inherit; text-decoration: none; }
+.hv-row > a { position: relative; display: block; min-height: 72px; padding: var(--s-3) 24px var(--s-3) 0; color: inherit; text-decoration: none; cursor: pointer; }
+.hv-row > a::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; transform: rotate(-45deg); }
+.hv-row:hover { background: var(--raised); }
 .hv-row > a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .hv-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); }
 .hv-row-top b { font-weight: 500; }
@@ -57,12 +74,12 @@
 .hv-find { margin-top: var(--s-1); }
 .hv-more { align-self: flex-start; margin-bottom: var(--s-2); }
 
-/* messages: customer and employee left, staff right, system centred with no box */
+/* messages: customer left, the employee AI answers from the right, staff right, system centred with no box */
 .hv-thread { display: flex; flex-direction: column; gap: var(--s-2); }
 .hv-msg { min-width: 0; max-width: 80%; padding: var(--s-2) var(--s-3); border-radius: var(--radius-card); }
 .hv-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.hv-msg[data-from="customer"] { align-self: flex-start; background: var(--raised); }
-.hv-msg[data-from="bot"] { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+.hv-msg[data-from="customer"] { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+.hv-msg[data-from="bot"] { align-self: flex-end; background: var(--accent-wash); border-bottom-right-radius: 4px; }
 .hv-msg[data-from="staff"] { align-self: flex-end; background: var(--st-run-bg); color: var(--st-run-ink); }
 .hv-msg[data-from="system"] { align-self: center; max-width: 90%; padding: 0; text-align: center; color: var(--muted); font-size: 13px; }
 .hv-who { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
@@ -78,7 +95,7 @@
 }
 
 @media (max-width: 640px) {
-  /* Filter labels may wrap; the global 40 px tap target stays. */
-  .hv-list .seg button { height: auto; min-height: 40px; padding: 6px 10px; }
+  /* Still one line (labels are short enough at 390 px); the global 40 px tap target stays. */
+  .hv-list .seg button { height: 40px; min-height: 40px; padding: 0 8px; }
   .hv-msg { max-width: 92%; }
 }

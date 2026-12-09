@@ -135,12 +135,19 @@ def invalidate_model_cache(user_id: str | None = None, bot_id: str | None = None
 
 async def catalog(user_id: str, bot_id: str | None = None) -> dict:
     """Providers available to `(user_id, bot_id)` from Hermes GET /api/model/options. Cached 5 minutes per (user_id, bot_id)."""
+    anchored = False
     if bot_id:
         bot = await db.q1("select id from bots where id = %s and user_id = %s and deleted_at is null and archived_at is null", bot_id, user_id)
         if not bot:
             raise ApiError(404, "Bot tidak ditemukan")
     else:
         bot = await db.q1("select id from bots where user_id = %s and deleted_at is null and archived_at is null order by builtin desc, created_at limit 1", user_id)
+        if not bot:
+            # A workspace that has hired nobody yet (a fresh signup) still needs the model list: the first hire is
+            # chosen from it. Providers are a property of the installation, not of one employee, so the catalog asks
+            # the one profile this server ships (a builtin), else the oldest profile, read-only.
+            bot = await db.q1("select id from bots where deleted_at is null and archived_at is null order by builtin desc, created_at limit 1")
+            anchored = True
         if not bot:
             raise ApiError(404, "Belum ada agen")
 
@@ -176,8 +183,16 @@ async def catalog(user_id: str, bot_id: str | None = None) -> dict:
         provs = None
     if r.status_code != 200 or provs is None:
         raise ApiError(502, "Daftar model belum bisa dibaca. Coba lagi sebentar")
-    data = {"default": {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": profile_effort(target_bot_id)},
-            "providers": provs}
+    # With no employee of its own there is no profile default to report: "Bawaan" stays unspecific and the plan's
+    # own default_model (models_catalog) is what the first hire starts from.
+    data = {
+        "default": (
+            {"model": None, "provider": None, "reasoning_effort": None}
+            if anchored
+            else {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": profile_effort(target_bot_id)}
+        ),
+        "providers": provs,
+    }
     _cache[cache_key] = {"at": time.monotonic(), "data": data}
     return data
 

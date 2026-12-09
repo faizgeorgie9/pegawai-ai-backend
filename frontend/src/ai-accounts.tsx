@@ -1,4 +1,4 @@
-// Alat admin > Kunci layanan AI: the person's own AI accounts. One row per provider, one clear next step.
+// Pengaturan > Kunci layanan AI: the owner's own AI accounts. One row per provider, one clear next step.
 // Nothing here calls a model directly: the screen only stores, tests, and removes keys, and the tier picker in the
 // Atur dialog reads the same list through OWN_SLUGS.
 
@@ -8,7 +8,8 @@ import type { AiProvider, AiProviderId, AiUnavailable } from './bff'
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { ErrorLine } from './ui'
-import { CapChip, Loading } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { CapChip } from './ui-basic'
 import './ai-accounts.css'
 
 type KeyProvider = (typeof AI_KEY_PROVIDERS)[number]
@@ -52,7 +53,7 @@ const NOT_CONNECTED = 'OpenRouter belum tersambung. Coba lagi; jika terus gagal,
 type Notice = { kind: 'ok' | 'bad'; text: string }
 type Return = 'ok' | 'error' | 'unknown'
 
-// Returning from OpenRouter: the BFF redirects to #/pengaturan/akun-ai (now #/alat-admin/akun-ai), and may append ?connect=ok|error.
+// Returning from OpenRouter: the BFF redirects to #/pengaturan/akun-ai, and may append ?connect=ok|error.
 // The URL is the only durable signal; a marker covers the time between "leave" and "come back". Both are consumed once
 // so a refresh never repeats an old message.
 function takeReturn(): Return | null {
@@ -67,7 +68,7 @@ function takeReturn(): Return | null {
   const back = hint === 'ok' || hint === 'error' ? hint : marker ? 'unknown' : null
   if (back)
     try {
-      history.replaceState(null, '', `${location.pathname}${location.search}#/alat-admin/akun-ai`)
+      history.replaceState(null, '', `${location.pathname}${location.search}#/pengaturan/akun-ai`)
     } catch {
       /* the message still shows; only the URL keeps its query */
     }
@@ -264,7 +265,7 @@ export function AiAccounts() {
     return (
       <div className="set-sec">
         <h2 className="set-h">Kunci layanan AI</h2>
-        <Loading text="Memuat akun AI..." shape="ledger" rows={4} />
+        <Preparing what="kunci layanan AI" min={200} />
       </div>
     )
 
@@ -303,7 +304,7 @@ export function AiAccounts() {
   return (
     <div className="set-sec">
       <h2 className="set-h">Kunci layanan AI</h2>
-      <p className="quiet">Pakai akun AI milik Anda sendiri. Biaya pemakaian ditagih langsung oleh penyedianya kepada Anda, bukan lewat paket Pegawai AI.</p>
+      <p className="quiet">Opsional. Pakai akun AI milik usaha Anda sendiri. Tanpa ini, pegawai memakai layanan AI dari Pegawai AI. Biaya pemakaian ditagih langsung oleh penyedianya kepada Anda, bukan lewat paket Pegawai AI.</p>
       {notice &&
         (notice.kind === 'ok' ? (
           <p className="note-box connect-ok" role="status">

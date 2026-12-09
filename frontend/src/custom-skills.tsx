@@ -8,7 +8,8 @@ import type { SkillFile, SkillFileDetail, SkillFileList, SkillScan } from './bff
 import { useAdminMode } from './adminMode'
 import { useData } from './data'
 import { ago, Dialog, ErrorLine, stamp } from './ui'
-import { Empty, Loading, ProgressLine } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty, ProgressLine } from './ui-basic'
 import { sizeText } from './attachments'
 import { forgetReads } from './session-cache'
 import { TEMPLATES } from './skill-templates'
@@ -225,7 +226,7 @@ export function CustomSkills({ slug, canEdit }: { slug: string; canEdit: boolean
       {!allowed && <p className="note-box cs-note">Hanya pemilik yang bisa mengubah cara kerja khusus. Anda bisa melihat isinya.</p>}
       {allowed && full && <p className="quiet cs-limit">Batas 30 cara kerja buatan Anda tercapai. Hapus yang tidak dipakai.</p>}
 
-      {loading && !list && <Loading text="Memuat cara kerja khusus..." shape="lines" rows={3} />}
+      {loading && !list && <Preparing what="cara kerja khusus" min={200} />}
       {error && !list && (
         <ErrorLine
           text="Cara kerja khusus belum bisa dimuat. Coba lagi sebentar."
@@ -731,7 +732,7 @@ function EditorDialog({
               </p>
             ))}
 
-            {state === 'loading' && <Loading text="Memuat cara kerja..." shape="lines" rows={4} />}
+            {state === 'loading' && <Preparing what="cara kerja ini" min={200} />}
             {state === 'error' && <ErrorLine text={loadErr || 'Cara kerja ini belum bisa dimuat. Coba lagi sebentar.'} onRetry={() => setTick((n) => n + 1)} />}
 
             {state === 'ok' && (

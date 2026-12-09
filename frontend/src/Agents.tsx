@@ -10,21 +10,63 @@ import { BotAvatar, CHEVRON, COLORS, ErrorLine, Icon, I, LOCK, botColor, colorLa
 import { AgentSkills } from './skills-ui'
 import { TelegramRow, TelegramTab } from './telegram-ui'
 import { WhatsAppRow, WhatsAppTab } from './whatsapp-ui'
-import { EffortSelect, ModelSelect, modelKey, splitModel } from './ui-extra'
-import { Empty, Loading, Opt, PageHead, statusText, useLoad } from './ui-basic'
+import { EffortSelect, ModelPicker, ModelSelect, modelChoiceLabel, modelKey, splitModel, toModelChoices } from './ui-extra'
+import { Preparing } from './ai-alive'
+import { Empty, Opt, PageHead, statusText, useLoad } from './ui-basic'
+import { StaggerTbody } from './stagger'
+import { TabTrack } from './tabs'
 import { ArchivedBots } from './plan'
 import './pages.css'
 import './workspace.css'
 
 // ---------- Daftar ----------
 export function AgentList() {
-  const { bots, loadState, error, reload } = useData()
+  const { bots, loadState, error, reload, flash, refreshBots } = useData()
+  const admin = useAdminMode()
   const [team, setTeam] = useState('')
   const [q, setQ] = useState('')
   const teams = [...new Set(bots.map((b) => b.team))]
   const shown = bots.filter(
     (b) => (!team || b.team === team) && `${b.name} ${b.role} ${roleLabel(b.role)}`.toLowerCase().includes(q.trim().toLowerCase()),
   )
+  // One catalog read for the whole table: the picker in every row reads the same list, never one request per employee.
+  const modelsFn = useCallback(() => api.models(), [])
+  const models = useLoad(modelsFn)
+  const choices = models.state === 'ok' ? toModelChoices(models.data) : null
+  // Optimistic: the row shows the chosen model at once (and goes back to it if the BFF refuses), so the table
+  // never looks frozen while the save is on its way.
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState('')
+  const [saved, setSaved] = useState('')
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  const clearSaved = useRef(0)
+
+  async function pickModel(b: Bot, key: string) {
+    if (saving === b.id) return
+    const previous = modelKey(b.provider, b.model)
+    if (key === previous) return
+    setPicked((p) => ({ ...p, [b.id]: key }))
+    setProblems((p) => ({ ...p, [b.id]: '' }))
+    setSaving(b.id)
+    try {
+      await api.updateBot(b.id, splitModel(key))
+      flash(`Model ${b.name} disimpan`)
+      setSaved(b.id)
+      window.clearTimeout(clearSaved.current)
+      clearSaved.current = window.setTimeout(() => setSaved(''), 2400)
+      await refreshBots().catch(() => [])
+      setPicked((p) => {
+        const next = { ...p }
+        delete next[b.id]
+        return next
+      })
+    } catch (e) {
+      setPicked((p) => ({ ...p, [b.id]: previous }))
+      setProblems((p) => ({ ...p, [b.id]: errText(e) }))
+    } finally {
+      setSaving('')
+    }
+  }
   return (
     <section className="page">
       <PageHead
@@ -50,7 +92,7 @@ export function AgentList() {
           </select>
         </label>
       </div>
-      {loadState === 'loading' && <Loading text="Memuat pegawai AI..." shape="table" />}
+      {loadState === 'loading' && <Preparing what="daftar pegawai AI" min={280} />}
       {loadState === 'error' && bots.length === 0 && <ErrorLine text={error} onRetry={reload} />}
       {loadState === 'ok' && bots.length === 0 && <Empty title="Belum ada pegawai AI">Klik Pegawai AI baru untuk membuat yang pertama.</Empty>}
       {loadState === 'ok' && bots.length > 0 && shown.length === 0 && <Empty title="Tidak ada yang cocok">Ubah kata cari atau pilihan bagian.</Empty>}
@@ -62,11 +104,12 @@ export function AgentList() {
                 <th>Pegawai AI</th>
                 <th>Peran</th>
                 <th>Bagian</th>
+                <th>Model AI</th>
                 <th>Status</th>
                 <th>Aksi</th>
               </tr>
             </thead>
-            <tbody>
+            <StaggerTbody>
               {shown.map((b) => (
                 <tr key={b.id}>
                   <td data-label="Pegawai AI">
@@ -78,6 +121,28 @@ export function AgentList() {
                   </td>
                   <td data-label="Peran">{roleLabel(b.role)}</td>
                   <td data-label="Bagian"><span className="pill" data-team={b.team}>{teamLabel(b.team)}</span></td>
+                  <td data-label="Model AI">
+                    {admin ? (
+                      <span className="model-cell" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 150 }}>
+                        <ModelPicker
+                          compact
+                          label={`Model AI ${b.name}`}
+                          value={picked[b.id] ?? modelKey(b.provider, b.model)}
+                          choices={choices}
+                          disabled={saving === b.id}
+                          onChange={(v) => void pickModel(b, v)}
+                        />
+                        {saved === b.id && (
+                          <span className="pill ok" role="status" style={{ animation: 'rise 320ms var(--spring)' }}>
+                            Tersimpan
+                          </span>
+                        )}
+                        {problems[b.id] && <small className="err" role="alert">{problems[b.id]}</small>}
+                      </span>
+                    ) : (
+                      <span className="quiet small">{modelChoiceLabel(choices, modelKey(b.provider, b.model))}</span>
+                    )}
+                  </td>
                   <td data-label="Status">{statusText(b)}</td>
                   <td data-label="Aksi">
                     <span className="head-actions">
@@ -91,7 +156,7 @@ export function AgentList() {
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </StaggerTbody>
           </table>
         </div>
       )}
@@ -216,7 +281,7 @@ export function AgentDetail({ id }: { id: string }) {
     box.scrollLeft += r.left - b.left - (b.width - r.width) / 2
   }, [tab, bot.state, allowWhatsApp])
 
-  if (bot.state === 'loading' || telegram === 'unknown') return <section className="page"><Loading text="Memuat pegawai..." shape="page" /></section>
+  if (bot.state === 'loading' || telegram === 'unknown') return <section className="page"><Preparing what="pegawai ini" min={320} /></section>
   if (bot.state === 'error')
     return (
       <section className="page">
@@ -288,7 +353,7 @@ export function AgentDetail({ id }: { id: string }) {
         </div>
       </header>
 
-      <div ref={tablist} className="tabs" role="tablist" aria-label="Bagian detail pegawai" onKeyDown={onTabKey}>
+      <TabTrack active={Math.max(0, tabs.findIndex(([tid]) => tid === tab))} label="Bagian detail pegawai" onKeyDown={onTabKey} className="tabs" trackRef={tablist}>
         {tabs.map(([tid, label]) => (
           <button
             key={tid}
@@ -303,12 +368,12 @@ export function AgentDetail({ id }: { id: string }) {
             {label}
           </button>
         ))}
-      </div>
+      </TabTrack>
 
       <div id={'panel-' + tab} role="tabpanel" aria-labelledby={'tab-' + tab} className="tab-body">
         {tab === 'ringkasan' && (
           <>
-            {extra.state === 'loading' && <Loading text="Memuat pemakaian..." shape="ledger" rows={1} />}
+            {extra.state === 'loading' && <Preparing what="pemakaian" size="sm" min={96} />}
             {extra.state === 'error' && <ErrorLine text={extra.error} onRetry={extra.retry} />}
             {extra.state === 'ok' && (
               <dl className={admin ? (kpis.length === 4 ? 'kpis k4' : 'kpis') : 'kpis k2'}>
@@ -374,7 +439,14 @@ export function AgentDetail({ id }: { id: string }) {
               <b>Izin keamanan</b>
               <small className="quiet small">Tindakan berisiko, misalnya menghapus berkas atau mengirim email, selalu menunggu izin Anda.</small>
             </li>
+            <li>
+              <b>Siapa yang dapat mengubah</b>
+              <small className="quiet small">Hanya Pemilik dan Admin. Karyawan memakai {b.name} tanpa mengubah pengaturannya.</small>
+            </li>
           </ul>
+          <p className="quiet small">
+            Bagian ini menjaga data bisnis Anda. Bila perlu aturan berbeda, buat pegawai baru dengan pilihan yang sesuai.
+          </p>
         </details>
       </div>
 
@@ -404,7 +476,7 @@ export function AgentDetail({ id }: { id: string }) {
 
         {tab === 'pekerjaan' &&
           (extra.state === 'loading' ? (
-            <Loading text="Memuat pekerjaan..." shape="table" />
+            <Preparing what="pekerjaan" min={240} />
           ) : extra.state === 'error' ? (
             <ErrorLine text={extra.error} onRetry={extra.retry} />
           ) : (
@@ -598,7 +670,7 @@ export function AgentEdit({ id }: { id: string }) {
   }, [admin, d, id, setDialog])
 
   if (!admin) return null
-  if (bot.state === 'loading') return <section className="page"><Loading text="Memuat agen..." /></section>
+  if (bot.state === 'loading') return <section className="page"><Preparing what="pegawai ini" min={320} /></section>
   if (bot.state === 'error' || !d)
     return (
       <section className="page">

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
+import './motion.css'
 import App from './App'
 
 // A tab left open across a deploy asks for a chunk name that no longer exists. Reload once per tab so

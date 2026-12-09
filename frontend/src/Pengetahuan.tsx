@@ -5,7 +5,8 @@ import { useAdminMode } from './adminMode'
 import { SourcePicker } from './pick-ui'
 import { DriveLink, KB_ACCEPT, KB_KIND, KB_TYPES_TEXT, KbPreview, bytes, needsDrive } from './kb-ui'
 import { DOTS, ErrorLine, Icon } from './ui'
-import { Loading, PageHead, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { PageHead, useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
 
@@ -162,7 +163,7 @@ export function MySources() {
           )}
         </header>
         <div className="kb-scroll">
-          {items.state === 'loading' && !items.data && <Loading text="Memuat sumber..." shape="lines" />}
+          {items.state === 'loading' && !items.data && <Preparing what="sumber pengetahuan" min={200} />}
           {items.state === 'error' && !items.data && <ErrorLine text={items.error} onRetry={items.retry} />}
           {busy && (
             <div className="kb-row" data-s="processing" aria-live="polite">

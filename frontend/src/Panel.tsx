@@ -4,14 +4,15 @@ import { api, errText } from './bff'
 import type { Bot, Group, Scope, Usage } from './bff'
 import { useAdminMode, useIsAdmin } from './adminMode'
 import { useData } from './data'
-import { CostMeter, Loading, Perkiraan } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { CostMeter, Perkiraan } from './ui-basic'
 import { useRp } from './rupiah'
 import { go } from './router'
 import { BotAvatar, CLOSE, ErrorLine, Icon, botColor, clock, nf, roleLabel, teamLabel } from './ui'
 import './panel.css'
 
 // The Aktivitas tab is the only panel tab that needs the activity table and admin.css. Loading it on demand keeps
-// both off the chat route until the tab is opened; the fallback is the same table skeleton Activity paints first.
+// both off the chat route until the tab is opened; the fallback is the same preparing mark Activity paints first.
 const Activity = lazy(() => import('./Activity'))
 
 // Side panel of a conversation (spec-panel-samping): Berpikir, Token, Aktivitas, Info. The open tab and the width
@@ -192,7 +193,7 @@ export function SidePanel(p: PanelProps) {
         {tab !== 'info' && !p.scope && <p className="quiet pad">Belum ada percakapan. Kirim pesan dulu, lalu datanya muncul di sini.</p>}
         {tab === 'token' && p.scope && <Tokens {...p} scope={p.scope} />}
         {tab === 'aktivitas' && p.scope && (
-          <Suspense fallback={<Loading text="Memuat aktivitas..." shape="table" />}>
+          <Suspense fallback={<Preparing what="aktivitas" min={240} />}>
             <Activity scope={p.scope} version={p.version} />
           </Suspense>
         )}

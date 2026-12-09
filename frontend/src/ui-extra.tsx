@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api, errText } from './bff'
 import { Spinner } from './ui-basic'
-import type { Clarify } from './bff'
+import type { Clarify, ModelCatalog, ModelChoices, ModelOption } from './bff'
 import './action-card.css'
 
 // Page-specific pieces: model and thinking-level pickers, toolset names, run progress and the clarify card.
-// The small shared pieces (Loading, PageHead, Empty, CostMeter, useLoad, ...) live in ui-basic.tsx,
+// The small shared pieces (PageHead, Empty, CostMeter, useLoad, ...) live in ui-basic.tsx,
 // which the first chunk imports.
 
 // Model and thinking-level dropdowns, used by the agent edit page. A model value is "provider|model"; '' = Default.
@@ -46,6 +46,102 @@ export function ModelSelect({ value, onChange, disabled, label = 'Model' }: { va
         ))}
       </select>
       {err && <small className="err" role="alert">{err}</small>}
+    </label>
+  )
+}
+
+// ---------- the plan-aware model picker ----------
+// Everything a screen needs to offer a model choice, from the one catalog call the screen already made.
+// (`api.models()` also carries the plan: each model's tier, whether this plan allows it, and the plan's default.)
+export function toModelChoices(cat: ModelCatalog | null | undefined): ModelChoices | null {
+  if (!cat) return null
+  return { models: cat.models ?? [], default_model: cat.default_model ?? '' }
+}
+
+// One fetch per screen; screens that also need the error/retry state use useLoad(api.models) and toModelChoices.
+export function useModelChoices(): ModelChoices | null {
+  const [choices, setChoices] = useState<ModelChoices | null>(null)
+  useEffect(() => {
+    let live = true
+    api.models().then(
+      (c) => live && setChoices(toModelChoices(c)),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+  return choices
+}
+
+export const modelChoiceOf = (choices: ModelChoices | null, key: string): ModelOption | undefined =>
+  key ? choices?.models.find((m) => m.key === key) : undefined
+
+// The name to show for a stored model: its label when the catalog knows it, else the id, else "Bawaan".
+export function modelChoiceLabel(choices: ModelChoices | null, key: string): string {
+  if (!key) return 'Bawaan'
+  return modelChoiceOf(choices, key)?.label ?? splitModel(key).model ?? key
+}
+
+// Models grouped by the brand that serves them, in catalog order: Claude, GPT, Gemini, OpenCode Go, ...
+function byProvider(models: ModelOption[]): { name: string; models: ModelOption[] }[] {
+  const groups: { name: string; models: ModelOption[] }[] = []
+  for (const m of models) {
+    const g = groups.find((x) => x.name === m.provider_name)
+    if (g) g.models.push(m)
+    else groups.push({ name: m.provider_name, models: [m] })
+  }
+  return groups
+}
+
+// The model of one employee. Grouped by provider, the tier in plain words beside the name, and a model the plan
+// does not cover stays visible but disabled with the package that unlocks it. `compact` drops the label and sits
+// inside a table cell; the caller still passes its own label for screen readers.
+export function ModelPicker({
+  value,
+  onChange,
+  choices,
+  label = 'Model AI',
+  compact,
+  disabled,
+}: {
+  value: string
+  onChange: (v: string) => void
+  choices: ModelChoices | null
+  label?: string
+  compact?: boolean
+  disabled?: boolean
+}) {
+  const chosen = modelChoiceOf(choices, value)
+  const groups = byProvider(choices?.models ?? [])
+  const select = (
+    <select
+      value={value}
+      disabled={disabled || !choices}
+      aria-label={compact ? label : undefined}
+      onChange={(e) => onChange(e.target.value)}
+      style={compact ? { maxWidth: 210 } : undefined}
+    >
+      {/* An empty value means the employee follows its own profile, which may not be the plan's default model. */}
+      <option value="">{choices ? 'Bawaan' : 'Memuat pilihan model…'}</option>
+      {value && !chosen && <option value={value}>{splitModel(value).model ?? value}</option>}
+      {groups.map((g) => (
+        <optgroup key={g.name} label={g.name}>
+          {g.models.map((m) => (
+            <option key={m.key} value={m.key} disabled={!m.allowed}>
+              {compact ? m.label : `${m.label} · ${m.plain}`}
+              {!m.allowed && m.locked_reason ? ` — ${m.locked_reason}` : ''}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  )
+  if (compact) return select
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {select}
     </label>
   )
 }

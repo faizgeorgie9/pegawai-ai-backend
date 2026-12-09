@@ -4,28 +4,24 @@ import type { ServerResponse } from 'node:http'
 import react from '@vitejs/plugin-react'
 import { compression } from 'vite-plugin-compression2'
 
-// index.html cannot name the hashed DM Sans file, and a plain preload would be a second (wasted) download. This hook
-// runs once the bundle is known and inserts one <link rel="preload"> for it with the configured base, so the latin
-// font starts downloading with the HTML instead of after the render-blocking CSS.
-function preloadLatinFont(): Plugin {
+// The two faces the first screen uses: Fraunces for headings and Karla for body. Both are variable files in
+// public/fonts, so one preload per family covers every weight. The hook writes them with the configured base.
+function preloadFonts(): Plugin {
   let base = '/'
+  const files = ['karla-latin.woff2', 'fraunces-latin.woff2']
   return {
-    name: 'pegawai-preload-font',
+    name: 'pegawai-preload-fonts',
     apply: 'build',
     configResolved(config) {
       base = config.base
     },
     transformIndexHtml: {
       order: 'post',
-      handler(html, ctx) {
-        const font = Object.values(ctx.bundle ?? {}).find(
-          (a) => a.type === 'asset' && /dm-sans-latin-wght[^/]*\.woff2$/.test(a.fileName),
-        )
-        if (!font) return html
-        return html.replace(
-          '</head>',
-          `    <link rel="preload" href="${base}${font.fileName}" as="font" type="font/woff2" crossorigin>\n  </head>`,
-        )
+      handler(html) {
+        const links = files
+          .map((file) => `    <link rel="preload" href="${base}fonts/${file}" as="font" type="font/woff2" crossorigin>`)
+          .join('\n')
+        return html.replace('</head>', `${links}\n  </head>`)
       },
     },
   }
@@ -71,7 +67,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [
       react(),
-      preloadLatinFont(),
+      preloadFonts(),
       // Pre-compress at build time so nginx serves .gz/.br straight from disk (gzip_static) without per-request CPU.
       // Files below 1 KB gain nothing and keep chunked encoding; images and fonts are already compressed by format.
       compression({ algorithms: ['gzip', 'brotliCompress'], threshold: 1024 }),
@@ -94,6 +90,9 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules[\\/](react-markdown|remark-[^\\/]+|mdast-[^\\/]+|micromark[^\\/]*|unified|unist-[^\\/]+|hast-[^\\/]+|vfile[^\\/]*|property-information|hast-util-[^\\/]+|mdast-util-[^\\/]+|micromark-[^\\/]+|unist-util-[^\\/]+|bail|ccount|character-entities[^\\/]*|comma-separated-tokens|decode-named-character-reference|devlop|escape-string-regexp|estree-[^\\/]+|html-url-attributes|inline-style-parser|is-plain-obj|longest-streak|markdown-table|space-separated-tokens|stringify-entities|style-to-[^\\/]+|trim-lines|trough|zwitch|@ungap[\\/][^\\/]+)[\\/]/,
               },
               { name: 'qr', test: /node_modules[\\/]uqr[\\/]/ },
+              // The shell's own helpers are used by the entry and by every page chunk. One shared chunk
+              // compresses far better than one file per module, and keeps the entry chunk to its wiring.
+              { name: 'shell', test: /src[\\/](data|ui-basic|ai-alive|ui|rupiah|features|handover|actions|adminMode|motion)\.(tsx?|ts)$/ },
             ],
           },
         },

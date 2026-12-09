@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, errText } from './bff'
 import type { Money, MonthUsage } from './bff'
 import { useAdminMode, useIsAdmin } from './adminMode'
+import { AiAccounts } from './ai-accounts'
 import { useData } from './data'
+import { useFeatures } from './features'
 import { ErrorLine, nf } from './ui'
-import { CostMeter, Loading, PageHead, Perkiraan, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { CostMeter, PageHead, Perkiraan, useLoad } from './ui-basic'
 import './pages.css'
 import './workspace.css'
 import { Switch } from './ws-common'
@@ -13,11 +16,13 @@ import { BusinessProfileSection } from './business-profile'
 import MembersSection from './members'
 import { useRp } from './rupiah'
 import { ArchivedPanel, PaketChoices, QuotaWarning } from './plan'
+import { TabTrack, useTabIndicatorY } from './tabs'
 
 // #/pengaturan/<bagian>. Left: the sections (a scrolling row on small screens). Right: the section, one sentence per option.
 const SECTIONS = [
   { id: 'bisnis', label: 'Bisnis', admin: true },
   { id: 'anggota', label: 'Anggota tim', admin: true },
+  { id: 'akun-ai', label: 'Kunci layanan AI', admin: true },
   { id: 'akun', label: 'Akun', admin: false },
   { id: 'notifikasi', label: 'Notifikasi', admin: false },
   { id: 'paket', label: 'Paket & pemakaian', admin: true },
@@ -31,13 +36,17 @@ const ZONES: [string, string][] = [['Asia/Jakarta', 'WIB (Asia/Jakarta)'], ['Asi
 export default function Settings({ section }: { section?: string }) {
   const isAdmin = useIsAdmin()
   const { me } = useData()
+  const features = useFeatures()
   // Bisnis, Anggota tim, Paket and Data are owner/admin-only (the BFF refuses a staff save);
   // an employee gets their own account and notifications. A hidden section is not reachable by a deep link either.
   // Six for the owner: Akun is the employee's own page and is not listed beside Bisnis for an admin.
-  const sections = SECTIONS.filter((s) => (!s.admin || isAdmin) && (s.id !== 'akun' || !isAdmin))
+  // Kunci layanan AI is the owner's own keys, offered while the BFF serves them.
+  const visible = (s: (typeof SECTIONS)[number]) =>
+    (!s.admin || isAdmin) && (s.id !== 'akun' || !isAdmin) && (s.id !== 'akun-ai' || (isAdmin && features.aiAccounts))
+  const sections = SECTIONS.filter(visible)
   const target = SECTIONS.find((s) => s.id === (ALIAS[section ?? ''] ?? section))
-  const cur = target && (!target.admin || isAdmin) && (target.id !== 'akun' || !isAdmin) ? target.id : isAdmin ? 'bisnis' : 'akun'
-  const nav = useRef<HTMLElement>(null)
+  const cur = target && visible(target) ? target.id : isAdmin ? 'bisnis' : 'akun'
+  const { track: nav, ind: navInd } = useTabIndicatorY(Math.max(0, sections.findIndex((s) => s.id === cur)))
   // On a phone the tab row scrolls sideways; keep the open section's tab out from under the edge fade.
   useEffect(() => {
     const box = nav.current
@@ -51,6 +60,7 @@ export default function Settings({ section }: { section?: string }) {
       <PageHead title="Pengaturan" sub={isAdmin ? 'Atur bisnis, anggota tim, dan tagihan.' : 'Atur akun dan notifikasi Anda.'} />
       <div className="set-layout">
         <nav ref={nav} className="set-nav" aria-label="Bagian pengaturan">
+          <span className="tab-ind v" ref={navInd} aria-hidden="true" />
           {sections.map((s) => (
             <a key={s.id} href={`#/pengaturan/${s.id}`} aria-current={s.id === cur ? 'page' : undefined} aria-label={s.label}>
               {s.label}
@@ -65,6 +75,7 @@ export default function Settings({ section }: { section?: string }) {
             </>
           )}
           {cur === 'akun' && <General />}
+          {cur === 'akun-ai' && isAdmin && features.aiAccounts && <AiAccounts />}
           {cur === 'anggota' && isAdmin && <MembersSection me={me?.user.id ?? null} />}
           {cur === 'notifikasi' && <Notifications />}
           {cur === 'paket' && isAdmin && <Plan />}
@@ -136,14 +147,14 @@ function General({ admin }: { admin?: boolean }) {
         </select>
       </Row>
       <Row title="Tema" hint="Terang atau gelap.">
-        <div className="seg" role="group" aria-label="Tema">
+        <TabTrack active={dark ? 1 : 0} role="group" label="Tema" className="seg">
           <button type="button" aria-pressed={!dark} onClick={() => setTheme(false)}>
             Terang
           </button>
           <button type="button" aria-pressed={dark} onClick={() => setTheme(true)}>
             Gelap
           </button>
-        </div>
+        </TabTrack>
       </Row>
       {problem}
     </div>
@@ -284,7 +295,7 @@ function Plan() {
   const spent = me?.usage.cost.usd // refetch the breakdown when the month's cost changes
   const fn = useCallback(() => api.usageMonth(), [spent])
   const m = useLoad(fn)
-  if (!me) return <div className="set-sec">{loadState === 'loading' ? <Loading text="Memuat paket..." /> : <p className="quiet">Data paket belum terbaca.</p>}</div>
+  if (!me) return <div className="set-sec">{loadState === 'loading' ? <Preparing what="paket" min={200} /> : <p className="quiet">Data paket belum terbaca.</p>}</div>
   const { usage: u } = me
   const d = m.data
   return (
@@ -340,7 +351,7 @@ function Plan() {
           {new Date(d.updated_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: d.period.timezone })}. Dihitung dari token yang benar-benar terpakai (teks masuk, teks keluar, dan teks yang diingat ulang) dikali harga model per 1 juta token. Token adalah potongan kecil teks yang dibaca dan ditulis model. {d.basis === 'estimated' ? 'Angka berlabel "perkiraan" memakai harga yang belum diverifikasi.' : 'Semua harga sudah diverifikasi dari halaman resmi penyedia.'}
         </p>
       )}
-      {m.state === 'loading' && !d && <Loading text="Memuat rincian..." />}
+      {m.state === 'loading' && !d && <Preparing what="rincian biaya" size="sm" min={160} />}
       {m.state === 'error' && !d && <ErrorLine text={m.error} onRetry={m.retry} />}
       {d && (
         <>

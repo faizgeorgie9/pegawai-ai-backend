@@ -71,7 +71,7 @@ const SCREENS: Screen[] = [
   { name: 'pengaturan-bisnis', hash: '/pengaturan/bisnis', ready: 'Zona waktu' },
   { name: 'pengaturan-profil', hash: '/pengaturan/bisnis', ready: 'Profil Bisnis' },
   { name: 'pengaturan-notifikasi', hash: '/pengaturan/notifikasi', ready: 'Kabar saat pegawai selesai bekerja.' },
-  { name: 'pengaturan-akun-ai', hash: '/alat-admin/akun-ai', ready: 'Kunci layanan AI' },
+  { name: 'pengaturan-akun-ai', hash: '/pengaturan/akun-ai', ready: 'Kunci layanan AI' },
   { name: 'pengaturan-paket', hash: '/pengaturan/paket', ready: 'Paket & pemakaian' },
   { name: 'pengaturan-data', hash: '/pengaturan/data', ready: 'Data & ekspor' },
   { name: 'mulai', hash: '/mulai', ready: 'Siapkan pegawai AI Anda' },
@@ -231,7 +231,7 @@ async function measure(page: Page, screen: string, width: number, mode: string):
       const style = (el: Element) => getComputedStyle(el)
       const rect = (el: Element) => el.getBoundingClientRect()
       const visible = (el: Element) => {
-        if (el.closest('[hidden], dialog:not([open]), .sr, .skel, .scrim, #pa-mock-badge')) return false
+        if (el.closest('[hidden], dialog:not([open]), .sr, .skel, .prep, .scrim, #pa-mock-badge')) return false
         const closed = el.closest('details:not([open])')
         if (closed && el !== closed.querySelector(':scope > summary')) return false
         for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {

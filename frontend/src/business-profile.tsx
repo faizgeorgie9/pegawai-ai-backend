@@ -8,7 +8,8 @@ import type { BusinessProfile, BusinessProfileField } from './bff'
 import { useData } from './data'
 import { markNamed } from './Onboarding'
 import { ErrorLine } from './ui'
-import { Loading, Opt, useLoad } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Opt, useLoad } from './ui-basic'
 
 const MAX = 500
 
@@ -63,7 +64,7 @@ export function BusinessProfileForm({ submitLabel = 'Simpan Profil Bisnis', intr
     setValues((v) => ((v.brand_name ?? '').trim() ? v : { ...v, brand_name: prefill }))
   }, [brandPrefill, read.state])
 
-  if (read.state === 'loading') return <Loading text="Memuat Profil Bisnis..." shape="lines" rows={4} />
+  if (read.state === 'loading') return <Preparing what="profil bisnis" min={200} />
   if (read.state === 'error' || !read.data) {
     return <ErrorLine text={read.error || 'Profil Bisnis belum bisa dimuat.'} onRetry={read.retry} />
   }
@@ -169,7 +170,7 @@ export function BusinessProfileSection() {
   const { settings, saveSettings } = useData()
   return (
     <div className="set-sec">
-      <h2 className="set-h">Profil Bisnis</h2>
+      <h2>Profil Bisnis</h2>
       <p className="quiet">Dibaca semua pegawai siap pakai. Isi sekali; ubah di sini kapan saja.</p>
       <BusinessProfileForm
         brandPrefill={settings.company_name}

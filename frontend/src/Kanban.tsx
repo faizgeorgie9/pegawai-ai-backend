@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, errText } from './bff'
 import type { Schedule, TaskAction, TaskBoard, TaskCard, TaskColumnId } from './bff'
 import { useAdminMode, useIsAdmin } from './adminMode'
@@ -6,7 +6,9 @@ import { useData } from './data'
 import TaskPanel from './TaskPanel'
 import type { Ask } from './TaskPanel'
 import { BotAvatar, DOTS, Dialog, ErrorLine, Icon, taskLine } from './ui'
-import { Empty, Loading } from './ui-basic'
+import { Preparing } from './ai-alive'
+import { Empty } from './ui-basic'
+import { TabTrack } from './tabs'
 import { useRp } from './rupiah'
 import './pages.css'
 import './workspace.css'
@@ -95,7 +97,7 @@ function useNarrow() {
   return on
 }
 
-function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Promise<unknown>) => Promise<void>; open: Open }) {
+function Card({ c, ask, act, open, grab }: { c: TaskCard; ask: Ask; act: (f: () => Promise<unknown>) => Promise<void>; open: Open; grab: (id: string, el: HTMLElement) => void }) {
   const rp = useRp()
   const admin = useAdminMode()
   const [menu, setMenu] = useState(false)
@@ -119,7 +121,7 @@ function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Pro
     else if (a.confirm) ask({ text: a.confirm, ok: a.label, danger: a.id === 'cancel', run: () => api.taskVerb(c.id, a.id) })
     else void act(() => api.taskVerb(c.id, a.id))
   }
-  const tone = c.outcome === 'failed' ? 'bad' : 'plain'
+  const tone = c.outcome === 'failed' ? 'bad' : c.outcome === 'cancelled' ? 'archived' : 'plain'
   // Moving a task (drag, "Kerjakan sekarang", "Setujui") changes it: the owner's call. Employees read the card.
   const drag = admin && DRAGGABLE.includes(c.column) && c.kind !== 'plan'
   // One stripe, one meaning: only a task marked important gets it (failed cases already carry the "Gagal" pill).
@@ -127,11 +129,17 @@ function Card({ c, ask, act, open }: { c: TaskCard; ask: Ask; act: (f: () => Pro
     <li
       className="kcard"
       data-col={c.column}
+      data-task-id={c.id}
       data-bad={c.outcome === 'failed' || undefined}
       draggable={drag}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', c.id)
         e.dataTransfer.effectAllowed = 'move'
+        e.currentTarget.dataset.dragging = '1' // the lift follows the pointer only while the card is held
+        grab(c.id, e.currentTarget)
+      }}
+      onDragEnd={(e) => {
+        delete e.currentTarget.dataset.dragging
       }}
       style={{ borderLeftColor: c.priority > 0 ? 'var(--st-wait)' : 'transparent' }}
     >
@@ -534,6 +542,30 @@ export default function Kanban() {
   const narrow = useNarrow()
   const [tabCol, setTabCol] = useState<TaskColumnId>('queue')
   const picked = useRef(false)
+  // FLIP for a dropped card: its old rectangle, then 180 ms from there to wherever the refreshed board puts it.
+  const dragRect = useRef<{ id: string; rect: DOMRect } | null>(null)
+  const grab = useCallback((id: string, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect()
+    dragRect.current = { id, rect }
+    window.setTimeout(() => {
+      if (dragRect.current?.rect === rect) dragRect.current = null
+    }, 2500)
+  }, [])
+  useLayoutEffect(() => {
+    const from = dragRect.current
+    if (!from) return
+    dragRect.current = null
+    const el = document.querySelector<HTMLElement>(`.kcard[data-task-id="${from.id}"]`)
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const now = el.getBoundingClientRect()
+    const dx = from.rect.left - now.left
+    const dy = from.rect.top - now.top
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
+      duration: 180,
+      easing: 'cubic-bezier(.2, .7, .2, 1)',
+    })
+  }, [board])
 
   const load = useCallback(
     (quiet = false) => {
@@ -715,7 +747,7 @@ export default function Kanban() {
 
       {state === 'loading' && (
         <div className="kb-load">
-          <Loading text="Memuat papan..." shape="ledger" rows={3} />
+          <Preparing what="papan tugas" min={280} />
         </div>
       )}
       {state === 'error' && <ErrorLine text={error} onRetry={() => load()} />}
@@ -738,10 +770,10 @@ export default function Kanban() {
         </div>
       )}
       {state === 'ok' && narrow && !archived && (
-        <div
+        <TabTrack
+          active={Math.max(0, columns.findIndex((c) => c.id === tabCol))}
+          label="Kolom tugas"
           className="tabs kb-tabs"
-          role="tablist"
-          aria-label="Kolom tugas"
           onKeyDown={(e) => {
             const ids = columns.map((c) => c.id)
             const i = ids.indexOf(tabCol)
@@ -771,7 +803,7 @@ export default function Kanban() {
               {COLUMN_LABEL[c.id] ?? c.label} <b className={'num' + (c.id === 'needs_you' && c.total > 0 ? ' pill warn' : '')}>{c.total}</b>
             </button>
           ))}
-        </div>
+        </TabTrack>
       )}
       {state === 'ok' && total > 0 && (
         <div className="kb-grid" data-one={archived || undefined}>
@@ -829,7 +861,7 @@ export default function Kanban() {
               ) : (
                 <ul className="kb-cards">
                   {c.cards.map((x) => (
-                    <Card key={x.id} c={x} ask={setConfirm} act={act} open={(id, edit = false) => setOpened({ id, edit })} />
+                    <Card key={x.id} c={x} ask={setConfirm} act={act} open={(id, edit = false) => setOpened({ id, edit })} grab={grab} />
                   ))}
                 </ul>
               )}

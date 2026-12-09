@@ -39,13 +39,13 @@ figure.att-card { display: block; }
 .att-video-box { position: relative; background: var(--raised); overflow: hidden; }
 .att-video-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: var(--raised); }
 .att-video-el { width: 100%; height: 100%; display: block; background: #000; }
-.att-video .att-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 56px; height: 56px; padding: 0; border-radius: 999px; }
+.att-video .att-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 56px; height: 56px; padding: 0; border-radius: var(--radius-pill); }
 .att-video .att-play:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 82%, var(--surface)); }
 
 /* ---- audio ---- */
 .att-audio-card { width: min(100%, 420px); }
 .att-audio { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); }
-.att-audio-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 999px; background: var(--raised); color: var(--muted); }
+.att-audio-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--radius-pill); background: var(--raised); color: var(--muted); }
 .att-audio-player { padding: 0 var(--s-3) var(--s-3); }
 
 /* ---- document ---- */
@@ -85,9 +85,9 @@ figure.att-card { display: block; }
 .lb-count { flex: none; }
 .lb-dl { flex: none; }
 .lb-err { color: #f9a9b7; }
-.lb .lb-close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 999px; color: #fff; background: rgb(0 0 0 / .45); }
+.lb .lb-close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: var(--radius-pill); color: #fff; background: rgb(0 0 0 / .45); }
 .lb .lb-close:hover { background: rgb(0 0 0 / .65); color: #fff; }
-.lb .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 999px; color: #fff; background: rgb(0 0 0 / .45); }
+.lb .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: var(--radius-pill); color: #fff; background: rgb(0 0 0 / .45); }
 .lb .lb-nav:hover { background: rgb(0 0 0 / .65); color: #fff; }
 .lb-prev { left: var(--s-2); }
 .lb-next { right: var(--s-2); }

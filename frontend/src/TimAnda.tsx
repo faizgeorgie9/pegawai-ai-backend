@@ -4,6 +4,7 @@ import { useData } from './data'
 import { agenPath, botPath } from './router'
 import { BotAvatar, botColor, roleLabel } from './ui'
 import { Empty, statusText } from './ui-basic'
+import { StaggerUl } from './stagger'
 
 // Beranda's employee list: who works for this business, what they are doing, and the two things a user does with them.
 export function TimAnda() {
@@ -35,7 +36,7 @@ export function TimAnda() {
         </Empty>
       ) : (
         <>
-          <ul className="ledger team-grid">
+          <StaggerUl className="ledger team-grid">
             {shown.map((b) => {
               const still = b.status === 'idle' && !b.deleteError
               const line = still ? `Siap · ${roleLabel(b.role)}` : statusText(b)
@@ -69,7 +70,7 @@ export function TimAnda() {
                 </li>
               )
             })}
-          </ul>
+          </StaggerUl>
           {sorted.length > 3 && (
             <button
               type="button"

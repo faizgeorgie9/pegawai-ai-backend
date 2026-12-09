@@ -5,8 +5,10 @@ import { useData } from './data'
 import { featureOn } from './features'
 import { botPath, groupPath, go, parse } from './router'
 import { BotAvatar, COLORS, Dialog, ErrorLine, botColor, colorLabel, roleLabel, teamLabel } from './ui'
+import { freeDefaultName } from './industry-catalog'
 import { Opt } from './ui-basic'
-import { modelKey, splitModel } from './ui-extra'
+import { ModelPicker, modelKey, splitModel, useModelChoices } from './ui-extra'
+import { TabTrack } from './tabs'
 import './pages.css'
 import { TIERS, ownSlugs, sameRoute, tierOf, tiersFrom } from './modelTiers'
 import type { TierId } from './modelTiers'
@@ -72,9 +74,14 @@ function BotDialog({ onClose }: { onClose: () => void }) {
   const [newTeam, setNewTeam] = useState(false)
   const [color, setColor] = useState('rose')
   const [persona, setPersona] = useState('')
+  const [model, setModel] = useState('')
+  const [modelTouched, setModelTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Problem>(null)
   const [tried, setTried] = useState(false)
+  const choices = useModelChoices()
+  // The plan's default model until the owner picks another one for this hire.
+  const chosenModel = modelTouched ? model : (choices?.default_model ?? '')
   const teams = [...new Set(bots.map((b) => b.team))]
   const NEW = '__new'
 
@@ -105,7 +112,7 @@ function BotDialog({ onClose }: { onClose: () => void }) {
     setRole(t.role || t.title)
     setTeam(t.team || t.division?.name || '')
     setNewTeam(false)
-    setName(t.kind === 'builtin' ? t.name : '')
+    setName(t.kind === 'builtin' ? t.name : freeDefaultName(t, new Set(bots.map((b) => b.name.trim().toLowerCase()))))
     // Role fields start empty: the shown default is only a hint. Sending it back would pin the generic phrase
     // into the employee instead of letting the BFF resolve its own default ({{kontak_eskalasi}} and friends).
     setValues({})
@@ -122,10 +129,12 @@ function BotDialog({ onClose }: { onClose: () => void }) {
     setProblem(null)
     try {
       const filled = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ''))
+      const picked = splitModel(chosenModel)
+      const withModel = picked.model && picked.provider ? { model: picked.model, provider: picked.provider } : {}
       const b = await api.createBot(
         tab === 'template'
-          ? { ...body, template: tpl, ...(Object.keys(filled).length ? { values: filled } : {}) }
-          : { ...body, persona: persona.trim() },
+          ? { ...body, template: tpl, ...(Object.keys(filled).length ? { values: filled } : {}), ...withModel }
+          : { ...body, persona: persona.trim(), ...withModel },
       )
       await refreshBots().catch(() => [])
       refreshMe()
@@ -178,6 +187,17 @@ function BotDialog({ onClose }: { onClose: () => void }) {
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Nama pegawai baru" aria-invalid={tried && !!errs.name} />
         {err('name')}
       </label>
+      {choices !== null && choices.models.length > 0 && (
+        <ModelPicker
+          label="Model AI untuk pegawai ini"
+          choices={choices}
+          value={chosenModel}
+          onChange={(v: string) => {
+            setModelTouched(true)
+            setModel(v)
+          }}
+        />
+      )}
       {isPackage ? (
         (selected?.fields ?? []).map((f) => (
           <label className="field" key={f.key}>
@@ -225,13 +245,13 @@ function BotDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Pegawai AI baru" onClose={onClose} wide>
       <form onSubmit={(e) => void submit(e)} className="dlg-body" noValidate>
-        <div className="seg" role="tablist" aria-label="Cara membuat pegawai">
+        <TabTrack active={tab === 'template' ? 0 : 1} label="Cara membuat pegawai" className="seg">
           {(['template', 'custom'] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} disabled={busy} onClick={() => { setTab(t); setProblem(null) }}>
               {t === 'template' ? 'Pegawai siap pakai' : 'Buat sendiri'}
             </button>
           ))}
-        </div>
+        </TabTrack>
 
         {tab === 'template' ? (
           <>

@@ -70,10 +70,19 @@ def ai_env(tmp_path, monkeypatch):
         if "select id from bots where user_id = %s and deleted_at is null" in s:
             uid = params[0]
             return [{"id": b["id"]} for b in state["bots"].values() if b["user_id"] == uid and not b["deleted_at"]]
+        if "from plans order by sort" in s:
+            # The catalog decorates each model with the workspace's plan tiers (models_catalog.decorate).
+            return [
+                {"id": "starter", "name": "Starter", "allowed_model_tiers": ["fast"]},
+                {"id": "pro", "name": "Pro", "allowed_model_tiers": ["fast", "balanced"]},
+                {"id": "bisnis", "name": "Bisnis", "allowed_model_tiers": ["fast", "balanced", "advanced"]},
+            ]
         return []
 
     async def fake_q1(sql, *params):
         s = " ".join(sql.lower().split())
+        if "from users u left join workspaces w" in s:
+            return {"id": "pro", "name": "Pro", "allowed_model_tiers": ["fast", "balanced"]}
         if "from bots where id = %s and user_id = %s and deleted_at is null" in s:
             bid, uid = params[0], params[1]
             b = state["bots"].get(bid)
