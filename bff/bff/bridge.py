@@ -22,7 +22,7 @@ from ruamel.yaml import YAML
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import actions, auth, config, db, integrations, kb, mcp_privileges, social
+from . import actions, auth, config, db, integrations, kb, mcp_privileges, social, youtube
 from .errors import ApiError
 
 log = logging.getLogger("bff.bridge")
@@ -441,6 +441,13 @@ def build() -> FastMCP:
     mcp.tool(description="Read concise Instagram Business/Creator account summary & insights for '7d' or '30d'.")(social_analytics)
     mcp.tool(description="List tools available on the owner's connected Canva account via official Canva MCP.")(canva_tools)
     mcp.tool(description="Call a Canva MCP tool on behalf of the owner; exported images/PDFs/videos are saved as permanent artifacts.")(canva_call)
+    mcp.tool(description="Read the owner's connected YouTube channel profile and statistics (subscribers, total views, video count).")(youtube_channel_overview)
+    mcp.tool(description="List recent videos on the owner's YouTube channel with views, likes, comments, and privacy status.")(youtube_list_videos)
+    mcp.tool(description="Read top-level comments on a YouTube video by video_id.")(youtube_list_comments)
+    mcp.tool(description="Ask the owner to approve replying to a YouTube comment (comment_id + text). Never posts without approval.")(youtube_reply_comment)
+    mcp.tool(description="Ask the owner to approve updating a YouTube video's title, description, or privacy_status (private/unlisted/public).")(youtube_update_video)
+    mcp.tool(description="Ask the owner to approve permanently deleting a YouTube video by video_id. Never deletes without approval.")(youtube_delete_video)
+    mcp.tool(description="Ask the owner to approve uploading an owned video artifact_id to YouTube (title, description, privacy_status='private').")(youtube_upload_video)
     return mcp
 
 
@@ -513,6 +520,106 @@ async def canva_call(tool_name: str, arguments: dict | None = None, ctx: Context
         return out or "Selesai."
     except ApiError as e:
         return "Canva belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+# ---------- YouTube (Channel, Videos, Comments, Upload) ----------
+
+async def youtube_channel_overview(ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("youtube_channel_overview", ctx):
+        return err
+    try:
+        ch = await youtube.channel_overview(_user())
+        return (
+            f"Channel YouTube: {ch['title']} ({ch['handle'] or ch['channel_id']})\n"
+            f"Subscriber: {ch['subscribers']:,} | Total views: {ch['total_views']:,} | Video: {ch['video_count']:,}"
+        )
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def youtube_list_videos(max_results: int = 10, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("youtube_list_videos", ctx):
+        return err
+    try:
+        vids = await youtube.list_videos(_user(), max_results=max_results)
+        if not vids:
+            return "Belum ada video di channel YouTube Anda."
+        lines = [
+            f"- [{v['video_id']}] {v['title']} ({v['privacy']}) — {v['views']:,} views, {v['likes']:,} likes, {v['comments']:,} komentar | {v['url']}"
+            for v in vids
+        ]
+        return "Daftar video YouTube terbaru:\n" + "\n".join(lines)
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def youtube_list_comments(video_id: str, max_results: int = 20, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("youtube_list_comments", ctx):
+        return err
+    try:
+        items = await youtube.list_comments(_user(), video_id, max_results=max_results)
+        if not items:
+            return f"Belum ada komentar pada video {video_id}."
+        lines = [f"- [{c['comment_id']}] {c['author']}: {c['text']} ({c['likes']} likes)" for c in items]
+        return f"Komentar terbaru pada video {video_id}:\n" + "\n".join(lines)
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def youtube_reply_comment(comment_id: str, text: str, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("youtube_reply_comment", ctx):
+        return err
+    try:
+        a = await youtube.request_reply_comment(_user(), comment_id, text, await _source(ctx))
+        return actions.WAITING.format(id=a["short_id"])
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def youtube_update_video(
+    video_id: str,
+    title: str = "",
+    description: str | None = None,
+    privacy_status: str | None = None,
+    ctx: Context = None,  # type: ignore[assignment]
+) -> str:
+    if err := _check_privilege("youtube_update_video", ctx):
+        return err
+    try:
+        a = await youtube.request_update_video(
+            _user(), video_id, title=title, description=description, privacy_status=privacy_status, source=await _source(ctx),
+        )
+        return actions.WAITING.format(id=a["short_id"])
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def youtube_delete_video(video_id: str, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("youtube_delete_video", ctx):
+        return err
+    try:
+        a = await youtube.request_delete_video(_user(), video_id, await _source(ctx))
+        return actions.WAITING.format(id=a["short_id"])
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
+
+
+async def youtube_upload_video(
+    artifact_id: str,
+    title: str,
+    description: str = "",
+    privacy_status: str = "private",
+    ctx: Context = None,  # type: ignore[assignment]
+) -> str:
+    if err := _check_privilege("youtube_upload_video", ctx):
+        return err
+    try:
+        a = await youtube.request_upload_video(
+            _user(), artifact_id, title, description=description, privacy_status=privacy_status, source=await _source(ctx),
+        )
+        return actions.WAITING.format(id=a["short_id"])
+    except ApiError as e:
+        return "YouTube belum disambungkan. Minta pengguna menghubungkannya di halaman Aplikasi." if e.extra.get("needs") == "connect" else f"Error: {e.message}"
 
 
 # ---------- auth ----------

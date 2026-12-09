@@ -30,10 +30,34 @@ async def _social_publish_post(user_id: str, payload: dict) -> str:
     return await social.publish_post_now(user_id, payload)
 
 
+async def _yt_reply_comment(user_id: str, payload: dict) -> str:
+    from . import youtube
+    return await youtube.reply_comment_now(user_id, payload)
+
+
+async def _yt_update_video(user_id: str, payload: dict) -> str:
+    from . import youtube
+    return await youtube.update_video_now(user_id, payload)
+
+
+async def _yt_delete_video(user_id: str, payload: dict) -> str:
+    from . import youtube
+    return await youtube.delete_video_now(user_id, payload)
+
+
+async def _yt_upload_video(user_id: str, payload: dict) -> str:
+    from . import youtube
+    return await youtube.upload_video_now(user_id, payload)
+
+
 register("drive_trash", _drive_trash)
 register("gmail_send", integrations.gmail_send_now)
 register("gmail_send_draft", integrations.gmail_send_draft_now)
 register("social_publish_post", _social_publish_post)
+register("youtube_reply_comment", _yt_reply_comment)
+register("youtube_update_video", _yt_update_video)
+register("youtube_delete_video", _yt_delete_video)
+register("youtube_upload_video", _yt_upload_video)
 
 
 def short(aid: str) -> str:

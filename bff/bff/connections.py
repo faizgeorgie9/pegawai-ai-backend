@@ -36,6 +36,7 @@ CANVA_TOKEN = "https://api.canva.com/rest/v1/oauth/token"
 CANVA_PROFILE = "https://api.canva.com/rest/v1/users/me/profile"
 
 YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+YOUTUBE_MANAGE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
 TIKTOK_AUTH = "https://www.tiktok.com/v2/auth/authorize/"
 TIKTOK_TOKEN = "https://open.tiktokapis.com/v2/oauth/token/"
@@ -48,8 +49,8 @@ PROVIDERS = {
     "gmail": ("google", ["openid", "email", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"], "https://www.googleapis.com/auth/gmail.compose"),
     "instagram": ("instagram", ["instagram_business_basic", "instagram_business_content_publish", "instagram_business_manage_insights"], "instagram_business_content_publish"),
     "canva": ("canva", ["design:content:read", "design:content:write", "design:meta:read", "asset:read", "asset:write", "profile:read"], "design:content:read"),
-    # K7: upload only, never the full `youtube` read scope. An unaudited Google project may only create private videos.
-    "youtube": ("google", ["openid", "email", YOUTUBE_SCOPE], YOUTUBE_SCOPE),
+    # K7 + Sprint 7: YouTube upload + full channel/video/comment management (`youtube.force-ssl`).
+    "youtube": ("google", ["openid", "email", YOUTUBE_SCOPE, YOUTUBE_MANAGE_SCOPE], YOUTUBE_SCOPE),
     # K7: draft/inbox upload (`video.upload`); `video.publish` needs an audited TikTok app.
     "tiktok": ("tiktok", ["user.info.basic", "video.upload"], "video.upload"),
 }

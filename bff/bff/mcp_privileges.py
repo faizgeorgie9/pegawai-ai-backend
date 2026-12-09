@@ -33,6 +33,9 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "task_list": MCPPrivilege.READ,
     "social_analytics": MCPPrivilege.READ,
     "canva_tools": MCPPrivilege.READ,
+    "youtube_channel_overview": MCPPrivilege.READ,
+    "youtube_list_videos": MCPPrivilege.READ,
+    "youtube_list_comments": MCPPrivilege.READ,
 
     # WRITE tools (Level 2)
     "drive_create": MCPPrivilege.WRITE,
@@ -45,6 +48,9 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "kb_add_note": MCPPrivilege.WRITE,
     "social_draft_post": MCPPrivilege.WRITE,
     "canva_call": MCPPrivilege.WRITE,
+    "youtube_reply_comment": MCPPrivilege.WRITE,
+    "youtube_update_video": MCPPrivilege.WRITE,
+    "youtube_upload_video": MCPPrivilege.WRITE,
     "task_create": MCPPrivilege.WRITE,
     "task_comment": MCPPrivilege.WRITE,
     "task_ask_user": MCPPrivilege.WRITE,
@@ -58,6 +64,7 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "gmail_send_draft": MCPPrivilege.ADMIN,
     "task_cancel": MCPPrivilege.ADMIN,
     "social_publish_post": MCPPrivilege.ADMIN,
+    "youtube_delete_video": MCPPrivilege.ADMIN,
 }
 
 # FastMCP Privilege Tier tool sets (Sprint 5 Day 3)
