@@ -17,6 +17,7 @@ from . import bots, db, engine, groups, plan_schema, settings, tasks
 from .errors import ApiError
 
 TICK_SECONDS = 30
+IDLE_TICK_SECONDS = 360  # > Neon 5-min auto-suspend threshold when no schedules/tasks are pending
 HORIZON_DAYS = 3  # recurring schedules get their tasks created this far ahead (each is a card in Antre: a short horizon keeps the board calm)
 MAX_SCHEDULES = 30
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -130,6 +131,7 @@ async def create(uid: str, body: dict) -> dict:
                 "values (%s, %s, 'recurring', %s, %s, %s, %s, %s, %s, %s)",
                 sid, uid, v["title"], v["bot_id"], v["group_id"], v["prompt"], v["days"], v["time"], tz)
     await materialize()
+    tasks.WAKE.set()
     return await get_view(uid, sid)
 
 
@@ -147,6 +149,7 @@ async def resume(uid: str, sid: str) -> dict:
     await tasks.drop_paused_tasks(sid)  # the days archived by the pause come back through materialize
     await db.ex("update schedules set status = 'active' where id = %s", sid)
     await materialize()
+    tasks.WAKE.set()
     return await get_view(uid, sid)
 
 
@@ -183,17 +186,19 @@ def _slot_key(t: datetime) -> str:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # migration 018 writes the same format
 
 
-async def materialize() -> None:
+async def materialize() -> bool:
     """Create the next HORIZON_DAYS of tasks of every active recurring schedule (no backfill of past times). A time is created
     once: the slot is part of the task's identity, so a cancelled or started-early one does not come back."""
     now = datetime.now(timezone.utc)
-    for s in await db.q("select * from schedules where kind = 'recurring' and status = 'active'"):
+    scheds = await db.q("select * from schedules where kind = 'recurring' and status = 'active'")
+    for s in scheds:
         for t in slots(s["days"], s["time_of_day"], s["timezone"], now):
             await db.ex("insert into tasks (user_id, title, body, assignee_bot, assignee_group, status, scheduled_at, source, source_ref, schedule_id) "
                         "values (%s, %s, %s, %s, %s, 'scheduled', %s, 'recurring', %s, %s) "
                         "on conflict (schedule_id, (source_ref->>'slot')) where source = 'recurring' do nothing",
                         s["user_id"], s["title"], s["prompt"], s["bot_id"], s["group_id"], t,
                         Jsonb({"schedule_id": str(s["id"]), "slot": _slot_key(t)}), s["id"])
+    return bool(scheds)
 
 
 async def run_task(t: dict) -> None:
@@ -269,24 +274,31 @@ async def run_task(t: dict) -> None:
     await tasks.finish(t, res["status"], res["reason"], result)
 
 
-async def tick() -> None:
-    await materialize()
+async def tick() -> bool:
+    has_scheds = await materialize()
     await tasks.release_due()
+    claimed = False
     while (t := await tasks.claim()):
+        claimed = True
         TASKS[str(t["id"])] = asyncio.create_task(run_task(t))
+    if has_scheds or claimed or TASKS:
+        return True
+    pending = await db.q1("select exists(select 1 from tasks where status in ('scheduled', 'ready')) as busy")
+    return bool((pending or {}).get("busy"))
 
 
 async def loop() -> None:
     while True:
         tasks.WAKE.clear()
+        busy = True
         try:
-            await tick()
+            busy = await tick()
         except asyncio.CancelledError:
             raise
         except Exception:
             pass  # a database hiccup must not end the scheduler; the next tick retries
         try:
-            await asyncio.wait_for(tasks.WAKE.wait(), TICK_SECONDS)  # a task that became ready wakes us early
+            await asyncio.wait_for(tasks.WAKE.wait(), TICK_SECONDS if busy else IDLE_TICK_SECONDS)
         except asyncio.TimeoutError:
             pass
 

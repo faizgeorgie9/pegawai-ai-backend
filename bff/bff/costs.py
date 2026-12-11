@@ -14,8 +14,11 @@ recorded on the run (resolved to the profile default instead), or a model with n
 `unpriced_tokens`). Otherwise the basis is "measured".
 
 Periods are calendar months in the user's workspace timezone."""
+import asyncio
+import time
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from zoneinfo import ZoneInfo
 
 from . import db, settings, versions
 
@@ -141,18 +144,49 @@ _GROUPED = ("select r.bot_id, r.meta->>'provider' as provider, r.meta->>'model' 
             "group by 1, 2, 3, 4, 5")
 
 
-async def pricer_for(bot_ids) -> Pricer:
+_ORIG_DB_Q = db.q
+_PRICES_TTL = 300.0
+_prices_cache: tuple[float, list[dict]] | None = None
+
+
+def invalidate_price_cache() -> None:
+    """Clear the cached model_prices table."""
+    global _prices_cache
+    _prices_cache = None
+
+
+async def _load_prices() -> list[dict]:
+    global _prices_cache
+    if db.q is _ORIG_DB_Q and _prices_cache is not None and time.monotonic() - _prices_cache[0] < _PRICES_TTL:
+        return _prices_cache[1]
     prices = await db.q("select * from model_prices")
+    if db.q is _ORIG_DB_Q:
+        _prices_cache = (time.monotonic(), prices)
+    return prices
+
+
+async def pricer_for(bot_ids) -> Pricer:
+    prices = await _load_prices()
     return Pricer(prices, {b: versions.model_of(b) for b in set(bot_ids)})
 
 
 async def period(user_id: str) -> dict:
     """Start/end of the current month in the user's timezone, and now."""
     tz = (await settings.get(user_id))["timezone"]
-    row = await db.q1("with l as (select date_trunc('month', now() at time zone %s) as s) "
-                      "select l.s at time zone %s as start, (l.s + interval '1 month') at time zone %s as \"end\", now() as now from l",
-                      tz, tz, tz)
-    return {**row, "tz": tz}
+    now = datetime.now(timezone.utc)
+    local_now = now.astimezone(ZoneInfo(tz))
+    start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    end_local = (
+        start_local.replace(year=start_local.year + 1, month=1)
+        if start_local.month == 12
+        else start_local.replace(month=start_local.month + 1)
+    )
+    return {
+        "start": start_local.astimezone(timezone.utc),
+        "end": end_local.astimezone(timezone.utc),
+        "now": now,
+        "tz": tz,
+    }
 
 
 async def grouped(user_id: str, tz: str, start, end) -> list[dict]:
@@ -162,9 +196,14 @@ async def grouped(user_id: str, tz: str, start, end) -> list[dict]:
 async def month(user_id: str, limit: Decimal | None) -> dict:
     """The monthly view: cost, limit, remaining, percent, state, basis and the breakdowns by agent, model and day."""
     p = await period(user_id)
-    rows = await grouped(user_id, p["tz"], p["start"], p["end"])
-    names = {b["id"]: b["name"] for b in await db.q("select id, name from bots where user_id = %s", user_id)}
-    s = summarize(rows, await pricer_for(r["bot_id"] for r in rows), names, limit)
+    rows, bot_rows, prices = await asyncio.gather(
+        grouped(user_id, p["tz"], p["start"], p["end"]),
+        db.q("select id, name from bots where user_id = %s", user_id),
+        _load_prices(),
+    )
+    names = {b["id"]: b["name"] for b in bot_rows}
+    pricer = Pricer(prices, {b: versions.model_of(b) for b in {r["bot_id"] for r in rows}})
+    s = summarize(rows, pricer, names, limit)
     s["period"] = {"start": p["start"].isoformat(), "end": p["end"].isoformat(), "timezone": p["tz"]}
     s["updated_at"] = p["now"].isoformat()
     return s

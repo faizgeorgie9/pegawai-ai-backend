@@ -4,7 +4,7 @@ import { useActions } from './actions'
 import { roleName, setAuthRole, useAdminMode, useIsAdmin } from './adminMode'
 import { ApiError, api, canWhatsApp, errText, onSessionEnd } from './bff'
 import type { AuthUser } from './bff'
-import { DataProvider, useData, warmBerandaReads } from './data'
+import { DataProvider, useData, warmBerandaReads, warmSessionReads } from './data'
 import { resetFeatures, useFeatures, warmFeatures } from './features'
 import { useHandoverQueue } from './handover'
 import { botPath, canonicalPath, go, groupPath, parse, useRoute } from './router'
@@ -158,8 +158,11 @@ if (bootBeranda) {
   void import('./Dashboard')
   warmBerandaReads()
 }
-// The gated-entry check runs beside the boot screen's token validation, not after the shell mounts.
-if (storedToken()) warmFeatures()
+// The gated-entry check and core workspace reads run beside the boot screen's token validation, not after the shell mounts.
+if (storedToken()) {
+  warmFeatures()
+  warmSessionReads()
+}
 // A visitor with no session lands on Masuk/Daftar. Start that chunk in the first frame so the form paints
 // straight away; signed-in users never request the form code or the auth stylesheet.
 if (!storedToken()) void import('./LoginModal')

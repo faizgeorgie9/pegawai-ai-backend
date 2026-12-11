@@ -1,4 +1,5 @@
 """Sprint 7: Subscription Package Framework — seat/bot quotas, credit %, model tier access, and VPS storage monitoring."""
+import asyncio
 import re
 import shutil
 from pathlib import Path
@@ -116,14 +117,13 @@ def compute_credit_percent(
 
 async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None) -> dict[str, Any]:
     """Compute workspace storage (artifacts + KB) against plan quota and live VPS disk capacity."""
-    art_row = await db.q1(
-        "SELECT coalesce(sum(bytes), 0)::bigint AS n FROM artifacts WHERE user_id = %s",
-        user_id,
-    )
-    kb_row = await db.q1(
-        "SELECT coalesce(sum(coalesce(octet_length(f.data), k.size_bytes, k.chars, 0)), 0)::bigint AS n "
-        "FROM kb_items k LEFT JOIN kb_files f ON f.item_id = k.id WHERE k.user_id = %s",
-        user_id,
+    art_row, kb_row = await asyncio.gather(
+        db.q1("SELECT coalesce(sum(bytes), 0)::bigint AS n FROM artifacts WHERE user_id = %s", user_id),
+        db.q1(
+            "SELECT coalesce(sum(coalesce(octet_length(f.data), k.size_bytes, k.chars, 0)), 0)::bigint AS n "
+            "FROM kb_items k LEFT JOIN kb_files f ON f.item_id = k.id WHERE k.user_id = %s",
+            user_id,
+        ),
     )
     art_bytes = int((art_row or {}).get("n") or 0)
     kb_bytes = int((kb_row or {}).get("n") or 0)
@@ -164,16 +164,17 @@ async def subscription_status(user_id: str) -> dict[str, Any]:
     """Complete Subscription Package status payload for BE enforcement and FE indicators."""
     plan = await engine.get_plan(user_id)
     limits = plan_limits(plan)
-    nb_row = await db.q1("SELECT count(*)::int AS n FROM bots WHERE user_id = %s AND deleted_at IS NULL", user_id)
-    ng_row = await db.q1("SELECT count(*)::int AS n FROM groups WHERE user_id = %s AND deleted_at IS NULL", user_id)
+    nb_row, ng_row, seats_used, tokens, month, storage = await asyncio.gather(
+        db.q1("SELECT count(*)::int AS n FROM bots WHERE user_id = %s AND deleted_at IS NULL", user_id),
+        db.q1("SELECT count(*)::int AS n FROM groups WHERE user_id = %s AND deleted_at IS NULL", user_id),
+        workspace_seats(user_id),
+        engine.tokens_month(user_id),
+        costs.month(user_id, plan.get("monthly_usd")),
+        workspace_storage(user_id, limits["storage_quota_bytes"]),
+    )
     bots_used = int((nb_row or {}).get("n") or 0)
     groups_used = int((ng_row or {}).get("n") or 0)
-    seats_used = await workspace_seats(user_id)
-
-    tokens = await engine.tokens_month(user_id)
-    month = await costs.month(user_id, plan.get("monthly_usd"))
     credit_pct = compute_credit_percent(tokens, limits["monthly_tokens"], month.get("percent"))
-    storage = await workspace_storage(user_id, limits["storage_quota_bytes"])
 
     return {
         "plan": {"id": plan["id"], "name": plan["name"]},
