@@ -85,8 +85,10 @@ else
 fi
 
 log "4/4 Bersihkan cache uv Hermes dan image/builder Docker tak terpakai"
-if [ -d /home/ubuntu/.hermes/cache/uv ]; then
-    run rm -rf /home/ubuntu/.hermes/cache/uv
+# Not `rm -rf`: the running Hermes gateway loads packages straight from this cache (archive-v0), so wiping it would
+# break imports it has not made yet. `uv cache prune` drops only entries nothing in the cache index refers to.
+if [ -d /home/ubuntu/.hermes/cache/uv ] && [ -x /home/ubuntu/.local/bin/uv ]; then
+    run sudo -u ubuntu env UV_CACHE_DIR=/home/ubuntu/.hermes/cache/uv /home/ubuntu/.local/bin/uv cache prune
 fi
 if command -v docker >/dev/null 2>&1; then
     run docker image prune -f
