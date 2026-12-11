@@ -1,8 +1,10 @@
 """The model catalog a business owner reads, and the tools only the Pegawai AI team may open.
 
 The catalog decoration is pure (models_catalog.catalog_view): one provider list, one plan, and the answer every
-screen shows. The endpoint tests then prove the route merges that answer and that the platform-only tools refuse
-a workspace owner with one plain sentence, while the owner keeps managing their own AI keys.
+screen shows. The brand-first tests prove only the four tested brands reach the owner, that names are formatted from
+the real ids (never a hand-written table), that non-chat ids and duplicates are dropped, and that each brand offers
+exactly three recommendations. The endpoint tests then prove the route merges that answer and that the platform-only
+tools refuse a workspace owner with one plain sentence, while the owner keeps managing their own AI keys.
 """
 import json
 from pathlib import Path
@@ -11,7 +13,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from bff import ai_accounts, auth, config, db, engine, evaluations, models_catalog, settings, subscription
-from bff.errors import ApiError
 from bff.main import app
 
 SNAPSHOT = json.loads((Path(__file__).parent / "fixtures" / "live_models.json").read_text(encoding="utf-8"))
@@ -24,130 +25,198 @@ PLANS = [
 STARTER = {"id": "starter", "name": "Starter", "allowed_model_tiers": ["fast"]}
 BISNIS = {"id": "bisnis", "name": "Bisnis", "allowed_model_tiers": ["fast", "balanced", "advanced", "multimodal"]}
 _RANK = {"fast": 1, "balanced": 2, "advanced": 3}
+_BRANDS = ["DeepSeek", "Gemini", "Claude", "GPT"]
+_TIER_WORDS = ("Cepat & hemat", "Seimbang", "Paling pintar")
 
 
-def _row(view: dict, label: str) -> dict:
-    return next(m for m in view["models"] if m["label"] == label)
+def _brand(view: dict, name: str) -> dict:
+    return next(b for b in view["brands"] if b["brand"] == name)
 
 
-def test_curated_catalog_from_the_live_snapshot():
-    """The real installation offers 4 providers and 485 raw models; the owner reads ten curated rows in four brands."""
+def _row(view: dict, name: str) -> dict:
+    return next(m for m in view["models"] if m["name"] == name)
+
+
+def test_only_the_four_tested_brands_reach_the_owner():
+    """The live installation serves 55 raw ids; the owner reads four brands, and every row is one of their chat models."""
     view = models_catalog.catalog_view(PROVIDERS, BISNIS, PLANS, SNAPSHOT["default"])
 
-    # The installation's own default (deepseek-v4.1-flash on the opencode route) is what a new hire starts on,
-    # not the most expensive model the plan unlocks (Gemini 2.5 Pro, which the old catalog picked).
-    assert view["default_model"] == "opencode-zen|deepseek-v4.1-flash"
-    assert view["default_model"] != "gemini|gemini-2.5-pro"
-    assert view["plan"] == {
-        "id": "bisnis",
-        "name": "Bisnis",
-        "allowed_tiers": BISNIS["allowed_model_tiers"],
-        "default_model": view["default_model"],
-    }
-    assert view["default_model"] in {m["key"] for m in view["models"]}
-
-    # A short list, grouped by well-known brand, cheapest slot first.
-    assert 8 <= len(view["models"]) <= 12
-    brands = [m["brand"] for m in view["models"]]
-    assert list(dict.fromkeys(brands)) == ["DeepSeek", "Gemini", "Claude", "GPT"]
-    assert [(m["brand"], m["tier"]) for m in view["models"]] == [
-        ("DeepSeek", "fast"), ("DeepSeek", "balanced"),
-        ("Gemini", "fast"), ("Gemini", "advanced"),
-        ("Claude", "fast"), ("Claude", "balanced"), ("Claude", "advanced"),
-        ("GPT", "fast"), ("GPT", "balanced"), ("GPT", "advanced"),
-    ]
-    # Nothing technical and nothing duplicated reaches the screen: no aggregator brand, no batch rate, no alias copy.
+    assert [b["brand"] for b in view["brands"]] == _BRANDS
+    assert [b["logo"] for b in view["brands"]] == ["deepseek", "gemini", "claude", "gpt"]
+    assert 30 <= len(view["models"]) <= 60
+    assert {m["brand"] for m in view["models"]} == set(_BRANDS)
+    assert all(m["provider_name"] == m["brand"] for m in view["models"])
     for m in view["models"]:
-        for shown in (m["provider_name"], m["brand"], m["label"]):
-            assert not any(s in shown.lower() for s in ("opencode", "nous", "openrouter", "anthropic", "openai")), shown
-        assert ":batch" not in m["model"] and "~" not in m["model"]
-        assert m["plain"] == models_catalog.TIER_PLAIN[m["tier"]]
-        assert m["allowed"] is True and m["locked_reason"] == ""
         assert m["key"] == f"{m['provider']}|{m['model']}"
+        assert m["name"].strip() and "\n" not in m["name"]
+        assert ":batch" not in m["model"] and "~" not in m["model"]
+
+    # Names are formatted from the real ids, so a family nobody listed by hand still reads properly.
+    assert _row(view, "DeepSeek V4.1 Flash")["model"] == "deepseek-v4.1-flash"
+    assert _row(view, "Claude Sonnet 5.5")["model"] == "anthropic/claude-sonnet-5.5"
+    assert _row(view, "Gemini 2.5 Pro")["model"] == "gemini-2.5-pro"
+    assert _row(view, "GPT 5.4 Mini")["model"] == "openai/gpt-5.4-mini"
+    assert _row(view, "GPT 6.2 Astra Pro")["model"] == "openai/gpt-6.2-astra-pro"
+    # No technical route and no untested brand leaks into a name the owner reads.
+    for m in view["models"]:
+        assert not any(word in m["name"].lower() for word in ("opencode", "openrouter", "nous", "qwen", "kimi"))
 
 
-def test_curated_slots_prefer_the_direct_provider_and_the_newest_model():
+def test_no_tier_word_appears_anywhere_in_the_payload():
+    view = models_catalog.catalog_view(PROVIDERS, STARTER, PLANS, SNAPSHOT["default"])
+    blob = json.dumps(view, ensure_ascii=False)
+    for word in _TIER_WORDS:
+        assert word not in blob
+    for m in view["models"]:
+        assert "plain" not in m and "label" not in m
+        assert set(m) >= {"key", "provider", "model", "name", "brand", "logo", "tier", "allowed", "locked_reason"}
+
+
+def test_a_new_version_or_family_of_a_tested_brand_appears_without_a_code_change():
+    providers = [
+        {
+            "slug": "anthropic",
+            "name": "Claude (Anthropic)",
+            "models": ["claude-sonnet-5-5", "claude-sonnet-5-6", "claude-fable-6"],
+        },
+        {
+            "slug": "openai",
+            "name": "GPT (OpenAI)",
+            "models": ["gpt-6-luna", "gpt-7-titan-mini"],
+        },
+        {"slug": "opencode-zen", "name": "OpenCode Zen", "models": ["anthropic/claude-myth-7"]},
+    ]
+    view = models_catalog.catalog_view(providers, BISNIS, PLANS, None)
+
+    names = [m["name"] for m in view["models"]]
+    assert "Claude Fable 6" in names
+    assert "Claude Sonnet 5.6" in names
+    assert "Claude Myth 7" in names
+    assert "GPT 7 Titan Mini" in names
+    assert "GPT 6 Luna" in names
+    assert [b["brand"] for b in view["brands"]] == ["Claude", "GPT"]
+
+
+def test_non_chat_batch_and_alias_ids_never_reach_the_owner():
+    providers = [
+        {
+            "slug": "opencode-zen",
+            "name": "OpenCode Zen",
+            "models": [
+                "anthropic/claude-opus-5.5",
+                "anthropic/claude-opus-5.5:batch",
+                "~anthropic/claude-opus-latest",
+                "openai/gpt-image-2",
+                "openai/gpt-audio-mini",
+                "openai/text-embedding-3-large",
+                "openai/gpt-4o-tts",
+                "google/lyria-3-music",
+                "google/nano-banana-2",
+                "openai/gpt-5-legal",
+                "openai/gpt-5-guard",
+                "~openai/gpt-6-latest",
+            ],
+        }
+    ]
+    view = models_catalog.catalog_view(providers, BISNIS, PLANS, None)
+
+    assert [m["name"] for m in view["models"]] == ["Claude Opus 5.5"]
+    assert [b["brand"] for b in view["brands"]] == ["Claude"]
+
+
+def test_duplicates_collapse_to_the_direct_provider_and_the_undated_alias():
+    providers = [
+        {"slug": "anthropic", "name": "Claude (Anthropic)", "models": ["claude-sonnet-5-5", "claude-sonnet-5-5-20251001"]},
+        {"slug": "opencode-zen", "name": "OpenCode Zen", "models": ["anthropic/claude-sonnet-5.5"]},
+        {"slug": "openrouter", "name": "OpenRouter", "models": ["anthropic/claude-sonnet-5.5"]},
+        {"slug": "deepseek", "name": "DeepSeek", "models": ["deepseek-v4-pro"]},
+        {"slug": "opencode-go", "name": "OpenCode Go", "models": ["deepseek/deepseek-v4-pro-0813"]},
+    ]
+    view = models_catalog.catalog_view(providers, BISNIS, PLANS, None)
+
+    sonnet = [m for m in view["models"] if m["name"] == "Claude Sonnet 5.5"]
+    assert len(sonnet) == 1
+    assert sonnet[0]["provider"] == "anthropic" and sonnet[0]["model"] == "claude-sonnet-5-5"
+    pro = [m for m in view["models"] if m["name"] == "DeepSeek V4 Pro"]
+    assert len(pro) == 1
+    assert pro[0]["provider"] == "deepseek" and pro[0]["model"] == "deepseek-v4-pro"
+    # The dated snapshot is not a second row and its date never shows in a name.
+    assert not any("2025" in m["name"] for m in view["models"])
+
+
+def test_each_brand_recommends_three_models_newest_per_tier_cheapest_first():
     view = models_catalog.catalog_view(PROVIDERS, BISNIS, PLANS, SNAPSHOT["default"])
 
-    # Gemini and DeepSeek have their own key on this machine: the direct route wins over the aggregator's copy.
-    assert _row(view, "Gemini Flash")["key"] == "gemini|gemini-3.8-flash"
-    assert _row(view, "Gemini Pro")["key"] == "gemini|gemini-2.5-pro"
-    assert _row(view, "DeepSeek Pro")["key"] == "deepseek|deepseek-v4-pro"
-    # Claude and GPT are only served by the aggregator, so that is the honest route behind the friendly label.
-    assert _row(view, "Claude Sonnet")["key"] == "opencode-zen|anthropic/claude-sonnet-5.5"
-    assert _row(view, "Claude Opus")["key"] == "opencode-zen|anthropic/claude-opus-5.5"
-    assert _row(view, "GPT Pro")["key"] == "opencode-zen|openai/gpt-5.5-pro"
-    # The curated slot never offers something the plan's enforcement would refuse at run time.
-    for m in view["models"]:
-        declared = next(e["tier"] for e in models_catalog.CURATED_MODELS if e["label"] == m["label"])
-        assert _RANK[subscription.classify_model_tier(m["model"])] <= _RANK[declared], m
+    assert {b["brand"]: [m["name"] for m in b["recommended"]] for b in view["brands"]} == {
+        "DeepSeek": ["DeepSeek V4.1 Flash", "DeepSeek V4 Pro", "DeepSeek R1"],
+        "Gemini": ["Gemini 3.8 Flash", "Gemini 4 Argon", "Gemini 2.5 Pro"],
+        "Claude": ["Claude Haiku 5.5", "Claude Sonnet 5.5", "Claude Opus 5.5"],
+        "GPT": ["GPT 5.4 Mini", "GPT 6.2 Astra Pro", "GPT 5 Pro"],
+    }
+    for brand in view["brands"]:
+        models = brand["models"]
+        keys = {m["key"] for m in models}
+        recs = brand["recommended"]
+        assert len(recs) == 3 and len({m["key"] for m in recs}) == 3
+        assert all(m["key"] in keys for m in recs)
+        # One card per internal tier, cheapest first, and each is the newest model of that tier.
+        assert [_RANK[m["tier"]] for m in recs] == [1, 2, 3]
+        for card in recs:
+            newest = next(m for m in models if m["tier"] == card["tier"])
+            assert card["key"] == newest["key"]
 
 
-DIRECT_ROUTES = [
-    {
-        "slug": "anthropic",
-        "name": "Claude (Anthropic)",
-        "models": [
-            "claude-fable-5.1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5", "claude-sonnet-5-5",
-            "claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-opus-4-5-20251101", "claude-sonnet-4-5-20250929",
-        ],
-    },
-    {
-        "slug": "openai-codex",
-        "name": "GPT (OpenAI)",
-        "models": ["gpt-6-luna", "gpt-6-luna-900k", "gpt-5.6-luna", "gpt-5.6-luna-900k"],
-    },
-    {
-        "slug": "opencode-go",
-        "name": "OpenCode Go",
-        "models": ["deepseek-v4.1-flash", "deepseek-v4-pro", "claude-haiku-5-5", "gpt-5.6-luna", "gpt-6-luna"],
-    },
-]
+def test_a_brand_with_an_empty_tier_still_gets_three_distinct_choices():
+    providers = [{"slug": "deepseek", "name": "DeepSeek", "models": ["deepseek-chat", "deepseek-reasoner", "deepseek-v5-pro"]}]
+    view = models_catalog.catalog_view(providers, BISNIS, PLANS, None)
+
+    recs = view["brands"][0]["recommended"]
+    assert len(recs) == 3
+    assert len({m["key"] for m in recs}) == 3
+    assert {m["tier"] for m in recs} == {"balanced", "advanced"}
 
 
-def test_direct_route_spellings_are_understood_and_dated_snapshots_are_skipped():
-    """The direct providers spell versions with dashes ("claude-sonnet-5-5") and the aggregator keeps a dated copy:
-    both resolve to the same curated rows, and the dated snapshot is never offered."""
-    view = models_catalog.catalog_view(DIRECT_ROUTES, BISNIS, PLANS, {"model": "deepseek-v4.1-flash", "provider": "opencode"})
-
-    assert view["default_model"] == "opencode-go|deepseek-v4.1-flash"
-    assert _row(view, "Claude Haiku")["key"] == "anthropic|claude-haiku-5-5"
-    assert _row(view, "Claude Sonnet")["key"] == "anthropic|claude-sonnet-5-5"
-    assert _row(view, "Claude Opus")["key"] == "anthropic|claude-opus-5-5"
-    # Only the luna generation is served here, so the one GPT slot it can fill is the middle one.
-    assert _row(view, "GPT")["key"] == "openai-codex|gpt-6-luna"
-    assert "GPT Mini" not in {m["label"] for m in view["models"]}
-    assert list(dict.fromkeys(m["brand"] for m in view["models"])) == ["DeepSeek", "Claude", "GPT"]
-    assert all("2025" not in m["model"] and "900k" not in m["model"] for m in view["models"])
+def test_gemini_is_not_mistaken_for_a_mini_model():
+    """The hint "mini" inside "gemini" used to make every Gemini a fast model, flattening its recommendations."""
+    assert subscription.classify_model_tier("gemini-4-argon") == "balanced"
+    assert subscription.classify_model_tier("gemini-3.8-flash") == "fast"
+    assert subscription.classify_model_tier("gemini-2.5-pro") == "advanced"
 
 
-def test_starter_plan_locks_the_expensive_slots_with_the_package_that_unlocks_them():
+def test_starter_locks_expensive_models_with_the_package_that_unlocks_them():
     view = models_catalog.catalog_view(PROVIDERS, STARTER, PLANS, SNAPSHOT["default"])
 
-    allowed = [m["label"] for m in view["models"] if m["allowed"]]
-    assert allowed == ["DeepSeek Flash", "Gemini Flash", "Claude Haiku", "GPT Mini"]
-    assert _row(view, "Gemini Pro")["locked_reason"] == "Tersedia di paket Bisnis"
-    assert _row(view, "Claude Opus")["locked_reason"] == "Tersedia di paket Bisnis"
-    assert _row(view, "Claude Sonnet")["locked_reason"] == "Tersedia di paket Pro"
-    assert _row(view, "GPT")["locked_reason"] == "Tersedia di paket Pro"
-    # A locked row stays visible: the owner sees what a higher package adds.
-    assert len(view["models"]) == 10
+    assert all(m["tier"] == "fast" for m in view["models"] if m["allowed"])
+    assert "DeepSeek V4.1 Flash" in {m["name"] for m in view["models"] if m["allowed"]}
+    assert "Claude Haiku 5.5" in {m["name"] for m in view["models"] if m["allowed"]}
+    assert _row(view, "DeepSeek V4 Pro")["locked_reason"] == "Tersedia di paket Pro"
+    assert _row(view, "Claude Sonnet 5.5")["locked_reason"] == "Tersedia di paket Pro"
+    assert _row(view, "Claude Opus 5.5")["locked_reason"] == "Tersedia di paket Bisnis"
+    assert _row(view, "Gemini 2.5 Pro")["locked_reason"] == "Tersedia di paket Bisnis"
+    for m in view["models"]:
+        if m["allowed"]:
+            assert m["locked_reason"] == ""
+        else:
+            assert m["locked_reason"].startswith("Tersedia di paket ")
+    # A locked model stays visible: the owner sees what a higher package adds.
+    assert all(len(b["recommended"]) == 3 for b in view["brands"])
+    assert _brand(view, "Claude")["recommended"][2]["allowed"] is False
     # The cheap installation default is allowed on Starter, so it is still the default.
     assert view["default_model"] == "opencode-zen|deepseek-v4.1-flash"
 
 
-def test_default_falls_back_to_the_cheapest_curated_model_the_plan_allows():
+def test_default_falls_back_to_the_cheapest_model_the_plan_allows():
     # The installation default is a "fast" model: a plan without that tier may not use it.
     balanced_only = {"id": "pro", "name": "Pro", "allowed_model_tiers": ["balanced"]}
     view = models_catalog.catalog_view(PROVIDERS, balanced_only, PLANS, SNAPSHOT["default"])
     assert view["default_model"] == "deepseek|deepseek-v4-pro"
 
-    # Nothing installed as a default: the cheapest slot on the plan wins, never the most capable one.
+    # Nothing installed as a default: the cheapest tier the plan allows wins, never the most capable one.
     advanced_only = {"id": "bisnis", "name": "Bisnis", "allowed_model_tiers": ["advanced"]}
     view = models_catalog.catalog_view(PROVIDERS, advanced_only, PLANS, None)
-    assert view["default_model"] == "gemini|gemini-2.5-pro"
+    assert view["default_model"] == "opencode-zen|deepseek/deepseek-r1-0528"
 
-    # A plan whose tiers cover none of the curated rows still answers honestly instead of promising a default.
+    # A plan whose tiers cover none of the brands still answers honestly instead of promising a default.
     none_allowed = {"id": "gratis", "name": "Gratis", "allowed_model_tiers": ["multimodal"]}
     empty = models_catalog.catalog_view(PROVIDERS, none_allowed, PLANS, SNAPSHOT["default"])
     assert empty["default_model"] is None
@@ -158,20 +227,25 @@ def test_default_falls_back_to_the_cheapest_curated_model_the_plan_allows():
 def test_installation_without_a_brand_simply_omits_it():
     gemini_only = [p for p in PROVIDERS if p["slug"] == "gemini"]
     view = models_catalog.catalog_view(gemini_only, BISNIS, PLANS, SNAPSHOT["default"])
-    assert [m["brand"] for m in view["models"]] == ["Gemini", "Gemini"]
-    # The installation default is not served here, so the cheapest allowed curated model takes over.
+    assert [b["brand"] for b in view["brands"]] == ["Gemini"]
+    # The installation default is not served here, so the cheapest allowed model takes over.
     assert view["default_model"] == "gemini|gemini-3.8-flash"
 
     empty = models_catalog.catalog_view([], BISNIS, PLANS, SNAPSHOT["default"])
-    assert empty["models"] == [] and empty["default_model"] is None
+    assert empty["brands"] == [] and empty["models"] == [] and empty["default_model"] is None
     assert empty["providers"] == []
 
 
-def test_labels_and_provider_brands_are_plain():
+def test_labels_and_provider_brands_are_formatted_from_the_real_id():
     assert models_catalog.model_label("deepseek-v4.1-flash") == "DeepSeek V4.1 Flash"
-    assert models_catalog.model_label("anthropic/claude-haiku-5-5") == "Claude Haiku 5.5"
-    assert models_catalog.model_label("qwen3.8-max") == "Qwen 3.8 Max"
+    assert models_catalog.model_label("deepseek-v4.1-flash-1017") == "DeepSeek V4.1 Flash"
+    assert models_catalog.model_label("anthropic/claude-sonnet-5.5") == "Claude Sonnet 5.5"
+    assert models_catalog.model_label("claude-sonnet-5-5") == "Claude Sonnet 5.5"
+    assert models_catalog.model_label("claude-fable-6") == "Claude Fable 6"
+    assert models_catalog.model_label("gemini-2.5-pro") == "Gemini 2.5 Pro"
+    assert models_catalog.model_label("openai/gpt-5.4-mini") == "GPT 5.4 Mini"
     assert models_catalog.model_label("gpt-6-luna-900k") == "GPT 6 Luna 900K"
+    assert models_catalog.model_label("openai/o3") == "O3"
     assert models_catalog.provider_name("anthropic") == "Claude (Anthropic)"
     assert models_catalog.provider_name("openai-codex") == "GPT (OpenAI)"
     assert models_catalog.provider_name("unknown-route", "Nama Hermes") == "Nama Hermes"
@@ -221,7 +295,7 @@ async def test_catalog_works_for_a_workspace_with_no_employees(monkeypatch):
     assert [p["slug"] for p in data["providers"]] == ["opencode-go"]
     # There is no profile of its own, so "Bawaan" names no model; the plan's default_model is the real answer.
     assert data["default"] == {"model": None, "provider": None, "reasoning_effort": None}
-    # The installation's own default is still reported separately, for the curated list's default.
+    # The installation's own default is still reported separately, for the catalog's default.
     assert data["install_default"] == {"model": "claude-opus-5", "provider": "anthropic"}
     view = models_catalog.catalog_view(data["providers"], {"id": "pro", "name": "Pro"}, PLANS, data["install_default"])
     assert view["default_model"] == "opencode-go|deepseek-v4.1-flash"
@@ -263,12 +337,15 @@ async def test_models_endpoint_merges_the_plan_view(monkeypatch):
     body = r.json()
     assert body["plan"]["id"] == "bisnis"
     assert body["default_model"] == "opencode-zen|deepseek-v4.1-flash"
-    assert 8 <= len(body["models"]) <= 12
-    assert all({"provider", "provider_name", "brand", "model", "key", "label", "tier", "plain", "allowed", "locked_reason"} <= set(m) for m in body["models"])
+    assert [b["brand"] for b in body["brands"]] == _BRANDS
+    assert len(body["brands"][0]["recommended"]) == 3
+    assert all({"provider", "brand", "logo", "model", "key", "name", "tier", "allowed", "locked_reason"} <= set(m) for m in body["models"])
     # The technical provider list stays for the admin screens, untouched and still keyed by the raw ids.
     assert body["providers"][1]["slug"] == "gemini"
     assert body["providers"][1]["models"] == [m for m in PROVIDERS[1]["models"]]
     assert [i["id"] for i in body["providers"][1]["models_info"]][:2] == PROVIDERS[1]["models"][:2]
+    assert body["providers"][1]["models_info"][0]["name"] == "Gemini 2.5 Flash"
+    assert "plain" not in body["providers"][1]["models_info"][0]
     assert body["default"]["model"] == "deepseek-v4.1-flash"
 
 

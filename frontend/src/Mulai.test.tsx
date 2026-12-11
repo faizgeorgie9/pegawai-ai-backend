@@ -39,10 +39,11 @@ vi.mock('./bff', async (importOriginal) => {
 const CHOICES: ModelChoices = {
   default_model: 'opencode-go|cepat-1',
   models: [
-    { id: 'cepat-1', provider: 'opencode-go', provider_name: 'DeepSeek', brand: 'DeepSeek', model: 'cepat-1', key: 'opencode-go|cepat-1', label: 'Cepat Satu', tier: 'fast', plain: 'Cepat & hemat', allowed: true, locked_reason: '' },
-    { id: 'seimbang-1', provider: 'opencode-go', provider_name: 'DeepSeek', brand: 'DeepSeek', model: 'seimbang-1', key: 'opencode-go|seimbang-1', label: 'Seimbang Satu', tier: 'balanced', plain: 'Seimbang', allowed: true, locked_reason: '' },
-    { id: 'opus-1', provider: 'anthropic', provider_name: 'Claude', brand: 'Claude', model: 'opus-1', key: 'anthropic|opus-1', label: 'Paling Pintar', tier: 'advanced', plain: 'Paling pintar', allowed: false, locked_reason: 'Tersedia di paket Pro' },
+    { provider: 'opencode-go', brand: 'DeepSeek', logo: 'deepseek', model: 'cepat-1', key: 'opencode-go|cepat-1', name: 'Cepat Satu', tier: 'fast', allowed: true, locked_reason: '' },
+    { provider: 'opencode-go', brand: 'DeepSeek', logo: 'deepseek', model: 'seimbang-1', key: 'opencode-go|seimbang-1', name: 'Seimbang Satu', tier: 'balanced', allowed: true, locked_reason: '' },
+    { provider: 'anthropic', brand: 'Claude', logo: 'claude', model: 'opus-1', key: 'anthropic|opus-1', name: 'Paling Pintar', tier: 'advanced', allowed: false, locked_reason: 'Tersedia di paket Pro' },
   ],
+  brands: [],
 }
 let choices: ModelChoices | null = CHOICES
 
@@ -58,7 +59,7 @@ vi.mock('./ui-extra', async (importOriginal) => {
           <option value="">Bawaan</option>
           {CHOICES.models.map((m) => (
             <option key={m.key} value={m.key} disabled={!m.allowed}>
-              {m.label}
+              {m.name}
             </option>
           ))}
         </select>

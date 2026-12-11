@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from './bff'
 import { Spinner } from './ui-basic'
 import type { Clarify, ModelCatalog, ModelChoices, ModelOption } from './bff'
+import claudeMark from './assets/brands/claude.svg?raw'
+import deepseekMark from './assets/brands/deepseek.svg?raw'
+import geminiMark from './assets/brands/gemini.svg?raw'
+import gptMark from './assets/brands/gpt.svg?raw'
 import './action-card.css'
+import './model-picker.css'
 
 // Page-specific pieces: model and thinking-level pickers, toolset names, run progress and the clarify card.
 // The small shared pieces (PageHead, Empty, CostMeter, useLoad, ...) live in ui-basic.tsx,
@@ -15,12 +21,12 @@ export const splitModel = (v: string): { provider: string | null; model: string 
   return i < 0 ? { provider: null, model: null } : { provider: v.slice(0, i), model: v.slice(i + 1) }
 }
 
-// ---------- the plan-aware model picker ----------
+// ---------- the brand-first model picker ----------
 // Everything a screen needs to offer a model choice, from the one catalog call the screen already made.
-// (`api.models()` also carries the plan: each model's tier, whether this plan allows it, and the plan's default.)
+// (`api.models()` also carries the plan and the brands, their three recommendations and every chat model.)
 export function toModelChoices(cat: ModelCatalog | null | undefined): ModelChoices | null {
   if (!cat) return null
-  return { models: cat.models ?? [], default_model: cat.default_model ?? '' }
+  return { models: cat.models ?? [], brands: cat.brands ?? [], default_model: cat.default_model ?? '' }
 }
 
 // One fetch per screen; screens that also need the error/retry state use useLoad(api.models) and toModelChoices.
@@ -42,31 +48,85 @@ export function useModelChoices(): ModelChoices | null {
 export const modelChoiceOf = (choices: ModelChoices | null, key: string): ModelOption | undefined =>
   key ? choices?.models.find((m) => m.key === key) : undefined
 
-// The name to show for a stored model: its curated label, "Model khusus" for one outside the list, else "Bawaan".
+// A readable name for any raw model id, the same format the BFF uses. A model outside the list still shows its
+// real name ("Model khusus · DeepSeek V4.1 Flash") instead of a raw technical id or an empty row.
+const WORDS: Record<string, string> = {
+  ai: 'AI', api: 'API', gpt: 'GPT', glm: 'GLM', llm: 'LLM', hy: 'HY',
+  claude: 'Claude', deepseek: 'DeepSeek', gemini: 'Gemini', llama: 'Llama',
+  mistral: 'Mistral', minimax: 'MiniMax', mimo: 'MiMo', qwen: 'Qwen', kimi: 'Kimi', grok: 'Grok',
+}
+const TOKEN = /[A-Za-z]+|\d+(?:\.\d+)*[kbm]?/g
+export function formatModelName(id: string | null | undefined): string {
+  const raw = ((id ?? '').split('/').pop() ?? '').replace(/-(?:\d{4}|\d{8}|\d{2}-\d{2})$/, '')
+  const words: string[] = []
+  for (const part of raw.match(TOKEN) ?? []) {
+    const low = part.toLowerCase()
+    if (/^\d/.test(part)) {
+      const prev = words[words.length - 1]
+      if (prev && prev.length === 1 && /^[A-Za-z]$/.test(prev)) words[words.length - 1] = prev.toUpperCase() + part
+      else words.push(/[kbm]$/.test(low) ? part.toUpperCase() : part)
+    } else if (WORDS[low]) words.push(WORDS[low])
+    else words.push(part[0].toUpperCase() + part.slice(1))
+  }
+  return (words.join(' ') || raw).replace(/(?<=\d) (?=\d)/g, '.')
+}
+
+// The name to show for a stored model: its real name, "Model khusus · <name>" for one outside the list, else "Bawaan".
 // While the catalog is still loading the raw id is the only thing known; it is replaced as soon as the list lands.
 export function modelChoiceLabel(choices: ModelChoices | null, key: string): string {
   if (!key) return 'Bawaan'
   const known = modelChoiceOf(choices, key)
-  if (known) return known.label
-  return choices ? 'Model khusus' : (splitModel(key).model ?? key)
+  if (known) return known.name
+  const name = formatModelName(splitModel(key).model)
+  if (!choices) return name || key
+  return name ? `Model khusus · ${name}` : 'Model khusus'
 }
 
-// Models grouped by the brand the owner knows, in catalog order: DeepSeek, Gemini, Claude, GPT.
-function byBrand(models: ModelOption[]): { name: string; models: ModelOption[] }[] {
-  const groups: { name: string; models: ModelOption[] }[] = []
-  for (const m of models) {
-    const brand = m.brand ?? m.provider_name
-    const g = groups.find((x) => x.name === brand)
-    if (g) g.models.push(m)
-    else groups.push({ name: brand, models: [m] })
-  }
-  return groups
+const MARKS: Record<string, string> = { deepseek: deepseekMark, gemini: geminiMark, claude: claudeMark, gpt: gptMark }
+// A self-hosted brand mark, one ink (currentColor) so it reads in light and dark. The wrapper carries the alt text.
+export function BrandLogo({ logo, name }: { logo: string | null | undefined; name?: string }) {
+  const mark = logo ? MARKS[logo] : ''
+  if (!mark) return null
+  const html = mark.replace(/<title>.*?<\/title>/gs, '').replace('<svg', '<svg aria-hidden="true" focusable="false"')
+  return (
+    <span
+      className="brand-logo"
+      role={name ? 'img' : undefined}
+      aria-label={name}
+      aria-hidden={name ? undefined : true}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  )
 }
 
-// The model of one employee. Grouped by brand, the tier in plain words beside the name, and a model the plan
-// does not cover stays visible but disabled with the package that unlocks it. A model stored before it was curated
-// (or chosen from another installation) stays selectable as "Model khusus". `compact` drops the label and sits inside
-// a table cell; the caller still passes its own label for screen readers.
+const CHECK = 'M9 12.2 11.3 14.5 15.5 9.4'
+const CHECK_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="check">
+    <path d={CHECK} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+const CHEVRON_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="chev">
+    <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+const LOCK_ICON = (
+  <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <rect x="2.6" y="5.2" width="6.8" height="5" rx="1.1" stroke="currentColor" strokeWidth="1.1" />
+    <path d="M4.2 5.2V4a1.8 1.8 0 0 1 3.6 0v1.2" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+  </svg>
+)
+const SEARCH_ICON = (
+  <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <circle cx="5.2" cy="5.2" r="3.2" stroke="currentColor" strokeWidth="1.2" />
+    <path d="m7.7 7.7 2 2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+  </svg>
+)
+
+// The model of one employee: pick a brand, then one of its three recommendations, or open the quiet full list.
+// A model the plan does not cover stays visible but disabled with the package that unlocks it. A model stored before
+// it was listed (or chosen from another installation) stays the current value as "Model khusus". `compact` drops the
+// visible label and sits inside a table cell; the caller still passes its own label for screen readers.
 export function ModelPicker({
   value,
   onChange,
@@ -74,6 +134,8 @@ export function ModelPicker({
   label = 'Model AI',
   compact,
   disabled,
+  summaryName,
+  inline,
 }: {
   value: string
   onChange: (v: string) => void
@@ -81,38 +143,261 @@ export function ModelPicker({
   label?: string
   compact?: boolean
   disabled?: boolean
+  summaryName?: string
+  inline?: boolean
 }) {
-  const chosen = modelChoiceOf(choices, value)
-  const groups = byBrand(choices?.models ?? [])
-  const select = (
-    <select
-      value={value}
-      disabled={disabled || !choices}
-      aria-label={compact ? label : undefined}
-      onChange={(e) => onChange(e.target.value)}
-      style={compact ? { maxWidth: 210 } : undefined}
-    >
-      {/* An empty value means the employee follows its own profile, which may not be the plan's default model. */}
-      <option value="">{choices ? 'Bawaan' : 'Memuat pilihan model…'}</option>
-      {value && !chosen && <option value={value}>Model khusus</option>}
-      {groups.map((g) => (
-        <optgroup key={g.name} label={g.name}>
-          {g.models.map((m) => (
-            <option key={m.key} value={m.key} disabled={!m.allowed}>
-              {compact ? m.label : `${m.label} · ${m.plain}`}
-              {!m.allowed && m.locked_reason ? ` — ${m.locked_reason}` : ''}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
-  )
-  if (compact) return select
+  const [open, setOpen] = useState(false)
+  const [brandName, setBrandName] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [query, setQuery] = useState('')
+  const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const dialogId = useId()
+  const known = modelChoiceOf(choices, value)
+  const brands = choices?.brands ?? []
+  const active = brands.find((b) => b.brand === brandName) ?? brands.find((b) => b.brand === known?.brand) ?? brands[0]
+  const chosen = known?.name ?? (value ? modelChoiceLabel(choices, value) : 'Bawaan')
+
+  const place = useCallback(() => {
+    const el = triggerRef.current
+    if (!el || typeof window === 'undefined') return
+    const r = el.getBoundingClientRect()
+    const width = Math.min(480, window.innerWidth - 24)
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12))
+    const height = popRef.current?.offsetHeight ?? 0
+    const below = r.bottom + 6
+    const belowRoom = Math.max(0, window.innerHeight - below - 12)
+    const aboveRoom = Math.max(0, r.top - 18)
+    // Stay on the side with room, and cap the panel to that room so it never leaves the screen or covers its trigger.
+    if (belowRoom >= 220 || belowRoom >= aboveRoom) {
+      setPos({ left, top: below, maxHeight: Math.max(180, belowRoom) })
+    } else {
+      const fit = Math.min(height || aboveRoom, aboveRoom)
+      setPos({ left, top: Math.max(12, r.top - fit - 6), maxHeight: Math.max(180, aboveRoom) })
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (open && !inline) place()
+  }, [open, place, brandName, expanded, active?.brand, choices])
+
+  useEffect(() => {
+    if (!open) return
+    place()
+    const pop = popRef.current
+    const ro = pop && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null
+    if (pop && ro) ro.observe(pop)
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (rootRef.current?.contains(target) || popRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    const onMove = () => place()
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onMove, true)
+    return () => {
+      ro?.disconnect()
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onMove, true)
+    }
+  }, [open, place])
+
+  const pick = (key: string) => onChange(key)
+  const chooseBrand = (name: string) => {
+    setBrandName(name)
+    setExpanded(false)
+    setQuery('')
+  }
+  const canOpen = !!choices && brands.length > 0 && !disabled
+  const q = query.trim().toLowerCase()
+  const list = active ? active.models : []
+  const shown = q ? list.filter((m) => `${m.name} ${m.model}`.toLowerCase().includes(q)) : list
+
   return (
-    <label className="field">
-      <span>{label}</span>
-      {select}
-    </label>
+    <div className={`model-picker${compact ? ' is-compact' : ''}`} ref={rootRef}>
+      {!compact && <span className="field-label">{label}</span>}
+      <button
+        ref={triggerRef}
+        type="button"
+        className="model-trigger"
+        aria-label={compact ? `${label}: ${chosen}` : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? dialogId : undefined}
+        disabled={!canOpen}
+        onClick={() => {
+          setOpen((v) => {
+            if (!v) {
+              setBrandName(known?.brand ?? '')
+              setExpanded(false)
+              setQuery('')
+            }
+            return !v
+          })
+        }}
+      >
+        {known && <BrandLogo logo={known.logo} />}
+        <span className="model-trigger-name">{choices ? chosen : 'Memuat pilihan model…'}</span>
+        {CHEVRON_ICON}
+      </button>
+
+      {open && canOpen && active && (() => {
+        const panel = (
+        <div className={`model-pop${inline ? ' is-inline' : ''}`} ref={popRef} id={dialogId} role="dialog" aria-label={`Pilih ${label.toLowerCase()}`} style={inline ? undefined : pos ?? undefined}>
+          <div className="model-brands" role="group" aria-label="Merek model AI">
+            {brands.map((b) => (
+              <button
+                key={b.brand}
+                type="button"
+                className="model-chip"
+                aria-label={b.brand}
+                aria-pressed={active.brand === b.brand}
+                onClick={() => chooseBrand(b.brand)}
+              >
+                <BrandLogo logo={b.logo} name={b.brand} />
+                {b.brand}
+              </button>
+            ))}
+          </div>
+
+          <div className="model-step2">
+            <div className="model-step2-head">
+              <h3>
+                Rekomendasi <span>{active.brand}</span>
+              </h3>
+              <span className="model-step2-count">{active.models.length} model tersedia</span>
+            </div>
+            <div className="model-recs">
+              {active.recommended.map((m, i) => {
+                const lockId = `${dialogId}-rec-${i}`
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    className="model-rec"
+                    aria-pressed={m.key === value}
+                    aria-describedby={!m.allowed ? lockId : undefined}
+                    disabled={!m.allowed}
+                    onClick={() => pick(m.key)}
+                  >
+                    <span className="model-rec-top">
+                      {CHECK_ICON}
+                    </span>
+                    <span className="model-rec-name">{m.name}</span>
+                    {!m.allowed && (
+                      <span className="model-lock" id={lockId}>
+                        {LOCK_ICON}
+                        {m.locked_reason}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="model-more"
+              aria-expanded={expanded}
+              aria-controls={expanded ? `${dialogId}-all` : undefined}
+              onClick={() => {
+                setExpanded((v) => !v)
+                setQuery('')
+              }}
+            >
+              Lihat semua model {active.brand} ({active.models.length})
+              {CHEVRON_ICON}
+            </button>
+
+            {expanded && (
+              <div className="model-all" id={`${dialogId}-all`}>
+                <div className="model-search">
+                  {SEARCH_ICON}
+                  <label className="sr" htmlFor={`${dialogId}-q`}>
+                    Cari model {active.brand}
+                  </label>
+                  <input
+                    id={`${dialogId}-q`}
+                    type="search"
+                    value={query}
+                    placeholder={`Cari model ${active.brand}…`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  <span className="match">{q ? `${shown.length} dari ${list.length}` : `${list.length} model`}</span>
+                </div>
+                <div className="model-list">
+                  {shown.map((m, i) => {
+                    const lockId = `${dialogId}-row-${i}`
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        className="model-row"
+                        aria-pressed={m.key === value}
+                        aria-describedby={!m.allowed ? lockId : undefined}
+                        disabled={!m.allowed}
+                        onClick={() => pick(m.key)}
+                      >
+                        <span className="model-row-id">
+                          <span className="model-row-name">{m.name}</span>
+                          {!m.allowed && (
+                            <span className="model-lock" id={lockId}>
+                              {LOCK_ICON}
+                              {m.locked_reason}
+                            </span>
+                          )}
+                        </span>
+                        {CHECK_ICON}
+                      </button>
+                    )
+                  })}
+                </div>
+                {shown.length === 0 && <p className="model-empty">Tidak ada model yang cocok. Coba kata lain.</p>}
+              </div>
+            )}
+          </div>
+
+          {value && !known && (
+            <p className="model-custom">
+              <span>Model khusus saat ini</span>
+              <b>{formatModelName(splitModel(value).model) || splitModel(value).model}</b>
+            </p>
+          )}
+          {summaryName && known && (
+            <p className="model-summary" role="status" aria-live="polite">
+              <span className="tick" aria-hidden="true">
+                <svg viewBox="0 0 12 12" fill="none">
+                  <path d="M2.5 6.2 4.8 8.5 9.5 3.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span>
+                {summaryName} memakai <b>{known.name}</b>
+              </span>
+            </p>
+          )}
+          {value && value !== choices?.default_model && (
+            <button type="button" className="model-default" onClick={() => pick('')}>
+              Pakai model bawaan
+            </button>
+          )}
+        </div>
+        )
+        return inline ? panel : createPortal(panel, document.body)
+      })()}
+    </div>
   )
 }
 
@@ -155,7 +440,7 @@ export const defaultEffortLabel = (cat?: { default: { reasoning_effort?: string 
 const EFFORT_MAIN: [string, string][] = [['low', 'Rendah'], ['medium', 'Sedang'], ['high', 'Tinggi']]
 const EFFORT_ADV: [string, string][] = [['none', 'Tidak berpikir'], ['minimal', 'Minimal'], ['xhigh', 'Sangat tinggi']]
 export function EffortSelect({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  const [cat, setCat] = useState<Awaited<ReturnType<typeof api.models>> | null>(null)
+  const [cat, setCat] = useState<ModelCatalog | null>(null)
   useEffect(() => {
     let live = true
     api.models().then((c) => live && setCat(c), () => {}) // the label then says "ikut bawaan penyedia"
