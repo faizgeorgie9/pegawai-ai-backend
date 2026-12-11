@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as BffModule from './bff'
-import type { ArchivedView, Bot, BotDetail, ModelCatalog } from './bff'
+import type { ArchivedView, Bot, BotDetail, ModelOption, ModelCatalog } from './bff'
 import { ApiError } from './bff'
 import type * as AdminModule from './adminMode'
 import { AgentList } from './Agents'
@@ -62,14 +62,18 @@ const bot = (id: string, name: string, model: string, provider: string): Bot => 
   template_code: '',
 })
 
+const flash: ModelOption = { provider: 'opencode-zen', brand: 'DeepSeek', logo: 'deepseek', model: 'deepseek-v4.1-flash', key: 'opencode-zen|deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tier: 'fast', allowed: true, locked_reason: '' }
+const sonnet: ModelOption = { provider: 'opencode-zen', brand: 'Claude', logo: 'claude', model: 'anthropic/claude-sonnet-5.5', key: 'opencode-zen|anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', tier: 'balanced', allowed: true, locked_reason: '' }
+const opus: ModelOption = { provider: 'opencode-zen', brand: 'Claude', logo: 'claude', model: 'anthropic/claude-opus-5.5', key: 'opencode-zen|anthropic/claude-opus-5.5', name: 'Claude Opus 5.5', tier: 'advanced', allowed: false, locked_reason: 'Tersedia di paket Bisnis' }
+
 const catalog: ModelCatalog = {
   default: { model: 'deepseek-v4.1-flash', provider: 'opencode-go', reasoning_effort: 'medium' },
-  plan: { id: 'pro', name: 'Pro', allowed_tiers: ['fast', 'balanced'], default_model: 'opencode-zen|anthropic/claude-sonnet-5' },
-  default_model: 'opencode-zen|anthropic/claude-sonnet-5',
-  models: [
-    { provider: 'opencode-zen', provider_name: 'DeepSeek', brand: 'DeepSeek', model: 'deepseek-v4.1-flash', key: 'opencode-zen|deepseek-v4.1-flash', label: 'DeepSeek Flash', tier: 'fast', plain: 'Cepat & hemat', allowed: true, locked_reason: '' },
-    { provider: 'opencode-zen', provider_name: 'Claude', brand: 'Claude', model: 'anthropic/claude-sonnet-5', key: 'opencode-zen|anthropic/claude-sonnet-5', label: 'Claude Sonnet', tier: 'balanced', plain: 'Seimbang', allowed: true, locked_reason: '' },
-    { provider: 'opencode-zen', provider_name: 'Claude', brand: 'Claude', model: 'anthropic/claude-opus-5.5', key: 'opencode-zen|anthropic/claude-opus-5.5', label: 'Claude Opus', tier: 'advanced', plain: 'Paling pintar', allowed: false, locked_reason: 'Tersedia di paket Bisnis' },
+  plan: { id: 'pro', name: 'Pro', allowed_tiers: ['fast', 'balanced'], default_model: 'opencode-zen|deepseek-v4.1-flash' },
+  default_model: 'opencode-zen|deepseek-v4.1-flash',
+  models: [flash, sonnet, opus],
+  brands: [
+    { brand: 'DeepSeek', logo: 'deepseek', recommended: [flash], models: [flash] },
+    { brand: 'Claude', logo: 'claude', recommended: [sonnet, opus], models: [sonnet, opus] },
   ],
   providers: [],
 }
@@ -94,19 +98,22 @@ beforeEach(() => {
   h.updateBot.mockResolvedValue({} as BotDetail)
 })
 
+async function chooseClaudeSonnet() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Model AI Rian: DeepSeek V4.1 Flash' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Claude Sonnet 5.5' }))
+}
+
 describe('Pegawai AI list > Model AI', () => {
   it('the owner sees one picker per employee, and a model saved from the row goes to PATCH /bots/{id}', async () => {
     render(<AgentList />)
 
     expect(screen.getByRole('columnheader', { name: 'Model AI' })).toBeTruthy()
-    const picker = (await screen.findByRole('combobox', { name: 'Model AI Rian' })) as HTMLSelectElement
-    expect(picker.value).toBe('opencode-zen|deepseek-v4.1-flash')
+    await chooseClaudeSonnet()
 
-    fireEvent.change(picker, { target: { value: 'opencode-zen|anthropic/claude-sonnet-5' } })
-    expect(picker.value).toBe('opencode-zen|anthropic/claude-sonnet-5') // optimistic, before the save lands
-
-    await waitFor(() => expect(h.updateBot).toHaveBeenCalledWith('rian', { provider: 'opencode-zen', model: 'anthropic/claude-sonnet-5' }))
-    expect(await screen.findByRole('status', { name: '' }, { timeout: 2000 }).catch(() => null)).toBeTruthy()
+    // Optimistic: the row reads the new model before the save lands.
+    expect(screen.getByRole('button', { name: 'Model AI Rian: Claude Sonnet 5.5' })).toBeTruthy()
+    await waitFor(() => expect(h.updateBot).toHaveBeenCalledWith('rian', { provider: 'opencode-zen', model: 'anthropic/claude-sonnet-5.5' }))
     expect(await screen.findByText('Tersimpan')).toBeTruthy()
     expect(h.flash).toHaveBeenCalledWith('Model Rian disimpan')
     expect(h.refreshBots).toHaveBeenCalled()
@@ -116,11 +123,10 @@ describe('Pegawai AI list > Model AI', () => {
     h.updateBot.mockRejectedValue(new ApiError('Model itu tidak tersedia di provider yang dipilih', 400))
     render(<AgentList />)
 
-    const picker = (await screen.findByRole('combobox', { name: 'Model AI Rian' })) as HTMLSelectElement
-    fireEvent.change(picker, { target: { value: 'opencode-zen|anthropic/claude-sonnet-5' } })
+    await chooseClaudeSonnet()
 
     expect(await screen.findByText('Model itu tidak tersedia di provider yang dipilih')).toBeTruthy()
-    await waitFor(() => expect(picker.value).toBe('opencode-zen|deepseek-v4.1-flash'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Model AI Rian: DeepSeek V4.1 Flash' })).toBeTruthy())
     expect(h.flash).not.toHaveBeenCalled()
   })
 
@@ -129,8 +135,8 @@ describe('Pegawai AI list > Model AI', () => {
     render(<AgentList />)
 
     expect(screen.getByRole('columnheader', { name: 'Model AI' })).toBeTruthy()
-    expect(screen.queryByRole('combobox', { name: 'Model AI Rian' })).toBeNull()
-    expect(await screen.findByText('DeepSeek Flash')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Model AI Rian/ })).toBeNull()
+    expect(await screen.findByText('DeepSeek V4.1 Flash')).toBeTruthy()
     expect(screen.getByText('Bawaan')).toBeTruthy() // Siti follows the account's default
     expect(h.updateBot).not.toHaveBeenCalled()
   })

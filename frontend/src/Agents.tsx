@@ -129,6 +129,7 @@ export function AgentList() {
                           label={`Model AI ${b.name}`}
                           value={picked[b.id] ?? modelKey(b.provider, b.model)}
                           choices={choices}
+                          summaryName={b.name}
                           disabled={saving === b.id}
                           onChange={(v) => void pickModel(b, v)}
                         />

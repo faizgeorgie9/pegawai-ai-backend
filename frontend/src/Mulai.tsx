@@ -434,6 +434,7 @@ export default function Mulai() {
               label={`Model untuk ${e.name || row.tpl.title}`}
               choices={choices}
               value={rowModel}
+              summaryName={e.name || row.tpl.title}
               onChange={(v: string) => setEntry(row.code, row.tpl, { model: v })}
             />
           </div>
@@ -654,7 +655,7 @@ export default function Mulai() {
               <ModelPicker value={teamChoice} onChange={(v: string) => {
                 setModelTouched(true)
                 setTeamModel(v)
-              }} choices={choices} label="Model AI untuk tim ini" />
+              }} choices={choices} label="Model AI untuk tim ini" summaryName="Tim ini" />
               <p className="quiet small">Berlaku untuk pegawai yang dibuat sekarang. Model tiap pegawai bisa diubah di barisnya.</p>
             </div>
           )}
