@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { api, asStr, errText, subscribe, toGroupMsg } from './bff'
 import type { Bot, BotStatus, Group, Me, Raw, RunInfo, Settings, SseState } from './bff'
 import { botPath, go, groupPath, pelangganPath } from './router'
-import { cachedRead } from './session-cache'
+import { cachedRead, forgetReads } from './session-cache'
 
 // App-wide data: the account, the bots, the groups and the active runs, kept fresh by the one global /api/events
 // stream. Views subscribe to the live events they care about (group messages, typing) through `on`.
@@ -71,6 +71,18 @@ export const readBoard = () => cachedRead('tasks-board', () => api.tasksBoard({}
 export const readKb = () => cachedRead('kb-items', () => api.kbItems())
 export const readConnections = () => cachedRead('connections', () => api.connections())
 
+export const readMe = () => cachedRead('me', () => api.me())
+export const readBots = () => cachedRead('bots', () => api.bots())
+export const readGroups = () => cachedRead('groups', () => api.groups())
+export const readActiveRuns = () => cachedRead('runs-active', () => api.runs('active'))
+
+export function warmSessionReads(): void {
+  void readMe().catch(() => {})
+  void readBots().catch(() => {})
+  void readGroups().catch(() => {})
+  void readActiveRuns().catch(() => {})
+}
+
 // Starts those reads beside /auth/me instead of one round trip behind it. App.tsx calls this only when a
 // stored token exists and the hash is Beranda. If the session turns out to be invalid, clearSession() drops
 // the cache, so nothing read here can reach the login screen or the next account.
@@ -121,20 +133,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('hashchange', closeOnNavigate)
   }, [])
 
-  const refreshMe = useCallback(() => void api.me().then(setMe, () => {}), [])
+  const refreshMe = useCallback(() => {
+    forgetReads('me')
+    void readMe().then(setMe, () => {})
+  }, [])
   const refreshBots = useCallback(async () => {
-    const b = await api.bots()
+    forgetReads('bots')
+    const b = await readBots()
     setBots(b)
     return b
   }, [])
   const refreshGroups = useCallback(async () => {
-    const g = await api.groups()
+    forgetReads('groups')
+    const g = await readGroups()
     setGroups(g)
     return g
   }, [])
-  const loadRuns = useCallback(() => void api.runs('active').then(setRuns, () => {}), [])
-  const reload = useCallback(() => {
-    Promise.all([api.me(), api.bots(), api.groups(), api.runs('active')]).then(
+  const loadRuns = useCallback(() => {
+    forgetReads('runs-active')
+    void readActiveRuns().then(setRuns, () => {})
+  }, [])
+  const loadWorkspace = useCallback((fresh: boolean) => {
+    if (fresh) forgetReads('me', 'bots', 'groups', 'runs-active')
+    Promise.all([readMe(), readBots(), readGroups(), readActiveRuns()]).then(
       ([m, b, g, r]) => {
         void api.settings().then(setSettings, () => {})
         setMe(m)
@@ -150,6 +171,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
     )
   }, [])
+  const reload = useCallback(() => loadWorkspace(true), [loadWorkspace])
 
   const on = useCallback((type: string, fn: Listener) => {
     let set = listeners.current.get(type)
@@ -188,7 +210,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     watching.current = href
   }, [])
 
-  useEffect(reload, [reload])
+  useEffect(() => loadWorkspace(false), [loadWorkspace])
 
   // The Aplikasi page and its Keahlian tab wait on reads that take seconds in the BFF (the catalog runs two
   // Hermes CLI calls, the skills ask the gateway per agent). Start those reads once the workspace has painted,

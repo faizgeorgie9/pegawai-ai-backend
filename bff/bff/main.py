@@ -22,6 +22,19 @@ from .errors import ApiError
 
 # httpx logs every request URL at INFO; Telegram's Bot API puts the bot token in the URL path, so keep it out of the journal.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("mcp.server.lowlevel.server").setLevel(logging.WARNING)
+logging.getLogger("mcp.server.streamable_http").setLevel(logging.WARNING)
+
+
+class _McpPingAccessFilter(logging.Filter):
+    """Drop routine 200 OK access logs for /mcp (26 Hermes profiles ping every few seconds)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        return not ('"POST /mcp ' in msg and '" 200' in msg)
+
+
+logging.getLogger("uvicorn.access").addFilter(_McpPingAccessFilter())
 
 
 bridge_app = bridge.BridgeApp(bridge.build())  # MCP tools for the Hermes agents at /mcp (see bridge.py)
@@ -58,6 +71,7 @@ _current_user_var: ContextVar[str | None] = ContextVar("current_user", default=N
 _current_actor_var: ContextVar[str | None] = ContextVar("current_actor", default=None)
 _current_workspace_var: ContextVar[str | None] = ContextVar("current_workspace", default=None)
 _current_role_var: ContextVar[str | None] = ContextVar("current_role", default=None)
+_current_user_row_var: ContextVar[dict | None] = ContextVar("current_user_row", default=None)
 
 
 @app.middleware("http")
@@ -81,12 +95,14 @@ async def auth_context_middleware(request: Request, call_next):
             user_role = None
     token_reset = _current_actor_var.set(user_id)
     role_reset = _current_role_var.set(user_role)
+    row_reset = _current_user_row_var.set(None)
     try:
         response = await call_next(request)
         return response
     finally:
         _current_actor_var.reset(token_reset)
         _current_role_var.reset(role_reset)
+        _current_user_row_var.reset(row_reset)
 
 
 @app.exception_handler(ApiError)
@@ -106,7 +122,8 @@ async def _http(_: Request, e: StarletteHTTPException):
 
 
 @app.exception_handler(Exception)
-async def _boom(_: Request, e: Exception):
+async def _boom(request: Request, e: Exception):
+    logging.getLogger("bff").exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse({"error": "Terjadi kesalahan di server"}, status_code=500)
 
 
@@ -123,6 +140,7 @@ async def require_user(request: Request, authorization: str | None = Header(defa
     _current_user_var.set(user.get("tenant_id") or actor)
     _current_workspace_var.set(user.get("workspace_id") or None)
     _current_role_var.set(user.get("role"))
+    _current_user_row_var.set(user)
     if user.get("must_change_password") and request.url.path not in PASSWORD_PATHS:
         raise ApiError(403, "Ganti kata sandi sementara Anda dulu sebelum membuka halaman lain.",
                        password_change_required=True)
@@ -190,10 +208,23 @@ api = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 
 # ---------- Authentication Endpoints (Sprint 5) ----------
 
+def _client_ip(request: Request) -> str | None:
+    """Resolve client IP for rate limiting; trust proxy headers only from local reverse proxy."""
+    peer = request.client.host if request.client else None
+    if peer in ("127.0.0.1", "::1"):
+        real_ip = (request.headers.get("x-real-ip") or "").strip()
+        if real_ip:
+            return real_ip
+        xff = (request.headers.get("x-forwarded-for") or "").split(",", 1)[0].strip()
+        if xff:
+            return xff
+    return peer
+
+
 @public.post("/auth/login")
 async def auth_login(request: Request):
     """Authenticate user with email and password, returning a JWT token and user profile."""
-    auth.check_auth_rate(request.client.host if request.client else None)
+    auth.check_auth_rate(_client_ip(request))
     b = await body_of(request)
     email = b.get("email", "")
     password = b.get("password", "")
@@ -204,7 +235,7 @@ async def auth_login(request: Request):
 @public.post("/auth/register")
 async def auth_register(request: Request):
     """Create a business workspace from the signup screen: owner account, business name, chosen plan."""
-    auth.check_auth_rate(request.client.host if request.client else None)
+    auth.check_auth_rate(_client_ip(request))
     b = await body_of(request)
     name = b.get("name", "")
     email = b.get("email", "")
@@ -296,7 +327,7 @@ async def _pump(key: str | tuple[str, ...], q: asyncio.Queue, first=(), skip=Non
 
 @public.get("/health")
 async def health():
-    d, h = await db.ping(), await hermes.alive()
+    d, h = await asyncio.gather(db.ping(), hermes.alive())
     return {"ok": d and h, "db": d, "hermes": h}
 
 
@@ -325,19 +356,45 @@ async def get_features(response: Response):
 async def me():
     """The workspace's plan, limits and usage, plus who is signed in and what they may change."""
     uid = current_user()
-    actor = await db.q1("select id, name, email from users where id = %s", current_actor())
-    ws = await workspace.row_for_tenant(uid)
-    plan = await engine.get_plan(uid)
-    # Archived AI employees/groups (a downgrade put them away) are not counted against the package.
-    nb = (await db.q1("select count(*)::int as n from bots where user_id = %s "
-                      "and deleted_at is null and archived_at is null", uid))["n"]
-    ng = (await db.q1("select count(*)::int as n from groups where user_id = %s "
-                      "and deleted_at is null and archived_at is null", uid))["n"]
-    nm = (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active",
-                      (ws or {}).get("id") or uid))["n"]
-    month = await costs.month(uid, plan["monthly_usd"])
-    tokens = await engine.tokens_month(uid)
+    actor_id = current_actor()
+    cached_row = _current_user_row_var.get()
+    if cached_row and cached_row.get("id") == actor_id:
+        actor = {"id": cached_row["id"], "name": cached_row.get("name"), "email": cached_row.get("email")}
+        actor_task = None
+    else:
+        actor = None
+        actor_task = db.q1("select id, name, email from users where id = %s", actor_id)
+
+    async def _count_bots():
+        return (await db.q1("select count(*)::int as n from bots where user_id = %s "
+                            "and deleted_at is null and archived_at is null", uid))["n"]
+
+    async def _count_groups():
+        return (await db.q1("select count(*)::int as n from groups where user_id = %s "
+                            "and deleted_at is null and archived_at is null", uid))["n"]
+
+    ws, plan, nb, ng, tokens, act_runs = await asyncio.gather(
+        workspace.row_for_tenant(uid),
+        engine.get_plan(uid),
+        _count_bots(),
+        _count_groups(),
+        engine.tokens_month(uid),
+        engine.active_runs(uid),
+    )
+    if actor_task is not None:
+        actor = await actor_task
+
     sub_limits = subscription.plan_limits(plan)
+
+    async def _count_members():
+        return (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active",
+                            (ws or {}).get("id") or uid))["n"]
+
+    nm, month, storage = await asyncio.gather(
+        _count_members(),
+        costs.month(uid, plan["monthly_usd"]),
+        subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
+    )
     admin = is_admin()
     return {"user": {**(actor or {}), "role": current_role(), "plan_id": plan["id"],
                      "workspace_id": (ws or {}).get("id"), "workspace_name": (ws or {}).get("name") or "",
@@ -349,11 +406,11 @@ async def me():
                        "storage_quota_bytes": sub_limits["storage_quota_bytes"]},
             "seats": workspace.seats(nm, plan),
             "usage": {"tokens_month": tokens, "bots": nb, "groups": ng,
-                      "active_runs": await engine.active_runs(uid), "members": nm,
+                      "active_runs": act_runs, "members": nm,
                       "period_end": month["period"]["end"],
                       "credit_percent": subscription.compute_credit_percent(
                           tokens, sub_limits["monthly_tokens"], month.get("percent")),
-                      "storage": await subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
+                      "storage": storage,
                       **{k: month[k] for k in ("cost", "limit", "remaining", "percent", "state", "basis")}}}
 
 
@@ -531,9 +588,21 @@ async def update_bot(bot_id: str, request: Request):
     return await bots.update_bot(require_admin(), bot_id, await body_of(request))
 
 
+_ORIG_HERMES_CALL = hermes.call
+_TOOLS_CACHE: dict[tuple[str, str | None], tuple[float, dict]] = {}
+_TOOLS_TTL = 60.0
+
+
 @api.get("/tools", dependencies=[Depends(platform_only)])
-async def tools(bot: str | None = None):
+async def tools(bot: str | None = None, fresh: int = 0):
     """Toolsets each bot's Hermes API serves right now (GET /p/<bot>/v1/toolsets). A bot that does not answer is ok=false."""
+    uid = current_user()
+    cache_key = (uid, bot)
+    if not fresh and hermes.call is _ORIG_HERMES_CALL:
+        hit = _TOOLS_CACHE.get(cache_key)
+        if hit and time.monotonic() - hit[0] < _TOOLS_TTL:
+            return hit[1]
+
     async def one(b: dict) -> dict:
         try:
             r = await hermes.call(b["id"], "GET", "/v1/toolsets", timeout=8)
@@ -545,12 +614,15 @@ async def tools(bot: str | None = None):
             return {"bot_id": b["id"], "name": b["name"], "ok": True, "toolsets": ts}
         except (ApiError, ValueError, KeyError, TypeError):
             return {"bot_id": b["id"], "name": b["name"], "ok": False, "toolsets": []}
-    rows = await bots.list_bots(current_user())
+    rows = await bots.list_bots(uid)
     if bot:
         rows = [b for b in rows if b["id"] == bot]
         if not rows:
             raise ApiError(404, "Bot tidak ditemukan")
-    return {"deny": sorted(harden.DENY), "bots": await asyncio.gather(*(one(b) for b in rows))}
+    out = {"deny": sorted(harden.DENY), "bots": await asyncio.gather(*(one(b) for b in rows))}
+    if hermes.call is _ORIG_HERMES_CALL:
+        _TOOLS_CACHE[cache_key] = (time.monotonic(), out)
+    return out
 
 
 # ---- Aplikasi: Hermes connector catalog and per-agent skills (apps.py) ----
