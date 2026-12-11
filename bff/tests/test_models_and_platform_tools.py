@@ -62,6 +62,19 @@ def test_only_the_four_tested_brands_reach_the_owner():
         assert not any(word in m["name"].lower() for word in ("opencode", "openrouter", "nous", "qwen", "kimi"))
 
 
+def test_open_weight_gemma_and_gpt_oss_are_not_sold_as_gemini_or_gpt():
+    """Google's Gemma and OpenAI's gpt-oss are other products; they once filled a Gemini/GPT recommendation slot."""
+    providers = PROVIDERS + [
+        {"slug": "gemini", "name": "Gemini", "models": ["gemma-4-31b-it"]},
+        {"slug": "opencode-zen", "name": "OpenCode Zen", "models": ["google/gemma-4-31b-it", "openai/gpt-oss-120b"]},
+    ]
+    view = models_catalog.catalog_view(providers, BISNIS, PLANS, SNAPSHOT["default"])
+
+    every = [m["model"] for b in view["brands"] for m in b["models"] + b["recommended"]]
+    assert every and not any("gemma" in m or "gpt-oss" in m for m in every)
+    assert _row(view, "Gemini 2.5 Pro")["brand"] == "Gemini"
+
+
 def test_no_tier_word_appears_anywhere_in_the_payload():
     view = models_catalog.catalog_view(PROVIDERS, STARTER, PLANS, SNAPSHOT["default"])
     blob = json.dumps(view, ensure_ascii=False)

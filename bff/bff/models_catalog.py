@@ -48,6 +48,8 @@ TESTED_BRANDS: tuple[dict[str, Any], ...] = (
         "logo": "gemini",
         "ids": (r"^(?:google[/-])?gemini(?:[-_.]|$)", r"^google/"),
         "vendors": ("gemini", "google"),
+        # Google's open-weight Gemma is a different product than Gemini.
+        "exclude": r"(?:^|/)gemma",
     },
     {
         "brand": "Claude",
@@ -60,6 +62,8 @@ TESTED_BRANDS: tuple[dict[str, Any], ...] = (
         "logo": "gpt",
         "ids": (r"^(?:openai[/-])?gpt(?:[-_.]|$)", r"^openai/"),
         "vendors": ("openai", "openai-codex"),
+        # OpenAI's open-weight gpt-oss is hosted by third parties and not the GPT the brand stands for.
+        "exclude": r"(?:^|/)gpt-oss",
     },
 )
 
@@ -171,6 +175,9 @@ def _version(name: str) -> tuple[int, ...]:
 def _brand_of(model_id: str, slug: str) -> dict[str, Any] | None:
     """The tested brand a raw model belongs to, by the id's own vendor/name or by its direct route."""
     low = model_id.strip().lower()
+    for entry in TESTED_BRANDS:
+        if entry.get("exclude") and re.search(entry["exclude"], low):
+            return None
     for entry in TESTED_BRANDS:
         if any(re.search(pattern, low) for pattern in entry["ids"]):
             return entry
