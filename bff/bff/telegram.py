@@ -159,21 +159,26 @@ async def send_telegram_message(
     chat_id: int,
     text: str,
     parse_mode: Optional[str] = "HTML",
-    mock: bool = False
+    mock: bool = False,
+    *,
+    token: Optional[str] = None,
+    message_thread_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Dispatch an outbound message to Telegram chat via Telegram Bot API with native HTML formatting."""
     chunks = split_telegram_message(text)
     results = []
 
-    bot_token = _bot_token()
+    bot_token = token or _bot_token()
     for chunk in chunks:
         formatted_chunk = format_to_telegram_html(chunk) if parse_mode == "HTML" else chunk
-        payload = {
+        payload: Dict[str, Any] = {
             "chat_id": chat_id,
             "text": formatted_chunk
         }
         if parse_mode:
             payload["parse_mode"] = parse_mode
+        if message_thread_id is not None:
+            payload["message_thread_id"] = message_thread_id
 
         # If mock mode or test token, record in outbox and return simulated success
         if mock or "mock" in bot_token or getattr(config, "TESTING", False):
@@ -187,7 +192,12 @@ async def send_telegram_message(
                 },
                 "mocked": True
             }
-            _outbox_log.append({"chat_id": chat_id, "text": formatted_chunk, "timestamp": time.time()})
+            entry: Dict[str, Any] = {"chat_id": chat_id, "text": formatted_chunk, "timestamp": time.time()}
+            if message_thread_id is not None:
+                entry["message_thread_id"] = message_thread_id
+            if token is not None:
+                entry["custom_token"] = True
+            _outbox_log.append(entry)
             results.append(record)
             continue
 
@@ -200,14 +210,21 @@ async def send_telegram_message(
                     # Fallback to plain text with markdown symbols stripped
                     log.warning("Telegram parse error, falling back to plain text for chat %s", chat_id)
                     plain_text = re.sub(r"[*`_]", "", chunk)
-                    fallback_payload = {"chat_id": chat_id, "text": plain_text}
-                    resp = await client.post(url, fallback_payload)
+                    fallback_payload: Dict[str, Any] = {"chat_id": chat_id, "text": plain_text}
+                    if message_thread_id is not None:
+                        fallback_payload["message_thread_id"] = message_thread_id
+                    resp = await client.post(url, json=fallback_payload)
                     data = resp.json()
-                _outbox_log.append({"chat_id": chat_id, "text": formatted_chunk, "response": data, "timestamp": time.time()})
+                entry = {"chat_id": chat_id, "text": formatted_chunk, "response": data, "timestamp": time.time()}
+                if message_thread_id is not None:
+                    entry["message_thread_id"] = message_thread_id
+                if token is not None:
+                    entry["custom_token"] = True
+                _outbox_log.append(entry)
                 results.append(data)
         except Exception as e:
-            log.error("Failed to send Telegram message to chat %s: %s", chat_id, e)
-            results.append({"ok": False, "error": str(e)})
+            log.error("Failed to send Telegram message to chat %s: %s", chat_id, type(e).__name__)
+            results.append({"ok": False, "error": type(e).__name__})
 
     return {"ok": True, "parts_sent": len(results), "chunks": results}
 
@@ -564,6 +581,12 @@ async def process_telegram_update(update_payload: Dict[str, Any], secret_token: 
         return {"ok": True, "status": "no_message_to_process"}
 
     chat = message.get("chat", {})
+    if (chat.get("type") or "").lower() in ("group", "supergroup"):
+        if not update_payload.get("message"):
+            return {"ok": True, "status": "group_edit_ignored"}
+        from . import group_sync
+        return await group_sync.handle_telegram_group_message(message)
+
     chat_id = chat.get("id")
     text = (message.get("text") or "").strip()
 
@@ -628,5 +651,6 @@ def get_telegram_status() -> Dict[str, Any]:
         "default_bot": DEFAULT_BOT,
         "chat_state": "postgres",
         "outbox_messages_logged": len(_outbox_log),
-        "supported_commands": ["/start", "/help", "/status", "/agent", "/reset"]
+        "supported_commands": ["/start", "/help", "/status", "/agent", "/reset"],
+        "group_commands": ["/link", "/unlink", "/groupstatus"],
     }

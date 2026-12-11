@@ -238,7 +238,9 @@ async def remove_bot_from_groups(bot_id: str) -> None:
 # ---------- messages ----------
 
 async def post(gid: str, author: str, text: str, bot_id: str | None = None, run_id=None, send_id=None,
-               kb_items: list[str] | None = None, sender: dict | None = None) -> dict:
+               kb_items: list[str] | None = None, sender: dict | None = None, *,
+               source_channel: str | None = None, source_chat_id: int | None = None,
+               source_thread_id: int | None = None) -> dict:
     """Append one message. `sender` ({id, name}) is the person behind a human message, so the group shows who wrote it."""
     sender = sender or {}
     row = await db.q1("insert into group_messages (group_id, author, bot_id, text, run_id, send_id, kb_items, sender_id, sender_name) "
@@ -257,6 +259,18 @@ async def post(gid: str, author: str, text: str, bot_id: str | None = None, run_
     owner = await db.q1("select user_id from groups where id = %s", gid)
     if owner:
         hub.publish(f"user:{owner['user_id']}", "group_message", {"group_id": gid, "message": row})
+    if author in ("bot", "user"):
+        from . import group_sync  # lazy: group_sync imports groups
+        await group_sync.mirror_to_external(
+            gid,
+            author,
+            text,
+            bot_id=bot_id,
+            sender=sender,
+            source_channel=source_channel,
+            source_chat_id=source_chat_id,
+            source_thread_id=source_thread_id,
+        )
     return row
 
 
@@ -279,7 +293,9 @@ def _group_event(uid: str, gid: str, status: str) -> None:
 
 # ---------- send ----------
 
-async def send(user_id: str, gid: str, text, mode: str, kb_items=None, sender: dict | None = None) -> dict:
+async def send(user_id: str, gid: str, text, mode: str, kb_items=None, sender: dict | None = None, *,
+               source_channel: str | None = None, source_chat_id: int | None = None,
+               source_thread_id: int | None = None) -> dict:
     """A person posts in a group. In a group that holds a colleague, the AI employees answer only when the
     message names one — whoever posts, the owner included. A group of the AI employees alone behaves as it always has."""
     g = ensure_active(await get_group(user_id, gid))
@@ -296,7 +312,8 @@ async def send(user_id: str, gid: str, text, mode: str, kb_items=None, sender: d
         await engine.check_quota(user_id)  # refuse up front, with the upgrade hint
     attached = await kb.owned_ids(user_id, kb_items)
     saved = await kb.save_links(user_id, text)  # links the message asks to save are ingested before the bots read it
-    msg = await post(gid, "user", text, kb_items=attached, sender=sender)
+    msg = await post(gid, "user", text, kb_items=attached, sender=sender,
+                     source_channel=source_channel, source_chat_id=source_chat_id, source_thread_id=source_thread_id)
     if saved:  # a system line: the user sees the result inline and the bots read it as context (see _turn)
         await post(gid, "system", kb.saved_note(saved), sender=None)
     if restricted and not _mentioned(text, mems):
