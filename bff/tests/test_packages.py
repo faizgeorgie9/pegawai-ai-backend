@@ -172,7 +172,7 @@ def _stub_hermes(monkeypatch):
 def test_loader_parses_all_twenty_packages():
     loaded = packages.load_all()
     assert set(loaded) == ALL_CODES
-    assert sum(len(p.skills) for p in loaded.values()) == 76
+    assert sum(len(p.skills) for p in loaded.values()) == 89
     for pkg in loaded.values():
         assert pkg.title and len(pkg.title) <= 40
         assert pkg.summary and len(pkg.summary) <= 120
@@ -459,7 +459,8 @@ def test_templates_send_plain_skill_text_while_raw_content_stays_available():
             for marker in _INTERNAL_TEXT:
                 assert marker not in item["description"].lower()
     raw = {s.name: s.content for s in packages.get("CS-01").skills}
-    assert "[PERLU CEK LISENSI]" in raw["case-escalation"]  # raw SKILL.md is still available for the detail page
+    # The raw SKILL.md (frontmatter and all) is still available for the detail page.
+    assert raw["case-escalation"].startswith("---") and "name: case-escalation" in raw["case-escalation"]
 
 
 def test_every_package_skill_can_be_opened_from_disk(tmp_path, monkeypatch):
@@ -471,7 +472,7 @@ def test_every_package_skill_can_be_opened_from_disk(tmp_path, monkeypatch):
         slug = "scan" + pkg.code.replace("-", "").lower()
         packages.install_skills(slug, pkg)
         found.update(skill_files._scan_disk_skills(slug))
-    assert len(expected) == 76 and set(found) == expected
+    assert len(expected) == 89 and set(found) == expected
     for name, item in found.items():
         assert item["content"].startswith("---")
         assert item["description"] == package_data.SKILL_DESCRIPTIONS[name]
