@@ -33,6 +33,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "editorial-calendar-brief",
         "title": "Kalender konten",
         "description": "Membuat kalender unggahan dan brief singkat untuk setiap konten."
+      },
+      {
+        "name": "search-opportunity-planner",
+        "title": "Perencanaan Topik Konten Berbasis Peluang Pencarian",
+        "description": "Menyusun rencana topik konten dari kata yang benar-benar dicari calon pembeli."
       }
     ],
     "fields": [
@@ -144,6 +149,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "title": "Penulis konten",
     "summary": "Menulis caption, artikel, dan teks promosi dengan gaya merek Anda.",
     "skills": [
+      {
+        "name": "copy-humanizer-polish",
+        "title": "Poles Tulisan agar Natural & Manusiawi (Humanizer ID)",
+        "description": "Memoles tulisan agar terdengar alami dan luwes, tanpa mengubah isi pentingnya."
+      },
       {
         "name": "copy-review-check",
         "title": "Pemeriksaan teks",
@@ -264,6 +274,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "asset-resize-revision",
         "title": "Penyesuaian ukuran aset",
         "description": "Membuat versi ukuran lain dari desain dan mencatat revisinya."
+      },
+      {
+        "name": "infographic-layout-brief",
+        "title": "Blueprint Visual Infografik & Tata Letak Carousel",
+        "description": "Merancang susunan infografik, carousel, atau poster agar mudah dibaca."
       },
       {
         "name": "motion-graphic-storyboard",
@@ -389,6 +404,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "video-edit-package",
         "title": "Paket bahan editing video",
         "description": "Menyusun rencana potongan, subtitle, dan bahan editing video."
+      },
+      {
+        "name": "video-hook-script-pack",
+        "title": "Paket Naskah Video & Hook Retensi",
+        "description": "Menulis naskah video pendek lengkap dengan pembuka yang menarik di 3 detik pertama."
       }
     ],
     "fields": [
@@ -641,6 +661,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "cashflow-profit-report",
         "title": "Laporan arus kas & laba",
         "description": "Membuat laporan arus kas dan laba sederhana."
+      },
+      {
+        "name": "financial-ratio-health",
+        "title": "Cek Kesehatan Rasio Keuangan & Spesifikasi Workbook",
+        "description": "Menghitung kesehatan keuangan usaha: margin, biaya, piutang, dan titik impas."
       },
       {
         "name": "receivable-payable-tracker",
@@ -1200,6 +1225,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "marketing-strategy-plan",
         "title": "Rencana strategi pemasaran",
         "description": "Menyusun rencana pemasaran dan menilai hasilnya."
+      },
+      {
+        "name": "offer-value-design",
+        "title": "Rancang Penawaran & Paket Bernilai Tinggi",
+        "description": "Merancang penawaran yang lebih menarik: paket, bonus, garansi, dan pembeda dari pesaing."
       }
     ],
     "fields": [
@@ -1311,6 +1341,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "keyword-topic-research",
         "title": "Riset kata kunci",
         "description": "Mencari kata kunci yang dicari calon pelanggan Anda."
+      },
+      {
+        "name": "local-seo-gbp-audit",
+        "title": "Audit Local SEO & Google Business Profile (GBP)",
+        "description": "Memeriksa profil Google Bisnis Anda agar toko lebih mudah ditemukan di pencarian sekitar."
       },
       {
         "name": "seo-page-audit",
@@ -1727,6 +1762,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "description": "Merekap peluang penjualan dan tahapannya."
       },
       {
+        "name": "prospect-dossier-brief",
+        "title": "Dossier Riset Prospek 1 Halaman",
+        "description": "Menyiapkan ringkasan satu halaman tentang calon pembeli sebelum dihubungi."
+      },
+      {
         "name": "prospect-list-builder",
         "title": "Daftar calon pelanggan",
         "description": "Menyusun daftar calon pelanggan dari sumber yang terbuka."
@@ -2134,6 +2174,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "description": "Menghitung dampak harga atau diskon ke margin dan menawarkan pilihan."
       },
       {
+        "name": "sales-csv-insight",
+        "title": "Analisis Cepat Data CSV Penjualan & Anomali",
+        "description": "Membaca file penjualan atau kasir Anda, lalu merangkum produk terlaris, yang lemah, dan angka yang janggal."
+      },
+      {
         "name": "sales-performance-report",
         "title": "Laporan hasil penjualan",
         "description": "Membuat laporan omzet, jumlah pesanan, dan produk terlaris."
@@ -2249,6 +2294,16 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "admin-records-tracker",
         "title": "Pemantau dokumen admin",
         "description": "Merapikan data administrasi menjadi tabel dan menandai dokumen yang kurang."
+      },
+      {
+        "name": "archive-file-organizer",
+        "title": "Perapian Arsip & Standar Penamaan File (Dry-Run Wajib)",
+        "description": "Merapikan folder dan nama file dokumen; selalu menunjukkan rencananya dulu sebelum memindahkan apa pun."
+      },
+      {
+        "name": "doc-meeting-action-extractor",
+        "title": "Ekstrak Keputusan & Action Items dari Dokumen/Rapat",
+        "description": "Mengambil daftar tugas, keputusan, penanggung jawab, dan tenggat dari dokumen atau catatan rapat."
       },
       {
         "name": "ops-report-recap",
@@ -2392,6 +2447,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
         "name": "prelaunch-page-check",
         "title": "Pemeriksaan sebelum tayang",
         "description": "Memeriksa halaman sebelum ditayangkan ke pelanggan."
+      },
+      {
+        "name": "site-launch-version-checklist",
+        "title": "Checklist Peluncuran Halaman, Versioning & Rollback",
+        "description": "Menyiapkan daftar periksa sebelum halaman web tayang, termasuk tombol WhatsApp dan tampilan di HP."
       }
     ],
     "fields": [
@@ -2500,6 +2560,11 @@ export const PACKAGE_TEMPLATES: Raw[] = [
     "title": "Pengembang web",
     "summary": "Membantu rencana perbaikan web, pengujian, dan serah terima pekerjaan teknis.",
     "skills": [
+      {
+        "name": "api-smoke-test-qa",
+        "title": "Smoke Test API/Webhook & Uji Alur End-to-End",
+        "description": "Menguji cepat sambungan sistem sebelum dipakai, agar gangguan ketahuan lebih awal."
+      },
       {
         "name": "build-test-package",
         "title": "Paket bangun & uji",
@@ -2674,6 +2739,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "content": "---\nname: pricing-margin-scenario\ndescription: Menghitung dampak harga, diskon, promo, bundling, atau kenaikan biaya terhadap margin, lalu menyusun 2–3 skenario dengan titik impas volume dan 1 rekomendasi draft untuk diputuskan pemilik. Dipakai sa\n---\n\n# Skenario Harga & Margin\n\nMenghitung dampak harga, diskon, promo, bundling, atau kenaikan biaya terhadap margin, lalu menyusun 2–3 skenario dengan titik impas volume dan 1 rekomendasi draft untuk diputuskan pemilik. Dipakai saat pemilik tanya \"diskon X% masih untung?\", \"harga baru yang pas berapa?\", atau \"bundling ini dijual berapa?\".\n"
     },
     {
+      "name": "sales-csv-insight",
+      "title": "Analisis Cepat Data CSV Penjualan & Anomali",
+      "description": "Membaca file penjualan atau kasir Anda, lalu merangkum produk terlaris, yang lemah, dan angka yang janggal.",
+      "content": "---\nname: sales-csv-insight\ndescription: Menganalisis file ekspor CSV penjualan, pesanan, atau kasir UMKM secara sistematis (validasi struktur kolom, statistik ringkas, deteksi anomali/outlier, pemeringkatan produk/kanal/cabang terlaris dan \n---\n\n# Analisis Cepat Data CSV Penjualan & Anomali\n\nMenganalisis file ekspor CSV penjualan, pesanan, atau kasir UMKM secara sistematis (validasi struktur kolom, statistik ringkas, deteksi anomali/outlier, pemeringkatan produk/kanal/cabang terlaris dan terlemah, serta temuan berbasis angka). Pakai saat pemilik mengirim file CSV/Excel mentah dari Shopee, Tokopedia, TikTo…\n"
+    },
+    {
       "name": "sales-performance-report",
       "title": "Laporan hasil penjualan",
       "description": "Membuat laporan omzet, jumlah pesanan, dan produk terlaris.",
@@ -2686,6 +2757,18 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Pemantau dokumen admin",
       "description": "Merapikan data administrasi menjadi tabel dan menandai dokumen yang kurang.",
       "content": "---\nname: admin-records-tracker\ndescription: Merapikan dan memantau data administrasi (daftar anggota, peserta/pendaftar, kunjungan non-klinis, tamu, kendaraan, dokumen unit/proyek, formulir, arsip, jadwal operasional) menjadi tabel tracker siap\n---\n\n# Tracker Data & Dokumen Administrasi\n\nMerapikan dan memantau data administrasi (daftar anggota, peserta/pendaftar, kunjungan non-klinis, tamu, kendaraan, dokumen unit/proyek, formulir, arsip, jadwal operasional) menjadi tabel tracker siap copy ke Sheets. Menandai data ganda, kolom kosong, dokumen belum lengkap, dan yang jatuh tempo. Pakai saat pemilik men…\n"
+    },
+    {
+      "name": "archive-file-organizer",
+      "title": "Perapian Arsip & Standar Penamaan File (Dry-Run Wajib)",
+      "description": "Merapikan folder dan nama file dokumen; selalu menunjukkan rencananya dulu sebelum memindahkan apa pun.",
+      "content": "---\nname: archive-file-organizer\ndescription: Merapikan struktur folder, penamaan file seragam, dan inventaris arsip dokumen operasional cabang/proyek UMKM secara aman dengan wajib simulasi (dry-run) dan persetujuan pemilik sebelum memindahkan at\n---\n\n# Perapian Arsip & Standar Penamaan File (Dry-Run Wajib)\n\nMerapikan struktur folder, penamaan file seragam, dan inventaris arsip dokumen operasional cabang/proyek UMKM secara aman dengan wajib simulasi (dry-run) dan persetujuan pemilik sebelum memindahkan atau mengganti nama file apa pun. Pakai saat folder dokumen usaha berantakan, banyak file ganda, atau butuh standar penam…\n"
+    },
+    {
+      "name": "doc-meeting-action-extractor",
+      "title": "Ekstrak Keputusan & Action Items dari Dokumen/Rapat",
+      "description": "Mengambil daftar tugas, keputusan, penanggung jawab, dan tenggat dari dokumen atau catatan rapat.",
+      "content": "---\nname: doc-meeting-action-extractor\ndescription: Mengekstrak daftar tugas (action items), keputusan penting, pemilik tugas (PIC), tenggat waktu, dan risiko/hambatan secara terstruktur dari dokumen panjang, PDF, transkrip rapat, atau rekap chat opera\n---\n\n# Ekstrak Keputusan & Action Items dari Dokumen/Rapat\n\nMengekstrak daftar tugas (action items), keputusan penting, pemilik tugas (PIC), tenggat waktu, dan risiko/hambatan secara terstruktur dari dokumen panjang, PDF, transkrip rapat, atau rekap chat operasional lintas unit. Pakai saat pemilik mengirim notulen/dokumen proyek dan meminta \"ambilkan poin tugasnya siapa kerjak…\n"
     },
     {
       "name": "ops-report-recap",
@@ -2718,9 +2801,21 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Kalender konten",
       "description": "Membuat kalender unggahan dan brief singkat untuk setiap konten.",
       "content": "---\nname: editorial-calendar-brief\ndescription: Meriset ide topik (tren, momen, pertanyaan pelanggan, referensi) lalu menyusun atau memperpanjang kalender editorial/produksi per tanggal; setelah kalender disetujui pemilik, membuat brief per konten \n---\n\n# Kalender Editorial & Brief Konten\n\nMeriset ide topik (tren, momen, pertanyaan pelanggan, referensi) lalu menyusun atau memperpanjang kalender editorial/produksi per tanggal; setelah kalender disetujui pemilik, membuat brief per konten untuk CRE-02, CRE-03, CRE-04, atau pembuat konten manusia. Pakai saat pemilik bertanya \"bulan depan posting apa?\", mint…\n"
+    },
+    {
+      "name": "search-opportunity-planner",
+      "title": "Perencanaan Topik Konten Berbasis Peluang Pencarian",
+      "description": "Menyusun rencana topik konten dari kata yang benar-benar dicari calon pembeli.",
+      "content": "---\nname: search-opportunity-planner\ndescription: Mengolah data pencarian nyata (ekspor Google Search Console, pertanyaan pelanggan dari CS-01, atau riset keyword MKT-02) menjadi rencana prioritas topik konten bertanggal yang berpeluang cepat mendata\n---\n\n# Perencanaan Topik Konten Berbasis Peluang Pencarian\n\nMengolah data pencarian nyata (ekspor Google Search Console, pertanyaan pelanggan dari CS-01, atau riset keyword MKT-02) menjadi rencana prioritas topik konten bertanggal yang berpeluang cepat mendatangkan trafik organik dan konversi UMKM. Pakai saat pemilik punya data pencarian/pertanyaan audiens dan bingung topik ma…\n"
     }
   ],
   "CRE-02": [
+    {
+      "name": "copy-humanizer-polish",
+      "title": "Poles Tulisan agar Natural & Manusiawi (Humanizer ID)",
+      "description": "Memoles tulisan agar terdengar alami dan luwes, tanpa mengubah isi pentingnya.",
+      "content": "---\nname: copy-humanizer-polish\ndescription: Memeriksa dan memoles ulang draft tulisan (artikel, caption, landing page, email, atau skrip) agar terdengar natural, luwes, dan manusiawi dalam Bahasa Indonesia, bebas dari frasa klise gaya mesin/ter\n---\n\n# Poles Tulisan agar Natural & Manusiawi (Humanizer ID)\n\nMemeriksa dan memoles ulang draft tulisan (artikel, caption, landing page, email, atau skrip) agar terdengar natural, luwes, dan manusiawi dalam Bahasa Indonesia, bebas dari frasa klise gaya mesin/terjemahan kaku tanpa mengubah fakta dan klaim asli. Pakai saat pemilik merasa tulisan \"terlalu kaku kayak robot\", \"kebany…\n"
+    },
     {
       "name": "copy-review-check",
       "title": "Pemeriksaan teks",
@@ -2737,7 +2832,7 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "name": "persuasive-copy-pack",
       "title": "Paket teks promosi",
       "description": "Menulis beberapa versi caption, iklan pendek, dan teks promosi.",
-      "content": "---\nname: persuasive-copy-pack\ndescription: Menulis paket copy persuasif pendek dalam beberapa versi berlabel. Mode Organik berisi hook, caption, teks carousel per slide, CTA, dan tagar untuk Instagram/TikTok/Facebook/LinkedIn. Mode Iklan & Pen\n---\n\n# Paket Copy Persuasif: Caption, Hook, Iklan & Sales Copy\n\nMenulis paket copy persuasif pendek dalam beberapa versi berlabel. Mode Organik berisi hook, caption, teks carousel per slide, CTA, dan tagar untuk Instagram/TikTok/Facebook/LinkedIn. Mode Iklan & Penjualan berisi copy iklan sesuai batas karakter, sales copy promo, dan naskah email satuan. Pakai saat pemilik minta \"bi…\n"
+      "content": "---\nname: persuasive-copy-pack\ndescription: Menulis paket copy persuasif pendek dalam beberapa versi berlabel. Mode Organik berisi hook, caption, teks carousel per slide, CTA, dan tagar untuk Instagram/TikTok/Facebook/LinkedIn. Mode Iklan & Pen\n---\n\n# Paket Copy Persuasif: Caption, Hook, Iklan & Sales Copy\n\nMenulis paket copy persuasif pendek dalam beberapa versi berlabel. Mode Organik berisi hook, caption, teks carousel per slide, CTA, dan tagar untuk Instagram/TikTok/Facebook/LinkedIn. Mode Iklan & Penjualan berisi copy iklan sesuai batas karakter, sales copy promo, dan naskah email satuan. Pakai saat pemilik minta \\\"b…\n"
     }
   ],
   "CRE-03": [
@@ -2746,6 +2841,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Penyesuaian ukuran aset",
       "description": "Membuat versi ukuran lain dari desain dan mencatat revisinya.",
       "content": "---\nname: asset-resize-revision\ndescription: Mengolah desain yang sudah disetujui menjadi variasi ukuran dan format per platform, menjalankan revisi dari masukan pemilik dengan cek batas identitas visual, mencatat versi, dan menyiapkan paket fil\n---\n\n# Variasi Ukuran, Revisi & File Final\n\nMengolah desain yang sudah disetujui menjadi variasi ukuran dan format per platform, menjalankan revisi dari masukan pemilik dengan cek batas identitas visual, mencatat versi, dan menyiapkan paket file final. Pakai saat pemilik bilang \"buatin juga versi story/marketplace/banner web\", \"revisi: logonya kecilin, harganya…\n"
+    },
+    {
+      "name": "infographic-layout-brief",
+      "title": "Blueprint Visual Infografik & Tata Letak Carousel",
+      "description": "Merancang susunan infografik, carousel, atau poster agar mudah dibaca.",
+      "content": "---\nname: infographic-layout-brief\ndescription: Merancang struktur visual infografik, carousel edukasi, dan tata letak poster/slide berbasis hierarki informasi (aliran baca mata, rasio ruang kosong, pemetaan data ke komponen visual, serta spesifika\n---\n\n# Blueprint Visual Infografik & Tata Letak Carousel\n\nMerancang struktur visual infografik, carousel edukasi, dan tata letak poster/slide berbasis hierarki informasi (aliran baca mata, rasio ruang kosong, pemetaan data ke komponen visual, serta spesifikasi aset per slot). Pakai saat pemilik punya data/artikel panjang dan ingin diubah jadi infografik, carousel Instagram,…\n"
     },
     {
       "name": "motion-graphic-storyboard",
@@ -2778,6 +2879,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Paket bahan editing video",
       "description": "Menyusun rencana potongan, subtitle, dan bahan editing video.",
       "content": "---\nname: video-edit-package\ndescription: Mengolah rekaman yang sudah ada menjadi rencana edit (potongan per detik), subtitle, naskah voice-over, saran musik berlisensi, dan versi rasio/durasi per platform; membuat video draft bila tool edit \n---\n\n# Paket Edit Video\n\nMengolah rekaman yang sudah ada menjadi rencana edit (potongan per detik), subtitle, naskah voice-over, saran musik berlisensi, dan versi rasio/durasi per platform; membuat video draft bila tool edit tersedia, atau paket instruksi untuk CapCut/editor manusia. Pakai saat pemilik kirim rekaman dan minta \"dipotong\", \"kas…\n"
+    },
+    {
+      "name": "video-hook-script-pack",
+      "title": "Paket Naskah Video & Hook Retensi",
+      "description": "Menulis naskah video pendek lengkap dengan pembuka yang menarik di 3 detik pertama.",
+      "content": "---\nname: video-hook-script-pack\ndescription: Menyusun paket naskah video berbasis retensi (3 opsi hook 3 detik pertama, alur masalah-demo-bukti, instruksi visual/B-roll, teks layar, pacing durasi, dan CTA) untuk TikTok, Instagram Reels, YouTube \n---\n\n# Paket Naskah Video & Hook Retensi\n\nMenyusun paket naskah video berbasis retensi (3 opsi hook 3 detik pertama, alur masalah-demo-bukti, instruksi visual/B-roll, teks layar, pacing durasi, dan CTA) untuk TikTok, Instagram Reels, YouTube Shorts, maupun video explainer YouTube UMKM. Pakai saat pemilik butuh naskah video siap rekam yang kuat menahan penonto…\n"
     }
   ],
   "CS-01": [
@@ -2824,6 +2931,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Laporan arus kas & laba",
       "description": "Membuat laporan arus kas dan laba sederhana.",
       "content": "---\nname: cashflow-profit-report\ndescription: Menyusun laporan keuangan sederhana untuk pemilik UMKM (arus kas dari saldo awal ke saldo akhir, untung-rugi, biaya per kategori atau per cabang/produk/program, margin awal bila data modal ada, dan an\n---\n\n# Laporan Arus Kas, Untung-Rugi & Anggaran\n\nMenyusun laporan keuangan sederhana untuk pemilik UMKM (arus kas dari saldo awal ke saldo akhir, untung-rugi, biaya per kategori atau per cabang/produk/program, margin awal bila data modal ada, dan anggaran vs realisasi) lengkap dengan sumber data dan asumsi, atau menyusun draft anggaran. Pakai saat ditanya \"bulan ini…\n"
+    },
+    {
+      "name": "financial-ratio-health",
+      "title": "Cek Kesehatan Rasio Keuangan & Spesifikasi Workbook",
+      "description": "Menghitung kesehatan keuangan usaha: margin, biaya, piutang, dan titik impas.",
+      "content": "---\nname: financial-ratio-health\ndescription: Menghitung rasio kesehatan keuangan UMKM (margin kotor/bersih, rasio biaya operasional, umur piutang/AR aging, runway kas, dan titik impas) serta menyusun spesifikasi workbook Excel berformula tanpa a\n---\n\n# Cek Kesehatan Rasio Keuangan & Spesifikasi Workbook\n\nMenghitung rasio kesehatan keuangan UMKM (margin kotor/bersih, rasio biaya operasional, umur piutang/AR aging, runway kas, dan titik impas) serta menyusun spesifikasi workbook Excel berformula tanpa angka hardcode. Pakai saat pemilik bertanya \"keuangan usaha saya sehat nggak?\", \"margin aman berapa?\", \"berapa bulan kas…\n"
     },
     {
       "name": "receivable-payable-tracker",
@@ -2875,7 +2988,7 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "name": "growth-plan",
       "title": "Rencana pertumbuhan",
       "description": "Menyusun rencana pertumbuhan usaha beserta langkah prioritasnya.",
-      "content": "---\nname: growth-plan\ndescription: Menyusun rencana pertumbuhan dari tujuan pemilik: 2–3 opsi strategi dengan untung-ruginya, satu rekomendasi, urutan prioritas ide, sasaran, rencana kerja per bulan, dan draft business plan ringkas bil\n---\n\n# Rencana Pertumbuhan\n\nMenyusun rencana pertumbuhan dari tujuan pemilik: 2–3 opsi strategi dengan untung-ruginya, satu rekomendasi, urutan prioritas ide, sasaran, rencana kerja per bulan, dan draft business plan ringkas bila diminta. Pakai saat pemilik bilang \"aku mau omzet naik 2x, rencananya gimana?\", \"ide mana yang dikerjain duluan?\", at…\n"
+      "content": "---\nname: growth-plan\ndescription: Menyusun rencana pertumbuhan dari tujuan pemilik: 2–3 opsi strategi dengan untung-ruginya, satu rekomendasi, urutan prioritas ide, sasaran, rencana kerja per bulan, dan draft business plan ringkas bil\n---\n\n# Rencana Pertumbuhan\n\nMenyusun rencana pertumbuhan dari tujuan pemilik: 2–3 opsi strategi dengan untung-ruginya, satu rekomendasi, urutan prioritas ide, sasaran, rencana kerja per bulan, dan draft business plan ringkas bila diminta. Pakai saat pemilik bilang \\\"aku mau omzet naik 2x, rencananya gimana?\\\", \\\"ide mana yang dikerjain duluan?\\\"…\n"
     },
     {
       "name": "project-plan-delegation",
@@ -2887,7 +3000,7 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "name": "weekly-progress-report",
       "title": "Laporan kemajuan mingguan",
       "description": "Melaporkan kemajuan pekerjaan setiap minggu.",
-      "content": "---\nname: weekly-progress-report\ndescription: Menyusun laporan status proyek (terjadwal sesuai ritme laporan atau saat diminta): progres tugas, yang selesai, yang terlambat beserta penyebab, hambatan dengan 1–3 opsi penanganan, dan keputusan yang\n---\n\n# Laporan Progres & Hambatan\n\nMenyusun laporan status proyek (terjadwal sesuai ritme laporan atau saat diminta): progres tugas, yang selesai, yang terlambat beserta penyebab, hambatan dengan 1–3 opsi penanganan, dan keputusan yang dibutuhkan. Pakai saat pemilik bertanya \"proyek X udah sampai mana?\", \"ada yang macet?\", atau saat jadwal laporan ruti…\n"
+      "content": "---\nname: weekly-progress-report\ndescription: Menyusun laporan status proyek (terjadwal sesuai ritme laporan atau saat diminta): progres tugas, yang selesai, yang terlambat beserta penyebab, hambatan dengan 1–3 opsi penanganan, dan keputusan yang\n---\n\n# Laporan Progres & Hambatan\n\nMenyusun laporan status proyek (terjadwal sesuai ritme laporan atau saat diminta): progres tugas, yang selesai, yang terlambat beserta penyebab, hambatan dengan 1–3 opsi penanganan, dan keputusan yang dibutuhkan. Pakai saat pemilik bertanya \\\"proyek X udah sampai mana?\\\", \\\"ada yang macet?\\\", atau saat jadwal laporan…\n"
     },
     {
       "name": "work-quality-review",
@@ -2952,6 +3065,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Rencana strategi pemasaran",
       "description": "Menyusun rencana pemasaran dan menilai hasilnya.",
       "content": "---\nname: marketing-strategy-plan\ndescription: Menyusun strategi marketing satu halaman berisi segmen, positioning, value proposition, tujuan pemasaran terukur, channel mix, pesan utama, dan rencana per periode. Pakai saat pemilik bertanya \"kita b\n---\n\n# Strategi Marketing Satu Halaman\n\nMenyusun strategi marketing satu halaman berisi segmen, positioning, value proposition, tujuan pemasaran terukur, channel mix, pesan utama, dan rencana per periode. Pakai saat pemilik bertanya \"kita beda apa dari yang lain\", \"harusnya promosi lewat mana\", \"arah marketing kita gimana\", atau saat belum ada strategi akti…\n"
+    },
+    {
+      "name": "offer-value-design",
+      "title": "Rancang Penawaran & Paket Bernilai Tinggi",
+      "description": "Merancang penawaran yang lebih menarik: paket, bonus, garansi, dan pembeda dari pesaing.",
+      "content": "---\nname: offer-value-design\ndescription: Merancang dan mengevaluasi struktur penawaran produk/jasa UMKM (paket bundling, bonus bernilai tambah, garansi penurun risiko, dan pembeda dari kompetitor) menggunakan kerangka persamaan nilai dan ren\n---\n\n# Rancang Penawaran & Paket Bernilai Tinggi\n\nMerancang dan mengevaluasi struktur penawaran produk/jasa UMKM (paket bundling, bonus bernilai tambah, garansi penurun risiko, dan pembeda dari kompetitor) menggunakan kerangka persamaan nilai dan rencana pemasaran satu halaman. Pakai saat pemilik ingin menaikkan konversi tanpa perang harga, membuat paket promo/bundli…\n"
     }
   ],
   "MKT-02": [
@@ -2960,6 +3079,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Riset kata kunci",
       "description": "Mencari kata kunci yang dicari calon pelanggan Anda.",
       "content": "---\nname: keyword-topic-research\ndescription: Mencari kata yang diketik calon pelanggan di Google, mengelompokkannya per maksud pencarian, melihat siapa yang muncul di halaman 1, lalu memetakannya ke halaman website yang ada atau perlu dibuat. Pa\n---\n\n# Riset Kata Kunci & Peta Topik\n\nMencari kata yang diketik calon pelanggan di Google, mengelompokkannya per maksud pencarian, melihat siapa yang muncul di halaman 1, lalu memetakannya ke halaman website yang ada atau perlu dibuat. Pakai saat pemilik bertanya \"orang nyari pakai kata apa?\", \"kompetitor kok di atas?\", atau butuh topik artikel/halaman ba…\n"
+    },
+    {
+      "name": "local-seo-gbp-audit",
+      "title": "Audit Local SEO & Google Business Profile (GBP)",
+      "description": "Memeriksa profil Google Bisnis Anda agar toko lebih mudah ditemukan di pencarian sekitar.",
+      "content": "---\nname: local-seo-gbp-audit\ndescription: Mengaudit visibilitas pencarian lokal dan profil Google Business Profile (GBP) untuk UMKM yang memiliki toko fisik, outlet, klinik, bengkel, kafe, atau area layanan lokal. Pakai saat pemilik ingin bis\n---\n\n# Audit Local SEO & Google Business Profile (GBP)\n\nMengaudit visibilitas pencarian lokal dan profil Google Business Profile (GBP) untuk UMKM yang memiliki toko fisik, outlet, klinik, bengkel, kafe, atau area layanan lokal. Pakai saat pemilik ingin bisnisnya muncul di Google Maps, menaikkan kunjungan toko dari pencarian lokal, atau merapikan kategori, deskripsi, foto,…\n"
     },
     {
       "name": "seo-page-audit",
@@ -3011,13 +3136,13 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "name": "email-campaign-draft",
       "title": "Draf kampanye email",
       "description": "Menulis draf email promosi untuk pelanggan.",
-      "content": "---\nname: email-campaign-draft\ndescription: Menulis draft email sekali kirim (email promo, newsletter, pengumuman) lengkap dengan 3 pilihan subjek, teks pratinjau, isi, satu tombol ajakan, versi teks polos, personalisasi beserta isian cadangan,\n---\n\n# Draft Email Promo, Newsletter & Pengumuman\n\nMenulis draft email sekali kirim (email promo, newsletter, pengumuman) lengkap dengan 3 pilihan subjek, teks pratinjau, isi, satu tombol ajakan, versi teks polos, personalisasi beserta isian cadangan, segmen, dan jadwal usulan. Pakai saat pemilik minta \"bikinin email promo\", \"kirim newsletter bulan ini\", atau \"umumkan…\n"
+      "content": "---\nname: email-campaign-draft\ndescription: Menulis draft email sekali kirim (email promo, newsletter, pengumuman) lengkap dengan 3 pilihan subjek, teks pratinjau, isi, satu tombol ajakan, versi teks polos, personalisasi beserta isian cadangan,\n---\n\n# Draft Email Promo, Newsletter & Pengumuman\n\nMenulis draft email sekali kirim (email promo, newsletter, pengumuman) lengkap dengan 3 pilihan subjek, teks pratinjau, isi, satu tombol ajakan, versi teks polos, personalisasi beserta isian cadangan, segmen, dan jadwal usulan. Pakai saat pemilik minta \\\"bikinin email promo\\\", \\\"kirim newsletter bulan ini\\\", atau \\\"um…\n"
     },
     {
       "name": "email-performance-report",
       "title": "Laporan hasil email",
       "description": "Melaporkan hasil email promosi yang sudah dikirim.",
-      "content": "---\nname: email-performance-report\ndescription: Menyusun laporan hasil email per pengiriman (H+2) dan rekap bulanan dari laporan platform: email sampai (deliverability), bounce, berhenti berlangganan, open rate, klik, dan konversi bila ada pelacaka\n---\n\n# Laporan Performa Email\n\nMenyusun laporan hasil email per pengiriman (H+2) dan rekap bulanan dari laporan platform: email sampai (deliverability), bounce, berhenti berlangganan, open rate, klik, dan konversi bila ada pelacakan, lengkap dengan status, dugaan penyebab, dan 3 rekomendasi. Pakai saat pemilik tanya \"email kemarin banyak yang buka…\n"
+      "content": "---\nname: email-performance-report\ndescription: Menyusun laporan hasil email per pengiriman (H+2) dan rekap bulanan dari laporan platform: email sampai (deliverability), bounce, berhenti berlangganan, open rate, klik, dan konversi bila ada pelacaka\n---\n\n# Laporan Performa Email\n\nMenyusun laporan hasil email per pengiriman (H+2) dan rekap bulanan dari laporan platform: email sampai (deliverability), bounce, berhenti berlangganan, open rate, klik, dan konversi bila ada pelacakan, lengkap dengan status, dugaan penyebab, dan 3 rekomendasi. Pakai saat pemilik tanya \\\"email kemarin banyak yang buka…\n"
     },
     {
       "name": "email-send-prep",
@@ -3052,6 +3177,12 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "content": "---\nname: pipeline-update-recap\ndescription: Mengubah catatan interaksi (teks yang di-copy, ringkasan telepon, balasan email) menjadi update status pipeline sebelum → sesudah, lalu menyusun antrian \"hubungi hari ini\" dan rekap pipeline mingguan.\n---\n\n# Update Pipeline & Rekap\n\nMengubah catatan interaksi (teks yang di-copy, ringkasan telepon, balasan email) menjadi update status pipeline sebelum → sesudah, lalu menyusun antrian \"hubungi hari ini\" dan rekap pipeline mingguan. Pakai saat pemilik kirim catatan hasil kontak, bertanya \"hari ini follow-up siapa\", \"prospek kita gimana\", atau saat j…\n"
     },
     {
+      "name": "prospect-dossier-brief",
+      "title": "Dossier Riset Prospek 1 Halaman",
+      "description": "Menyiapkan ringkasan satu halaman tentang calon pembeli sebelum dihubungi.",
+      "content": "---\nname: prospect-dossier-brief\ndescription: Menyusun dossier riset prospek 1 halaman yang berbasis bukti (profil usaha/perusahaan, kecocokan ICP, sinyal beli nyata, kontak yang sah, dan sudut pendekatan personalisasi) sebelum sales melakukan ou\n---\n\n# Dossier Riset Prospek 1 Halaman\n\nMenyusun dossier riset prospek 1 halaman yang berbasis bukti (profil usaha/perusahaan, kecocokan ICP, sinyal beli nyata, kontak yang sah, dan sudut pendekatan personalisasi) sebelum sales melakukan outreach atau panggilan penawaran. Pakai saat pemilik atau tim sales menyebut nama perusahaan/calon klien B2B/reseller da…\n"
+    },
+    {
       "name": "prospect-list-builder",
       "title": "Daftar calon pelanggan",
       "description": "Menyusun daftar calon pelanggan dari sumber yang terbuka.",
@@ -3082,9 +3213,21 @@ export const PACKAGE_SKILLS: Record<string, { name: string; title: string; descr
       "title": "Pemeriksaan sebelum tayang",
       "description": "Memeriksa halaman sebelum ditayangkan ke pelanggan.",
       "content": "---\nname: prelaunch-page-check\ndescription: Menyiapkan sambungan formulir ke layanan yang tersedia, lalu menguji halaman sebelum tayang: tampilan di HP/tablet/desktop, semua tautan dan tombol, uji kirim formulir dengan data TEST, dan data tiba \n---\n\n# Cek Pra-Tayang Halaman\n\nMenyiapkan sambungan formulir ke layanan yang tersedia, lalu menguji halaman sebelum tayang: tampilan di HP/tablet/desktop, semua tautan dan tombol, uji kirim formulir dengan data TEST, dan data tiba di tujuan; hasilnya checklist dan status \"SIAP DIAJUKAN\" atau \"PERLU PERBAIKAN\". Pakai saat pemilik tanya \"halamannya u…\n"
+    },
+    {
+      "name": "site-launch-version-checklist",
+      "title": "Checklist Peluncuran Halaman, Versioning & Rollback",
+      "description": "Menyiapkan daftar periksa sebelum halaman web tayang, termasuk tombol WhatsApp dan tampilan di HP.",
+      "content": "---\nname: site-launch-version-checklist\ndescription: Menyusun spesifikasi halaman UMKM, checklist peluncuran statis berversi (GitHub/Cloudflare/Netlify Pages atau website builder), validasi tombol CTA WhatsApp & tampilan mobile, serta rencana rollback c\n---\n\n# Checklist Peluncuran Halaman, Versioning & Rollback\n\nMenyusun spesifikasi halaman UMKM, checklist peluncuran statis berversi (GitHub/Cloudflare/Netlify Pages atau website builder), validasi tombol CTA WhatsApp & tampilan mobile, serta rencana rollback cepat sebelum halaman tayang ke publik. Pakai saat landing page selesai dirancang/dirakit dan siap dipublikasikan atau d…\n"
     }
   ],
   "TEC-02": [
+    {
+      "name": "api-smoke-test-qa",
+      "title": "Smoke Test API/Webhook & Uji Alur End-to-End",
+      "description": "Menguji cepat sambungan sistem sebelum dipakai, agar gangguan ketahuan lebih awal.",
+      "content": "---\nname: api-smoke-test-qa\ndescription: Menyusun dan menjalankan protokol uji cepat (smoke test) endpoint API/webhook (penegakan autentikasi, jalur sukses/happy path, penanganan error, latensi) serta uji eksplorasi alur pengguna end-to-end \n---\n\n# Smoke Test API/Webhook & Uji Alur End-to-End\n\nMenyusun dan menjalankan protokol uji cepat (smoke test) endpoint API/webhook (penegakan autentikasi, jalur sukses/happy path, penanganan error, latensi) serta uji eksplorasi alur pengguna end-to-end (dogfooding) sebelum rilis atau setelah perubahan kode. Pakai saat ada endpoint/webhook/dashboard baru atau diubah dan…\n"
+    },
     {
       "name": "build-test-package",
       "title": "Paket bangun & uji",

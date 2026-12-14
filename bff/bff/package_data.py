@@ -320,6 +320,20 @@ SKILL_DESCRIPTIONS = {
     "build-test-package": "Menyiapkan paket pembangunan dan uji perubahan sistem.",
     "error-troubleshoot-report": "Menelusuri gangguan sistem dan melaporkan penyebabnya.",
     "release-handover-doc": "Menulis dokumen serah terima saat rilis baru dipasang.",
+    # Sprint 7 v2.1 (89 skills)
+    "sales-csv-insight": "Membaca file penjualan atau kasir, lalu merangkum produk terlaris, yang lemah, dan angka janggal.",
+    "archive-file-organizer": "Merapikan folder dan nama file dokumen; rencananya ditunjukkan dulu sebelum ada yang dipindah.",
+    "doc-meeting-action-extractor": "Mengambil daftar tugas, keputusan, penanggung jawab, dan tenggat dari dokumen atau catatan rapat.",
+    "search-opportunity-planner": "Menyusun rencana topik konten dari kata yang benar-benar dicari calon pembeli.",
+    "copy-humanizer-polish": "Memoles tulisan agar terdengar alami dan luwes, tanpa mengubah isi pentingnya.",
+    "infographic-layout-brief": "Merancang susunan infografik, carousel, atau poster agar mudah dibaca.",
+    "video-hook-script-pack": "Menulis naskah video pendek lengkap dengan pembuka yang menarik di 3 detik pertama.",
+    "financial-ratio-health": "Menghitung kesehatan keuangan usaha: margin, biaya, piutang, dan titik impas.",
+    "offer-value-design": "Merancang penawaran yang lebih menarik: paket, bonus, garansi, dan pembeda dari pesaing.",
+    "local-seo-gbp-audit": "Memeriksa profil Google Bisnis Anda agar toko lebih mudah ditemukan di pencarian sekitar.",
+    "prospect-dossier-brief": "Menyiapkan ringkasan satu halaman tentang calon pembeli sebelum dihubungi.",
+    "site-launch-version-checklist": "Menyiapkan daftar periksa sebelum halaman web tayang, termasuk tombol WhatsApp dan tampilan di HP.",
+    "api-smoke-test-qa": "Menguji cepat sambungan sistem sebelum dipakai, agar gangguan ketahuan lebih awal.",
 }
 
 _INTERNAL_NOTE = re.compile(r"\s*\[PERLU[^\]]*\]")
