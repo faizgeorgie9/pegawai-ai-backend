@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: HR-01
     reusable_by: [MKT-05]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/hiring-screener + human-resources/skills/recruiting-pipeline [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/hiring-screener + human-resources/skills/recruiting-pipeline (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari tuanductran/hr-skills/skills/hr-recruiting (MIT, via clawagora)"
 ---
 
 # Saring Pelamar & Shortlist
@@ -34,6 +34,9 @@ metadata:
 6. Susun tabel dengan nama di setiap kelompok; ringkas di chat (jumlah + nama per kelompok).
 7. Siapkan draft balasan sopan untuk kelompok C (dan permintaan kirim ulang berkas untuk "Perlu cek"), berlabel DRAFT.
 8. Kirim ke pemilik dengan kartu keputusan: siapa dipanggil wawancara, apakah balasan dikirim. Simpan status tahap kandidat di memori proyek.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Rubrik Penilaian Terstruktur (`hr-recruiting`):** Nilai seluruh pelamar memakai kriteria yang sama (Pengalaman relevan, Keterampilan inti, Kesesuaian lokasi/shift, Kelengkapan berkas) dengan skor terukur dan catatan bukti dari CV, tanpa mengambil keputusan final penerimaan/penolakan (keputusan tetap di pemilik, L3).
 
 ## Output Format
 1. Ringkasan: jumlah lamaran unik, jumlah per kelompok, berkas kurang

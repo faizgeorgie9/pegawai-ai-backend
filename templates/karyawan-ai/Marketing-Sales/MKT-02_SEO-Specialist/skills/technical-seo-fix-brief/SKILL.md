@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-02
     reusable_by: [TEC-02, MGT-01]
-    source: Dibuat sendiri; checklist teknis mengambil kerangka dari anthropics/knowledge-work-plugins/marketing/skills/seo-audit (Technical SEO Checklist) [PERLU CEK LISENSI]
+    source: Dibuat sendiri; checklist teknis mengambil kerangka dari anthropics/knowledge-work-plugins/marketing/skills/seo-audit (Technical SEO Checklist) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Brief Perbaikan Teknis SEO & Cek Ulang

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-01
     reusable_by: [CS-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins small-business/ticket-deflector (bagian proactive order triage) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins small-business/ticket-deflector (bagian proactive order triage) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Cek Silang Status Order & Booking

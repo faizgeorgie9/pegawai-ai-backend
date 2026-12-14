@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-01
     reusable_by: [MKT-01, MKT-04, HR-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/social-content-engine/reference/calendar.md (kalender berjalan, cek celah, cek bentrok, ritme) dan marketing/skills/campaign-plan (kalender mundur dari tanggal penting) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/social-content-engine/reference/calendar.md (kalender berjalan, cek celah, cek bentrok, ritme) dan marketing/skills/campaign-plan (kalender mundur dari tanggal penting) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari NousResearch/hermes-agent/optional-skills/creative/social-media-content-calendar (MIT)"
 ---
 
 # Kalender Editorial & Brief Konten
@@ -38,6 +38,9 @@ metadata:
 6. Kirim kalender + daftar ⚠️, minta persetujuan (L2). Jangan kirim brief sebelum ada konfirmasi eksplisit.
 7. Setelah disetujui: buat brief per konten dengan payload standar AGENTS.md; kirim ke role aktif via handoff, atau kirim ke pemilik untuk pembuat konten manusia.
 8. Catat status tiap konten di memori proyek; ingatkan pelaksana menjelang tenggat (maks 2 pengingat, lalu eskalasi).
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Keseimbangan Pilar & Ritme Kanal (`social-media-content-calendar`):** Susun kalender mingguan/bulanan yang menjaga proporsi edukasi, bukti sosial/testimoni, di balik layar, dan promosi jualan per kanal UMKM (Instagram, TikTok, Shopee Feed, WA Status) lengkap dengan status approval L2.
 
 ## Output Format
 ```

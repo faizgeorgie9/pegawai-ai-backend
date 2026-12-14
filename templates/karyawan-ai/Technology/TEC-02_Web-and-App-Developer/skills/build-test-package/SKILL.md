@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: TEC-02
     reusable_by: [TEC-01]
-    source: "Dibuat sendiri; checklist uji mengambil kerangka dari anthropics/knowledge-work-plugins/engineering/skills/code-review (keamanan, kebenaran, penanganan error) [PERLU CEK LISENSI]"
+    source: "Dibuat sendiri; checklist uji mengambil kerangka dari anthropics/knowledge-work-plugins/engineering/skills/code-review (keamanan, kebenaran, penanganan error) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)"
 ---
 
 # Bangun & Uji di Versi Percobaan

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-05
     reusable_by: [CS-01, MGT-02]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/sales/skills/draft-outreach (struktur relevansi → manfaat → ajakan ringan, ≤120 kata, cek riwayat dulu) + small-business/skills/outreach-composer (setiap sentuhan punya alasan baru, persetujuan per batch) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/sales/skills/draft-outreach (struktur relevansi → manfaat → ajakan ringan, ≤120 kata, cek riwayat dulu) + small-business/skills/outreach-composer (setiap sentuhan punya alasan baru, persetujuan per batch) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/business-ops/cold-outreach-sequencer (MIT)"
 ---
 
 # Draft Pendekatan & Follow-up
@@ -37,6 +37,9 @@ metadata:
 6. Susun permintaan persetujuan batch: jumlah pesan, daftar penerima, kanal, akun pengirim, jadwal kirim.
 7. Setelah disetujui: kirim email lewat konektor / serahkan teks ke PIC; buat undangan bila disetujui.
 8. Catat sentuhan ke pipeline (tanggal, kanal, pengirim) lewat `pipeline-update-recap`.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Rangkaian 3 Sentuhan Berbasis Dossier (`cold-outreach-sequencer`):** Susun maksimal 3 sentuhan terpadu (Kontak Pertama personalisasi singkat -> Follow-up dengan sudut nilai/bukti baru -> Penutup sopan tanpa memaksa). Seluruh pesan WhatsApp disajikan sebagai **draft untuk dikirim manual oleh owner/sales** (kanal WhatsApp bot tetap eksklusif `CS-01`).
 
 ## Output Format
 ```

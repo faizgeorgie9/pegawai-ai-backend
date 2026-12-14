@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MGT-02
     reusable_by: [OPS-04, MGT-01]
-    source: "Dibuat sendiri"
+    source: "Dibuat sendiri + Pengayaan Sprint 7 dari NousResearch/hermes-agent/skills/productivity/meeting-action-items (MIT)"
 ---
 
 # Brief Rapat & Notulen
@@ -36,6 +36,9 @@ metadata:
 6. Pisahkan tindak lanjut **milik pemilik** (dicatat ke memori & diingatkan) dari tindak lanjut **tim/unit** (diteruskan ke MGT-01/OPS-04 bila pemilik ingin dipantau).
 7. Kirim ke pemilik. Mengirim notulen ke peserta = L2.
 8. Simpan keputusan & tindak lanjut pemilik ke memori untuk `owner-daily-brief`.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Pemisahan Keputusan vs Tugas (`meeting-action-items`):** Di akhir notulen, wajib pisahkan bagian `Keputusan Final` dari `Daftar Tindak Lanjut (Tugas | PIC | Tenggat)`. Jika PIC atau tenggat belum disebut saat rapat, tandai `[Perlu Konfirmasi]` dan jangan ditebak.
 
 ## Output Format
 ```

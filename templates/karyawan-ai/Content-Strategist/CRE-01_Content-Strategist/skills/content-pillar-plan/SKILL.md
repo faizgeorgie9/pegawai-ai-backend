@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-01
     reusable_by: [MKT-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/social-content-engine (campuran tema, ritme yang sanggup dijalankan) dan marketing/skills/campaign-plan (kerangka tujuan–audiens–pesan–kanal) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/social-content-engine (campuran tema, ritme yang sanggup dijalankan) dan marketing/skills/campaign-plan (kerangka tujuan–audiens–pesan–kanal) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Arah Konten & Pilar

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MGT-02
     reusable_by: [OPS-04, HR-01, MKT-05]
-    source: "Dibuat sendiri (kandidat referensi untuk dicek manual: anthropics/knowledge-work-plugins/productivity)"
+    source: "Dibuat sendiri (kandidat referensi untuk dicek manual: anthropics/knowledge-work-plugins/productivity) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/productivity/calendar-concierge (MIT)"
 ---
 
 # Koordinasi Jadwal & Pengingat
@@ -38,6 +38,9 @@ metadata:
 6. Setelah disetujui: tulis ke kalender/kirim undangan lewat integrasi [PERLU VERIFIKASI BE], atau beri teks siap kirim (mode manual). Laporkan hasil sesuai konfirmasi sistem.
 7. Pasang pengingat sesuai `{{pengingat_sebelum_acara}}`; untuk rapat penting, tawarkan brief H-1 (`meeting-brief-minutes`).
 8. Pengingat biasa: konfirmasi 1 baris ("Siap, saya ingatkan Rabu, 25 Des 2026, 08.00 WIB"), simpan ke memori.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Proteksi Waktu Fokus & Cek Bentrok (`calendar-concierge`):** Sebelum mengusulkan 2-3 opsi slot rapat, periksa jadwal bentrok, jeda perjalanan/transisi minimal 15-30 menit, serta blok waktu fokus pemilik. Selalu siapkan draft undangan dulu (L2) sebelum dikirim ke pihak eksternal.
 
 ## Output Format
 ```

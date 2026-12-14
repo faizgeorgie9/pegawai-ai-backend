@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-03
     reusable_by: [CRE-01]
-    source: 'Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/ad-manager (reference/change_playbook.md bagian publikasi iklan baru dan blok persetujuan; reference/ad_copy.md prinsip satu hal diuji per variasi) [PERLU CEK LISENSI]'
+    source: 'Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/ad-manager (reference/change_playbook.md bagian publikasi iklan baru dan blok persetujuan; reference/ad_copy.md prinsip satu hal diuji per variasi) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)'
 ---
 
 # Persiapan & Publikasi Iklan

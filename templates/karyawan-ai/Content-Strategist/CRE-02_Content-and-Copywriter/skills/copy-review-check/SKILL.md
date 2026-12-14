@@ -1,6 +1,6 @@
 ---
 name: copy-review-check
-description: Memeriksa tulisan yang sudah jadi (caption, deskripsi produk, artikel, iklan, halaman, email) sebelum tayang. Yang dicek: kecocokan fakta dengan KB, klaim tanpa bukti, ejaan dan tata bahasa, konsistensi istilah, suara brand, dan kejelasan ajakan. Hasilnya tabel temuan wajib/disarankan dan versi perbaikan. Pakai saat pemilik minta "tolong cek tulisan ini sebelum saya posting" atau role lain minta pemeriksaan.
+description: "Memeriksa tulisan yang sudah jadi (caption, deskripsi produk, artikel, iklan, halaman, email) sebelum tayang. Yang dicek: kecocokan fakta dengan KB, klaim tanpa bukti, ejaan dan tata bahasa, konsistensi istilah, suara brand, dan kejelasan ajakan. Hasilnya tabel temuan wajib/disarankan dan versi perbaikan. Pakai saat pemilik minta \"tolong cek tulisan ini sebelum saya posting\" atau role lain minta pemeriksaan."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-02
     reusable_by: [CRE-01, MKT-03, MKT-04, CS-01, TEC-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/brand-review (dimensi pemeriksaan suara, istilah, klaim, gaya) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/brand-review (dimensi pemeriksaan suara, istilah, klaim, gaya) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/content-marketing/brand-voice-guardian (MIT)"
 ---
 
 # Cek Tulisan Sebelum Tayang
@@ -50,6 +50,9 @@ metadata:
    - **Disarankan:** gaya, kejelasan, ejaan kecil.
 7. Tulis versi perbaikan tanpa mengubah makna dan tanpa menambah fakta baru. Klaim yang tidak berbukti dihapus atau diganti penanda `[PERLU BUKTI: ...]`.
 8. Kirim ke pemilik. Jika tulisan berasal dari role lain, kirim ringkasan temuan ke role itu setelah pemilik setuju (L2). Jika tulisan sudah tayang dan berisi fakta keliru, eskalasi.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Skor Konsistensi Brand Voice (`brand-voice-guardian`):** Nilai draft terhadap panduan nada suara brand (konsistensi sapaan, istilah wajib/terlarang, kejelasan CTA, serta kepatuhan klaim produk) dan berikan versi perbaikan kalimat per kalimat pada bagian yang menyimpang.
 
 ## Output Format
 ```

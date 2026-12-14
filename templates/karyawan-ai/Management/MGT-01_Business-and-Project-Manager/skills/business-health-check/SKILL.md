@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MGT-01
     reusable_by: [MKT-01, OPS-03]
-    source: "Dibuat sendiri (gabungan MGT-01 v1.0 business-diagnosis + kpi-scorecard). Kandidat referensi: anthropics/knowledge-work-plugins/small-business"
+    source: "Dibuat sendiri (gabungan MGT-01 v1.0 business-diagnosis + kpi-scorecard). Kandidat referensi: anthropics/knowledge-work-plugins/small-business + Pengayaan Sprint 7 dari wondelai/skills/traction-eos (MIT)"
 ---
 
 # Cek Kesehatan Usaha
@@ -37,6 +37,9 @@ metadata:
 6. Tulis 3 peluang dan 3 hambatan utama, masing-masing dikaitkan ke data atau ditandai asumsi.
 7. Tulis blok Sumber data · Asumsi · Keterbatasan. Jika lebih dari separuh kesimpulan bertumpu pada asumsi, tulis "analisis indikatif" di ringkasan.
 8. Tutup dengan pertanyaan keputusan / langkah berikut (misalnya lanjut ke `growth-plan`).
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Diagnostik 6 Komponen Usaha (`traction-eos`):** Evaluasi kondisi UMKM lintas 6 pilar (Visi/Target, Orang/Tim, Data/Angka KPI, Masalah Utama, Proses/SOP, dan Eksekusi Mingguan) dengan skor sederhana 0-10 agar pemilik langsung melihat 1-2 pilar terlemah yang paling mendesak dibenahi.
 
 ## Output Format
 ```

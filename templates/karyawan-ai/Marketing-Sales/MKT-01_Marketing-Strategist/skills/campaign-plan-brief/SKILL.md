@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-01
     reusable_by: [CRE-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/campaign-plan (struktur brief, kalender mundur dari tanggal penting, KPI per jenis campaign) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/campaign-plan (struktur brief, kalender mundur dari tanggal penting, KPI per jenis campaign) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Rencana Campaign & Brief Tim

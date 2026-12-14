@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-02
     reusable_by: [CRE-01, CRE-02, MKT-03, TEC-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/seo-audit (bagian Keyword Research, Content Gap, Competitor SEO Comparison) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/seo-audit (bagian Keyword Research, Content Gap, Competitor SEO Comparison) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Riset Kata Kunci & Peta Topik

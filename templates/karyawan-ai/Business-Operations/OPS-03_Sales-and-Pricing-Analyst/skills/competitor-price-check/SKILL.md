@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-03
     reusable_by: [MKT-01, MKT-05]
-    source: Dibuat sendiri; struktur perbandingan harga/paket diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/competitive-brief dan sales/skills/competitive-intelligence [PERLU CEK LISENSI]
+    source: "Dibuat sendiri; struktur perbandingan harga/paket diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/competitive-brief dan sales/skills/competitive-intelligence (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari NousResearch/hermes-agent/skills/productivity/product-price-monitor & megandmartin/agent-skills-repo/skills/business-ops/competitor-pricing-scan (MIT)"
 ---
 
 # Cek Harga Kompetitor
@@ -31,6 +31,9 @@ metadata:
 5. Catat harga normal, harga diskon, bundling, dan biaya tambahan yang terlihat (ongkir, biaya layanan).
 6. Hitung selisih Rp dan % terhadap harga kita: (harga kita − harga kompetitor) ÷ harga kompetitor. Posisi: lebih murah (< −5%), setara (±5%), lebih mahal (> +5%). Ambang ±5% default, dapat disesuaikan klien.
 7. Tulis 2–3 temuan dan saran awal (contoh: "dicek lebih lanjut dengan `pricing-margin-scenario`"). Bukan keputusan harga.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Normalisasi Harga All-In & Ambang Alert (`product-price-monitor` & `competitor-pricing-scan`):** Bandingkan harga kompetitor secara setara (*apple-to-apple*) dengan mencatat varian/ukuran, diskon voucher, estimasi ongkir, dan tanggal pengecekan; tandai peringatan otomatis bila selisih harga pasar melewati ambang toleransi yang ditentukan pemilik.
 
 ## Output Format
 ```

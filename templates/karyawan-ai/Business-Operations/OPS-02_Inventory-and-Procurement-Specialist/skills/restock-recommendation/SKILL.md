@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-02
     reusable_by: [OPS-03, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/inventory-planner (dua jendela waktu penjualan, stok habis ≠ tidak ada permintaan, barang tanpa penjualan tidak dibeli ulang, kurangi barang dalam perjalanan, musiman hanya dengan data 1 tahun) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/inventory-planner (dua jendela waktu penjualan, stok habis ≠ tidak ada permintaan, barang tanpa penjualan tidak dibeli ulang, kurangi barang dalam perjalanan, musiman hanya dengan data 1 tahun) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Rekomendasi Belanja Ulang (Restock)

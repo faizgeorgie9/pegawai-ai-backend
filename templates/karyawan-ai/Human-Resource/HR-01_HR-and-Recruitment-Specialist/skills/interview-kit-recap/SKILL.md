@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: HR-01
     reusable_by: [MKT-05, MGT-02]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/human-resources/skills/interview-prep [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/human-resources/skills/interview-prep (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Paket Wawancara & Rangkuman Hasil Seleksi

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-05
     reusable_by: [MKT-01, HR-01, OPS-02]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/lead-finder (profil dari pelanggan nyata, skor cocok/tanda/terjangkau) + sales/skills/account-research (cek duplikat dulu, sinyal bersumber, dugaan berlabel) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/lead-finder (profil dari pelanggan nyata, skor cocok/tanda/terjangkau) + sales/skills/account-research (cek duplikat dulu, sinyal bersumber, dugaan berlabel) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Daftar Prospek Berprioritas

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: TEC-01
     reusable_by: [MKT-01, CRE-01, MKT-03, HR-01]
-    source: 'Dibuat sendiri. Prinsip ajakan/CTA (satu ajakan utama, kata kerja jelas, ajakan terlihat di layar pertama dan diulang di bawah) diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/content-creation [PERLU CEK LISENSI]'
+    source: "Dibuat sendiri. Prinsip ajakan/CTA (satu ajakan utama, kata kerja jelas, ajakan terlihat di layar pertama dan diulang di bawah) diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/content-creation (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari wondelai/skills/create-website & hewi333/Mom-n-Pop-Skills/skills/small-business-website-spec (MIT)"
 ---
 
 # Kerangka Landing Page & Kebutuhan Konten
@@ -37,6 +37,9 @@ metadata:
 5. **Rancang formulir.** Pakai `{{field_formulir_default}}`; setiap kolom tambahan harus punya alasan. Data sensitif → Level 3.
 6. **Buat daftar kebutuhan konten.** Tabel: bagian | butuh apa | dari siapa (CRE-02 teks, CRE-03 visual, pemilik data) | batas panjang/ukuran | tenggat.
 7. **Kirim ke pemilik** sebagai KERANGKA (L1) dengan daftar `[ISI: …]`. Setelah disetujui, kirim permintaan ke CRE-02/CRE-03 lewat handoff (AGENTS.md). Catat ke memori.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Arsitektur Konversi & Hierarki Visual (`create-website` & `small-business-website-spec`):** Susun urutan blok halaman secara disiplin: Hero + 1 CTA Utama (tombol WA/Form) -> Bukti Sosial/Klien -> Masalah & Solusi -> Paket/Layanan -> FAQ Penjawab Keraguan -> CTA Penutup, disertai catatan kontras dan jarak ruang (*spacing*) agar bersih di layar ponsel.
 
 ## Output Format
 ```

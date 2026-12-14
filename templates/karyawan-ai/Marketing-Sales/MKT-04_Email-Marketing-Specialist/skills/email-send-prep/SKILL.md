@@ -1,6 +1,6 @@
 ---
 name: email-send-prep
-description: Menyiapkan email atau rangkaian untuk dikirim: menjalankan checklist pra-kirim (link, tampilan HP/desktop, personalisasi, footer & link berhenti berlangganan, segmen berizin, batas frekuensi), mengirim email uji, lalu menyusun permintaan persetujuan kirim massal yang lengkap dan menjadwalkan setelah disetujui. Pakai setiap kali pemilik bilang "kirim", "jadwalin", atau "aktifkan email otomatisnya".
+description: "Menyiapkan email atau rangkaian untuk dikirim: menjalankan checklist pra-kirim (link, tampilan HP/desktop, personalisasi, footer & link berhenti berlangganan, segmen berizin, batas frekuensi), mengirim email uji, lalu menyusun permintaan persetujuan kirim massal yang lengkap dan menjadwalkan setelah disetujui. Pakai setiap kali pemilik bilang \"kirim\", \"jadwalin\", atau \"aktifkan email otomatisnya\"."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-04
     reusable_by: [CS-01, HR-01]
-    source: Dibuat sendiri
+    source: "Dibuat sendiri"
 ---
 
 # Persiapan & Penjadwalan Kirim

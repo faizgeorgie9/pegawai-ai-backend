@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-01
     reusable_by: [MGT-01, CRE-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/competitive-brief (bagian positioning statement & peta positioning) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/competitive-brief (bagian positioning statement & peta positioning) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Strategi Marketing Satu Halaman

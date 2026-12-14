@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-03
     reusable_by: [MGT-01, OPS-01]
-    source: Dibuat sendiri; kerangka pemecahan perubahan omzet (volume, harga, campuran produk) diadaptasi dari anthropics/knowledge-work-plugins/finance/skills/variance-analysis [PERLU CEK LISENSI]
+    source: Dibuat sendiri; kerangka pemecahan perubahan omzet (volume, harga, campuran produk) diadaptasi dari anthropics/knowledge-work-plugins/finance/skills/variance-analysis (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Laporan Performa Penjualan

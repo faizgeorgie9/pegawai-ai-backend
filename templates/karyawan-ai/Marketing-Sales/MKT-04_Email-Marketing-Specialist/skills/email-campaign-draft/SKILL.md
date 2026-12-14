@@ -1,6 +1,6 @@
 ---
 name: email-campaign-draft
-description: Menulis draft email sekali kirim (email promo, newsletter, pengumuman) lengkap dengan 3 pilihan subjek, teks pratinjau, isi, satu tombol ajakan, versi teks polos, personalisasi beserta isian cadangan, segmen, dan jadwal usulan. Pakai saat pemilik minta "bikinin email promo", "kirim newsletter bulan ini", atau "umumkan libur lewat email".
+description: "Menulis draft email sekali kirim (email promo, newsletter, pengumuman) lengkap dengan 3 pilihan subjek, teks pratinjau, isi, satu tombol ajakan, versi teks polos, personalisasi beserta isian cadangan, segmen, dan jadwal usulan. Pakai saat pemilik minta \"bikinin email promo\", \"kirim newsletter bulan ini\", atau \"umumkan libur lewat email\"."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-04
     reusable_by: [CRE-02, MKT-01, HR-01]
-    source: Dibuat sendiri (kandidat referensi untuk cek manual: anthropics/knowledge-work-plugins/marketing)
+    source: "Dibuat sendiri (kandidat referensi untuk cek manual: anthropics/knowledge-work-plugins/marketing) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/content-marketing/newsletter-assembler & hewi333/Mom-n-Pop-Skills/skills/marketing-campaign-builder (MIT)"
 ---
 
 # Draft Email Promo, Newsletter & Pengumuman
@@ -39,6 +39,9 @@ metadata:
 6. Tambahkan personalisasi hanya dari kolom yang ada, format `{{kolom|"cadangan"}}`.
 7. Susun footer: identitas pengirim (`{{nama_pengirim_email}}`), alamat usaha bila ada, alasan penerima mendapat email, link berhenti berlangganan. Buat versi teks polos.
 8. Usulkan segmen & jadwal (`{{jam_kirim_default}}`, `{{ritme_email_pelanggan}}`), lalu kirim ke pemilik sebagai 📝 Draft dan tawarkan lanjut ke `email-send-prep`.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Paket Newsletter A/B & Alur Draft-Approval (`newsletter-assembler` & `marketing-campaign-builder`):** Setiap draft newsletter/kampanye wajib menyertakan 2 variasi subjek (A/B test), ringkasan pembuka (TL;DR), 3-5 blok konten ringkas, 1 CTA utama, dan tautan berhenti berlangganan (*unsubscribe*). Berhenti di tahap draft untuk ditinjau pemilik (L2) sebelum dikirim lewat ESP/email apa pun (tidak mengikat ke Mailchimp).
 
 ## Output Format
 ```

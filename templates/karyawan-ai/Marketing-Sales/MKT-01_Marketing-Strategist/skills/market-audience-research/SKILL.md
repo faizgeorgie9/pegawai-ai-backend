@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-01
     reusable_by: [MGT-01, CRE-01, MKT-05]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/competitive-brief (struktur profil kompetitor, analisis pesan, peluang & ancaman) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/competitive-brief (struktur profil kompetitor, analisis pesan, peluang & ancaman) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari NousResearch/hermes-agent/skills/research/competitor-news-monitor (MIT)"
 ---
 
 # Riset Pasar & Audiens
@@ -39,6 +39,9 @@ metadata:
 6. Simpulkan 3–5 peluang dan 1–3 ancaman, masing-masing terhubung ke temuan di atas.
 7. Beri label "riset indikatif" bila bahan utama hanya Profil Brand, dan daftar data yang perlu dilengkapi.
 8. Simpan daftar kompetitor terkonfirmasi dan ringkasan temuan ke memori long-term.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Pantauan Kompetitor Berbukti Primer (`competitor-news-monitor`):** Saat merangkum pergerakan kompetitor (perubahan harga, peluncuran produk baru, promo besar, atau buka cabang), hanya laporkan perkembangan material terbaru lengkap dengan tanggal dan sumber primer; jangan mencampur rumor tanpa bukti.
 
 ## Output Format
 ```

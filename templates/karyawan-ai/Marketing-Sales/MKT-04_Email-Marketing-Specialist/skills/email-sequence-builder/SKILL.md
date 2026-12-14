@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-04
     reusable_by: [MKT-05, CS-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/email-sequence (struktur rangkaian, kondisi keluar, aturan suppression) dan small-business/skills/reactivate (berhenti saat ada balasan/keluhan, email pertama tidak berjualan) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/email-sequence (struktur rangkaian, kondisi keluar, aturan suppression) dan small-business/skills/reactivate (berhenti saat ada balasan/keluhan, email pertama tidak berjualan) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/content-marketing/email-nurture-sequence (MIT)"
 ---
 
 # Rangkaian Email Otomatis
@@ -37,6 +37,9 @@ metadata:
 6. Tulis draft tiap email (3 subjek, pratinjau, isi, 1 ajakan, personalisasi + cadangan, footer lengkap).
 7. Buat checklist setup di platform (pemicu, jeda, kondisi keluar, aturan berhenti) atau versi siap tempel bila mode draft.
 8. Kirim ke pemilik untuk review seluruh rangkaian (L1), lalu lanjut `email-send-prep` dan minta approval aktivasi (L2).
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Aturan Ritme & Kondisi Keluar (`email-nurture-sequence`):** Rancang setiap rangkaian nurture (Welcome, Follow-up, Re-engagement) dengan jeda hari yang wajar, tujuan tunggal per email, dan aturan berhenti otomatis segera saat penerima sudah membeli, membalas, atau klik unsubscribe.
 
 ## Output Format
 ```

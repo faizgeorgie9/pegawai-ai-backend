@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-03
     reusable_by: [CRE-01, MKT-03, TEC-01, HR-01]
-    source: 'Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/canva-creator (inventaris slot gambar satu per satu; cek hasil render sebelum diserahkan; berhenti dan tanya saat slot gambar lebih banyak dari foto) dan marketing/skills/brand-review (kerangka cek terhadap panduan brand, dialihkan ke aspek visual) [PERLU CEK LISENSI]'
+    source: 'Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/canva-creator (inventaris slot gambar satu per satu; cek hasil render sebelum diserahkan; berhenti dan tanya saat slot gambar lebih banyak dari foto) dan marketing/skills/brand-review (kerangka cek terhadap panduan brand, dialihkan ke aspek visual) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)'
 ---
 
 # Desain Grafis Promosi

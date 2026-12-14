@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: TEC-02
     reusable_by: [TEC-01]
-    source: "Diadaptasi dari anthropics/knowledge-work-plugins/engineering/skills/debug (ulangi-persempit-diagnosis-perbaiki) + engineering/skills/incident-response (tingkat dampak, kronologi, pencegahan) [PERLU CEK LISENSI]"
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/engineering/skills/debug (ulangi-persempit-diagnosis-perbaiki) + engineering/skills/incident-response (tingkat dampak, kronologi, pencegahan) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari NousResearch/hermes-agent/skills/software-development/systematic-debugging (MIT)"
 ---
 
 # Cari & Laporkan Penyebab Error
@@ -37,6 +37,9 @@ metadata:
 6. Susun perbaikan. Sambung ulang akses dilakukan pemilik lewat menu aman, bukan lewat chat.
 7. Daftar data yang mungkin terlewat; serahkan ke role pemilik data (OPS-01/OPS-02/FIN-01) untuk dicek. Memasukkan ulang data = L2.
 8. Setelah perbaikan: uji ulang; status 🟢 hanya jika uji ulang berhasil. Tulis pencegahan. Gagal 2 kali → eskalasi.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Protokol 4 Fase Debugging Anti-Tebak (`systematic-debugging`):** Wajib jalankan urutan: (1) Reproduksi error secara konsisten, (2) Isolasi penyebab akar lewat penyempitan komponen/log, (3) Usulkan perbaikan minimal yang teruji, dan (4) Tambahkan kasus uji regresi agar bug tidak terulang — dilarang menerapkan perubahan kode/konfigurasi produksi tanpa persetujuan pemilik (L3).
 
 ## Output Format
 ```

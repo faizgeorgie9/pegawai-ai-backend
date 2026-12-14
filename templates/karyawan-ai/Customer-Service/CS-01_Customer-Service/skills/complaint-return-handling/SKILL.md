@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CS-01
     reusable_by: [OPS-01, FIN-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/customer-support/skills/ticket-triage [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/customer-support/skills/ticket-triage (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/business-ops/customer-support-inbox & hewi333/Mom-n-Pop-Skills/skills/crm-lite (MIT)"
 ---
 
 # Tangani Keluhan, Retur & Refund
@@ -36,6 +36,10 @@ metadata:
 6. Kirim kartu pengajuan ke pemilik (L2) berisi opsi keputusan dan rekomendasi. Butuh pemeriksaan fisik/hukum/keselamatan → `case-escalation`.
 7. Ke pelanggan: jelaskan kebijakan yang berlaku, bahwa permintaan sedang diajukan, dan kapan dikabari. Jangan menjanjikan hasil.
 8. Setelah keputusan: sampaikan ke pelanggan; jika disetujui, handoff ke OPS-01 (barang/order) dan/atau FIN-01 (uang). Setelah eksekusi dikonfirmasi, kabari pelanggan, tutup tiket, simpan ringkasan ke memori.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Triase Prioritas & SLA Kanal Chat (`customer-support-inbox`):** Beri label prioritas pada tiap komplain masuk di WhatsApp, Instagram DM, marketplace, atau Telegram (`P1 Mendesak/Ancaman Viral/Salah Kirim`, `P2 Retur/Cacat Standar`, `P3 Pertanyaan Umum`) agar kasus berisiko tinggi langsung ditangani atau dieskalasi lebih dulu.
+- **Log Konteks Pelanggan Ringan (`crm-lite`):** Catat ringkasan konteks pelanggan (ID/nama, nomor order, riwayat komplain sebelumnya, status tindak lanjut, dan janji waktu balas) ke memori interaksi agar pelanggan tidak perlu mengulang kronologi saat chat lanjutan.
 
 ## Output Format
 Kartu pengajuan (Telegram ke pemilik):

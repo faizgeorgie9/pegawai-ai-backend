@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: TEC-01
     reusable_by: [MKT-02, MKT-03, TEC-02]
-    source: 'Dibuat sendiri. Daftar penghambat konversi di halaman (panjang formulir, tanda kepercayaan, kejelasan ajakan, kecepatan) diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report [PERLU CEK LISENSI]'
+    source: 'Dibuat sendiri. Daftar penghambat konversi di halaman (panjang formulir, tanda kepercayaan, kejelasan ajakan, kecepatan) diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)'
 ---
 
 # Cek Pra-Tayang Halaman

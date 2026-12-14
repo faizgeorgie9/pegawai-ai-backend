@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-03
     reusable_by: [MKT-01]
-    source: 'Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/ad-manager (reference/diagnostics.md status & minimum data) dan marketing/skills/performance-report (struktur ringkasan mingguan) [PERLU CEK LISENSI]'
+    source: 'Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/ad-manager (reference/diagnostics.md status & minimum data) dan marketing/skills/performance-report (struktur ringkasan mingguan) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)'
 ---
 
 # Cek Performa Iklan

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: TEC-02
     reusable_by: [TEC-01]
-    source: "Diadaptasi dari anthropics/knowledge-work-plugins/engineering/skills/deploy-checklist (sebelum/saat/sesudah, pemicu rollback) + engineering/skills/documentation (panduan & runbook) [PERLU CEK LISENSI]"
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/engineering/skills/deploy-checklist (sebelum/saat/sesudah, pemicu rollback) + engineering/skills/documentation (panduan & runbook) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)"
 ---
 
 # Checklist Rilis & Panduan Pakai

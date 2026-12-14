@@ -1,6 +1,6 @@
 ---
 name: persuasive-copy-pack
-description: Menulis paket copy persuasif pendek dalam beberapa versi berlabel. Mode Organik berisi hook, caption, teks carousel per slide, CTA, dan tagar untuk Instagram/TikTok/Facebook/LinkedIn. Mode Iklan & Penjualan berisi copy iklan sesuai batas karakter, sales copy promo, dan naskah email satuan. Pakai saat pemilik minta "bikinin caption", "kasih 10 hook", "bikin 3 versi teks iklan", atau "tulisin email penawaran".
+description: "Menulis paket copy persuasif pendek dalam beberapa versi berlabel. Mode Organik berisi hook, caption, teks carousel per slide, CTA, dan tagar untuk Instagram/TikTok/Facebook/LinkedIn. Mode Iklan & Penjualan berisi copy iklan sesuai batas karakter, sales copy promo, dan naskah email satuan. Pakai saat pemilik minta \"bikinin caption\", \"kasih 10 hook\", \"bikin 3 versi teks iklan\", atau \"tulisin email penawaran\"."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-02
     reusable_by: [MKT-03, MKT-04, CRE-04, MKT-05]
-    source: Dibuat sendiri (AI Top Trends); kandidat referensi untuk cek manual: anthropics/knowledge-work-plugins/marketing (content-creation, bagian social post & email)
+    source: "Dibuat sendiri (AI Top Trends); kandidat referensi untuk cek manual: anthropics/knowledge-work-plugins/marketing (content-creation, bagian social post & email)"
 ---
 
 # Paket Copy Persuasif: Caption, Hook, Iklan & Sales Copy

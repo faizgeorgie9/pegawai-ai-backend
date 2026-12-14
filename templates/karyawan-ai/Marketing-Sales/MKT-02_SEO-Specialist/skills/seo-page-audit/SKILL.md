@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-02
     reusable_by: [TEC-01, CRE-02]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/seo-audit (On-Page Audit) dan small-business/skills/seo-ai-visibility (audit checklist, skor dampak × usaha, 5 temuan utama + lampiran) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/seo-audit (On-Page Audit) dan small-business/skills/seo-ai-visibility (audit checklist, skor dampak × usaha, 5 temuan utama + lampiran) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari nowork-studio/notfair-plugin/seo/seo-page & megandmartin/agent-skills-repo/skills/research-analysis/seo-content-audit (MIT, bebas MCP)"
 ---
 
 # Audit SEO Halaman
@@ -38,6 +38,9 @@ metadata:
 6. Tulis 5 perbaikan terpenting dengan pelaksana (pemilik / TEC-01 / TEC-02 / CRE-01); sisanya ke lampiran.
 7. Siapkan teks siap tempel: judul & deskripsi per halaman, teks alternatif gambar, dan schema berisi fakta KB saja; fakta kosong = "[perlu konfirmasi pemilik]".
 8. Kirim ke pemilik; minta pemilihan perbaikan yang dikerjakan (L2) sebelum brief. Simpan ringkasan audit ke memori proyek.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Audit E-E-A-T & Kecocokan Search Intent (`seo-page` & `seo-content-audit`):** Evaluasi halaman secara terpisah pada 5 dimensi: kecocokan niat pencari (*search intent*), struktur title/meta/heading (`H1-H3`), sinyal kepercayaan/pengalaman nyata (E-E-A-T), internal linking, dan kelayakan schema markup — beroperasi penuh dari URL publik/teks halaman tanpa bergantung pada server MCP pihak ketiga.
 
 ## Output Format
 ```

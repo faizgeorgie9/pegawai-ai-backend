@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-05
     reusable_by: [MKT-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/crm-autopilot (mode log/follow-up/kebersihan data, langkah berikut bertanggal, usulkan bukan tulis) + small-business/skills/call-list (daftar hubungi hari ini) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/crm-autopilot (mode log/follow-up/kebersihan data, langkah berikut bertanggal, usulkan bukan tulis) + small-business/skills/call-list (daftar hubungi hari ini) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/business-ops/pipeline-tracker (MIT)"
 ---
 
 # Update Pipeline & Rekap
@@ -36,6 +36,9 @@ metadata:
 6. Rekap mingguan: jumlah per tahap, yang pindah tahap, macet > `{{batas_macet_pipeline}}`, hampir deal, kalah + alasan, prospek tanpa langkah berikut.
 7. Tulis 3 fokus minggu depan dan keputusan yang dibutuhkan dari pemilik.
 8. Kirim; simpan ringkasan ke memori proyek. Rekap agregat untuk MKT-01 tanpa data pribadi.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Disiplin Pipeline CSV & Peringatan Prospek Dingin (`pipeline-tracker`):** Pastikan setiap baris prospek memiliki kolom `stage`, `estimasi_nilai (Rp)`, `last_touch`, dan `next_action` bertanggal; soroti otomatis prospek yang tidak tersentuh lebih dari 7-14 hari (*stale alert*) agar segera ditindaklanjuti.
 
 ## Output Format
 ```

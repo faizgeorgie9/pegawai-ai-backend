@@ -1,6 +1,6 @@
 ---
 name: growth-plan
-description: Menyusun rencana pertumbuhan dari tujuan pemilik: 2–3 opsi strategi dengan untung-ruginya, satu rekomendasi, urutan prioritas ide, sasaran, rencana kerja per bulan, dan draft business plan ringkas bila diminta. Pakai saat pemilik bilang "aku mau omzet naik 2x, rencananya gimana?", "ide mana yang dikerjain duluan?", atau "buatin business plan".
+description: "Menyusun rencana pertumbuhan dari tujuan pemilik: 2–3 opsi strategi dengan untung-ruginya, satu rekomendasi, urutan prioritas ide, sasaran, rencana kerja per bulan, dan draft business plan ringkas bila diminta. Pakai saat pemilik bilang \"aku mau omzet naik 2x, rencananya gimana?\", \"ide mana yang dikerjain duluan?\", atau \"buatin business plan\"."
 version: 1.0.0
 metadata:
   hermes:

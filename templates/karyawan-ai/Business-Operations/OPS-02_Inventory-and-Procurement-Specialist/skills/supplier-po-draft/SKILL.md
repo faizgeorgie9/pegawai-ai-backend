@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-02
     reusable_by: [OPS-04, FIN-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/restock (gerbang persetujuan terpisah untuk daftar beli dan pengiriman PO, PO disimpan sebagai catatan pembanding untuk tagihan) + small-business/skills/inventory-planner (struktur draft PO & pesan ke pemasok) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/restock (gerbang persetujuan terpisah untuk daftar beli dan pengiriman PO, PO disimpan sebagai catatan pembanding untuk tagihan) + small-business/skills/inventory-planner (struktur draft PO & pesan ke pemasok) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Perbandingan Pemasok, Draft PO & Status Pembelian

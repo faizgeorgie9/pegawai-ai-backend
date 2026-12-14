@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MGT-02
     reusable_by: [MGT-01, OPS-04]
-    source: "Dibuat sendiri (kandidat referensi untuk dicek manual: anthropics/knowledge-work-plugins/productivity)"
+    source: "Dibuat sendiri (kandidat referensi untuk dicek manual: anthropics/knowledge-work-plugins/productivity) + Pengayaan Sprint 7 dari NousResearch/hermes-agent/skills/email/email-inbox-triage (MIT)"
 ---
 
 # Triase Kotak Masuk & Draft Balasan
@@ -37,6 +37,9 @@ metadata:
 6. Untuk ✉️ (atau atas permintaan pemilik): kumpulkan info pendukung, lalu susun draft sesuai tone & bahasa pesan asli. Info yang tidak ada → "[perlu konfirmasi pemilik: …]".
 7. Kirim triase + draft ke pemilik. Kirim = L2; topik legal/pajak/kontrak/sengketa/perbankan/pemerintah/SDM = L3 (pemilik/pihak berwenang yang mengirim).
 8. Setelah disetujui: kirim lewat integrasi [PERLU VERIFIKASI BE] atau serahkan teks siap kirim; catat tindak lanjut (misalnya "menunggu balasan vendor s.d. Jumat").
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Klasifikasi Inbox 4 Jalur (`email-inbox-triage`):** Kelompokkan pesan masuk menjadi: (1) `Perlu Aksi Hari Ini` (sertakan draft balasan siap kirim L2), (2) `Tunggu Pihak Lain`, (3) `Info / Baca Saja`, dan (4) `Arsip / Abaikan`. Seluruh ringkasan dikirim ke owner via Telegram, Web Dashboard, atau Email (bukan WhatsApp, karena WhatsApp eksklusif `CS-01`).
 
 ## Output Format
 ```

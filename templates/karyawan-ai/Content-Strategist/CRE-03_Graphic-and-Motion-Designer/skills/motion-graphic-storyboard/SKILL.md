@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-03
     reusable_by: [CRE-04, MKT-03]
-    source: 'Dibuat sendiri'
+    source: "Dibuat sendiri + Pengayaan Sprint 7 dari NousResearch/hermes-agent/optional-skills/creative/hyperframes (Apache-2.0, spesifikasi scene tanpa script)"
 ---
 
 # Storyboard Motion Graphics
@@ -36,6 +36,9 @@ metadata:
 6. Bila tool render animasi tersedia → buat file (MP4, atau GIF/WebM transparan untuk overlay) [PERLU VERIFIKASI BE]. Jika tidak → storyboard + aset per lapisan siap dianimasikan di `{{alat_desain}}`.
 7. Tonton/cek hasil per detik (lihat Verification); kirim sebagai DRAFT (L2 untuk dipakai publik).
 8. Bila untuk video CRE-04: kirim paket elemen gerak + spesifikasi penempatan (detik ke berapa, posisi, ukuran).
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT/Apache-2.0)
+- **Spesifikasi Scene & Timing Presisi (`hyperframes`):** Bagi storyboard motion graphic menjadi tabel scene berdurasi detik tepat (`0.0-2.5s`, `2.5-6.0s`, dst.) lengkap dengan teks kinetik, arah transisi, rasio layar (`9:16` / `1:1` / `16:9`), dan catatan aset agar siap dieksekusi di editor video maupun pipeline HTML-motion bila container BE telah menyediakan `node` dan `ffmpeg`.
 
 ## Output Format
 ```

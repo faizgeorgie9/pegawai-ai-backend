@@ -1,6 +1,6 @@
 ---
 name: email-performance-report
-description: Menyusun laporan hasil email per pengiriman (H+2) dan rekap bulanan dari laporan platform: email sampai (deliverability), bounce, berhenti berlangganan, open rate, klik, dan konversi bila ada pelacakan, lengkap dengan status, dugaan penyebab, dan 3 rekomendasi. Pakai saat pemilik tanya "email kemarin banyak yang buka nggak?", "kok banyak yang gagal terkirim?", atau saat jadwal laporan tiba.
+description: "Menyusun laporan hasil email per pengiriman (H+2) dan rekap bulanan dari laporan platform: email sampai (deliverability), bounce, berhenti berlangganan, open rate, klik, dan konversi bila ada pelacakan, lengkap dengan status, dugaan penyebab, dan 3 rekomendasi. Pakai saat pemilik tanya \"email kemarin banyak yang buka nggak?\", \"kok banyak yang gagal terkirim?\", atau saat jadwal laporan tiba."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-04
     reusable_by: [MKT-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (kerangka laporan & rekomendasi) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (kerangka laporan & rekomendasi) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)"
 ---
 
 # Laporan Performa Email

@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-05
     reusable_by: [OPS-01, MGT-01]
-    source: Dibuat sendiri; bagian ringkasan kebutuhan mengambil alur sales/skills/call-prep dari anthropics/knowledge-work-plugins (kebutuhan dari riwayat, pertanyaan yang belum terjawab) [PERLU CEK LISENSI]
+    source: Dibuat sendiri; bagian ringkasan kebutuhan mengambil alur sales/skills/call-prep dari anthropics/knowledge-work-plugins (kebutuhan dari riwayat, pertanyaan yang belum terjawab) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Penawaran & Serah Terima Deal

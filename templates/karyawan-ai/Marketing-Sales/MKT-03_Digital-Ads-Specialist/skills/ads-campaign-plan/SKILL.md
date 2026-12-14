@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-03
     reusable_by: [MKT-01]
-    source: 'Dibuat sendiri. Kandidat referensi anthropics/knowledge-work-plugins/marketing/skills/campaign-plan (bagian channel & budget) [PERLU CEK LISENSI]'
+    source: 'Dibuat sendiri. Kandidat referensi anthropics/knowledge-work-plugins/marketing/skills/campaign-plan (bagian channel & budget) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)'
 ---
 
 # Rencana Campaign Iklan

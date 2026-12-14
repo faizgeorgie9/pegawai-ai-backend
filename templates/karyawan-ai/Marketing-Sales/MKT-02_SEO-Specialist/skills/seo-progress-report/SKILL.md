@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-02
     reusable_by: [MKT-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (bagian SEO/Organic dan struktur laporan) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (bagian SEO/Organic dan struktur laporan) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Laporan Perkembangan SEO

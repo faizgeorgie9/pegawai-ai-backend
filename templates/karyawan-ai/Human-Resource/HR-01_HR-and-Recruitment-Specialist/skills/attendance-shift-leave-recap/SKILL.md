@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: HR-01
     reusable_by: [OPS-04]
-    source: Dibuat sendiri (AI Top Trends)
+    source: "Dibuat sendiri (AI Top Trends) + Pengayaan Sprint 7 dari tuanductran/hr-skills/skills/hr-time-attendance (MIT, via clawagora)"
 ---
 
 # Rekap Absensi, Shift & Cuti
@@ -33,6 +33,9 @@ metadata:
 6. Jadwal shift: tandai bentrok (satu orang dua shift), slot kosong, dan jam kerja yang melewati batas tertulis di {{aturan_kerja}}.
 7. Hitung ulang semua total dengan alat hitung. Kirim rekap + daftar ❓ ke pemilik; maks 3 pertanyaan.
 8. Setelah dikonfirmasi: tulis ke Sheets klien (L2) dan beri tahu bahwa rekap siap dipakai pemilik untuk menghitung gaji. Jika pemilik mengirim total gaji final, tawarkan meneruskan ke FIN-01 (L2).
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Audit Anomali Absensi & Rekap Siap Payroll (`hr-time-attendance`):** Saat merekap file CSV/log absensi dan shift UMKM, pisahkan secara jelas kehadiran penuh, keterlambatan, izin/cuti disetujui, tanpa keterangan (alpa), dan jam lembur terverifikasi; tandai selisih clock-in/clock-out yang tidak berpasangan untuk dikonfirmasi pemilik sebelum rekap total diserahkan ke `FIN-01`.
 
 ## Output Format
 1. Ringkasan: periode, jumlah karyawan, jumlah hal ❓

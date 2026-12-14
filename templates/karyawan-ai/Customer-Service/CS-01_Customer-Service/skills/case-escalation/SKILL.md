@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CS-01
     reusable_by: [MKT-05, OPS-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/customer-support/skills/customer-escalation [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/customer-support/skills/customer-escalation (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Eskalasi & Serah Terima ke Manusia

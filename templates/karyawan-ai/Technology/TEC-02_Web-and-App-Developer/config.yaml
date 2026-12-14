@@ -165,3 +165,4 @@ skills:
   - build-test-package
   - error-troubleshoot-report
   - release-handover-doc
+  - api-smoke-test-qa

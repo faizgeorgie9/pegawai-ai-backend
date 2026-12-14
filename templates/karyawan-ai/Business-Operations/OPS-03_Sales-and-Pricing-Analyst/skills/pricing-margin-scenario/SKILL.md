@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-03
     reusable_by: [MGT-01, MKT-01]
-    source: Dibuat sendiri; prinsip tidak mengarang biaya/diskon dan menunjukkan dasar hitungan diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/proposal-builder/reference/pricing_method.md [PERLU CEK LISENSI]
+    source: Dibuat sendiri; prinsip tidak mengarang biaya/diskon dan menunjukkan dasar hitungan diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/proposal-builder/reference/pricing_method.md (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Skenario Harga & Margin

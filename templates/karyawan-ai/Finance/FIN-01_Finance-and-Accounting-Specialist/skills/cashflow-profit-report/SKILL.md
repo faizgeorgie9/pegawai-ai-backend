@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: FIN-01
     reusable_by: [MGT-01, OPS-03]
-    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/cash-flow-snapshot (wajib saldo awal bersumber, tanda risiko kas) + finance/skills/variance-analysis + finance/skills/financial-statements (anggaran vs realisasi dengan ambang, penjelasan penyebab) [PERLU CEK LISENSI]"
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/cash-flow-snapshot (wajib saldo awal bersumber, tanda risiko kas) + finance/skills/variance-analysis + finance/skills/financial-statements (anggaran vs realisasi dengan ambang, penjelasan penyebab) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)"
 ---
 
 # Laporan Arus Kas, Untung-Rugi & Anggaran

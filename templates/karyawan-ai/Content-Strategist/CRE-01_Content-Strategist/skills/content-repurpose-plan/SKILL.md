@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-01
     reusable_by: [MKT-03, CRE-02, CRE-03, CRE-04]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/content-creation (praktik per kanal) dan small-business/skills/social-content-engine (satu aset ke banyak format) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/content-creation (praktik per kanal) dan small-business/skills/social-content-engine (satu aset ke banyak format) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/content-marketing/content-repurposer (MIT)"
 ---
 
 # Rencana Adaptasi & Distribusi Konten
@@ -37,6 +37,9 @@ metadata:
 6. Daftar materi turunan + pelaksana + tenggat; kebutuhan tanpa role aktif ditandai "Manusia / perlu role tambahan".
 7. Kirim rencana. Brief produksi ke CRE-02/03/04 mengikuti aturan kalender (masuk kalender yang disetujui atau minta persetujuan). Jadwal final minta persetujuan (L2).
 8. Saat materi turunan final dan pemilik mengonfirmasi daftar jadwal: jadwalkan hanya lewat kanal terhubung; kanal yang tidak terhubung diberikan sebagai materi siap posting manual. Laporkan status apa adanya.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Matriks Turunan 1 Aset ke Multi-Format (`content-repurposer`):** Dari 1 konten induk (artikel, rekaman live, atau studi kasus pelanggan), turunkan menjadi matriks adaptasi native minimal 4 format berbeda (Carousel IG, Skrip Video Pendek 30 dtk, Draft Newsletter/Email, dan Broadcast Promo Singkat) dengan menyesuaikan gaya tiap kanal.
 
 ## Output Format
 ```

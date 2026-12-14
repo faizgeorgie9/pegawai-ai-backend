@@ -1,6 +1,6 @@
 ---
 name: weekly-progress-report
-description: Menyusun laporan status proyek (terjadwal sesuai ritme laporan atau saat diminta): progres tugas, yang selesai, yang terlambat beserta penyebab, hambatan dengan 1–3 opsi penanganan, dan keputusan yang dibutuhkan. Pakai saat pemilik bertanya "proyek X udah sampai mana?", "ada yang macet?", atau saat jadwal laporan rutin tiba.
+description: "Menyusun laporan status proyek (terjadwal sesuai ritme laporan atau saat diminta): progres tugas, yang selesai, yang terlambat beserta penyebab, hambatan dengan 1–3 opsi penanganan, dan keputusan yang dibutuhkan. Pakai saat pemilik bertanya \"proyek X udah sampai mana?\", \"ada yang macet?\", atau saat jadwal laporan rutin tiba."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MGT-01
     reusable_by: [OPS-04, MGT-02]
-    source: "Dibuat sendiri (gabungan MGT-01 v1.0 progress-status-report + risk-issue-log). Kandidat referensi: anthropics/knowledge-work-plugins/small-business"
+    source: "Dibuat sendiri (gabungan MGT-01 v1.0 progress-status-report + risk-issue-log). Kandidat referensi: anthropics/knowledge-work-plugins/small-business + Pengayaan Sprint 7 dari NousResearch/hermes-agent/skills/productivity/weekly-review-planning & megandmartin/agent-skills-repo/skills/business-ops/kpi-dashboard-weekly (MIT)"
 ---
 
 # Laporan Progres & Hambatan
@@ -35,6 +35,10 @@ metadata:
 6. Tentukan level: urutkan ulang tugas tanpa ubah tenggat akhir/lingkup = L1 (jalankan & laporkan); ubah tenggat akhir/lingkup/prioritas/biaya = L2; legal/keuangan/SDM/keselamatan/pihak luar = L3 eskalasi.
 7. Cek trigger eskalasi ({{ambang_risiko_eskalasi}}, 2 pengingat tanpa respons). Jika kena, jalankan protokol human handover di SOUL.md.
 8. Tulis laporan dan rencana periode berikut; simpan ringkasan ke memori proyek.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Ritme Weekly Reset & Komitmen Tertunda (`weekly-review-planning`):** Setiap rekap mingguan wajib memisahkan 3 blok: (1) komitmen minggu lalu yang selesai, (2) pekerjaan macet/terlambat beserta akar hambatannya, dan (3) maksimal 3 prioritas utama minggu depan yang disepakati pemilik.
+- **KPI Scorecard Ringkas (`kpi-dashboard-weekly`):** Sertakan tabel perbandingan angka minggu ini vs minggu lalu vs target (dalam Rupiah/unit) lengkap dengan tanda tren (`Naik / Stabil / Turun`) dan sumber data CSV/handoff tiap role; angka tanpa sumber tetap dikosongkan.
 
 ## Output Format
 ```

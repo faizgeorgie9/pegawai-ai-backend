@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: FIN-01
     reusable_by: [MKT-05, CS-01]
-    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/invoice-chase (kelompok umur tagihan, nada pengingat bertahap, tanda 'kemungkinan sudah bayar') + small-business/skills/pay-the-bills (daftar tagihan untuk disetujui pemilik) [PERLU CEK LISENSI]"
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/invoice-chase (kelompok umur tagihan, nada pengingat bertahap, tanda 'kemungkinan sudah bayar') + small-business/skills/pay-the-bills (daftar tagihan untuk disetujui pemilik) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)"
 ---
 
 # Pantau Piutang, Utang & Invoice

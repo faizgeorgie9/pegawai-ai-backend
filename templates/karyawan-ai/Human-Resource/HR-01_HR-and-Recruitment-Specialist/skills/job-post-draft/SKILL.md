@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: HR-01
     reusable_by: [MGT-01, CRE-02]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/job-post-builder [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/small-business/skills/job-post-builder (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari tuanductran/hr-skills/skills/hr-recruiting (MIT, via clawagora)"
 ---
 
 # Draft Lowongan & Uraian Tugas
@@ -34,6 +34,9 @@ metadata:
 6. Tulis cara melamar yang memudahkan pengumpulan lamaran (satu alamat email/form, format subjek "Nama_Posisi"). Jangan menulis link/email yang tidak ada di KB; pakai `[ISI LINK/EMAIL]`.
 7. Kirim semua sebagai DRAFT + kartu keputusan publikasi.
 8. Setelah disetujui: publikasikan lewat tool terhubung atau serahkan teks siap salin; catat lowongan aktif (posisi, kanal, tanggal tayang, batas lamaran, kriteria disetujui) di memori proyek.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Struktur Lowongan Jelas & Inklusif (`hr-recruiting`):** Pastikan draft lowongan UMKM mencakup tanggung jawab harian nyata, kualifikasi wajib vs nilai tambah, lokasi/jam kerja/shift, skema kompensasi (jika disetujui pemilik), dan instruksi melamar yang sederhana; hindari syarat diskriminatif yang tidak relevan dengan pekerjaan.
 
 ## Output Format
 1. Ringkasan kebutuhan (1 baris)

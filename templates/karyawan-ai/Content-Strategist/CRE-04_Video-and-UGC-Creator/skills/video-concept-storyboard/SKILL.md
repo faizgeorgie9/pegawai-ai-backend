@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-04
     reusable_by: [CRE-01, MKT-03]
-    source: 'Dibuat sendiri. Kandidat referensi untuk cek manual: anthropics/knowledge-work-plugins/marketing (content-creation, bagian hook & format per kanal)'
+    source: "Dibuat sendiri. Kandidat referensi untuk cek manual: anthropics/knowledge-work-plugins/marketing (content-creation, bagian hook & format per kanal) + Pengayaan Sprint 7 dari NousResearch/hermes-agent/optional-skills/creative/ai-presenter-video (MIT, kerangka produksi tanpa script)"
 ---
 
 # Konsep, Naskah & Storyboard Video
@@ -37,6 +37,9 @@ metadata:
 6. Susun shot list: daftar pengambilan gambar per lokasi/properti, sudut kamera HP, jumlah take cadangan, B-roll (gambar pendukung).
 7. Terapkan aturan layar: teks di zona aman 9:16, ±3 kata per detik tayang, video tetap bisa dipahami tanpa suara.
 8. Jalankan Verification; kirim sebagai **KONSEP/DRAFT** + daftar `[ISI: …]` + keputusan yang dibutuhkan.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Checklist Produksi Presenter & Subtitle (`ai-presenter-video`):** Lengkapi storyboard dengan rincian segmen narasi presenter/VO, jeda pergantian visual, teks subtitle aman (*safe area* tidak tertutup tombol TikTok/Reels), serta catatan kesiapan aset audio (fallback rekaman suara manual pemilik bila provider TTS BE belum aktif).
 
 ## Output Format
 ```

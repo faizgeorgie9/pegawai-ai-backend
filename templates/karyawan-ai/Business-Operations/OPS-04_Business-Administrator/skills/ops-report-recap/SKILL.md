@@ -1,6 +1,6 @@
 ---
 name: ops-report-recap
-description: Mengumpulkan dan merekap laporan harian/berkala atau update dari beberapa unit, cabang, outlet, tim proyek, atau lini/shift produksi. Memeriksa siapa yang belum lapor dan isian yang kurang, membandingkan rencana dengan realisasi, lalu menyusun daftar pekerjaan tertunda dan action item (apa, siapa, tenggat). Pakai saat pemilik mengirim laporan closing, update proyek, notulen rapat tim, atau data produksi, atau saat jadwal rutin `{{ritme_rekap}}`.
+description: "Mengumpulkan dan merekap laporan harian/berkala atau update dari beberapa unit, cabang, outlet, tim proyek, atau lini/shift produksi. Memeriksa siapa yang belum lapor dan isian yang kurang, membandingkan rencana dengan realisasi, lalu menyusun daftar pekerjaan tertunda dan action item (apa, siapa, tenggat). Pakai saat pemilik mengirim laporan closing, update proyek, notulen rapat tim, atau data produksi, atau saat jadwal rutin `{{ritme_rekap}}`."
 version: 1.0.0
 metadata:
   hermes:
@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-04
     reusable_by: [MGT-01, OPS-01, OPS-02]
-    source: Dibuat sendiri (AI Top Trend). Kandidat referensi: anthropics/knowledge-work-plugins/small-business (perlu dicek manual)
+    source: "Dibuat sendiri (AI Top Trend). Kandidat referensi: anthropics/knowledge-work-plugins/small-business (perlu dicek manual)"
 ---
 
 # Rekap Laporan Unit, Proyek & Produksi

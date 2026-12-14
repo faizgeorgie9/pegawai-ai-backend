@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: OPS-04
     reusable_by: [MGT-01, OPS-01, OPS-02, HR-01, CS-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/engineering/skills/documentation (kerangka Runbook — kapan dipakai, prasyarat, langkah, eskalasi) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/engineering/skills/documentation (kerangka Runbook — kapan dipakai, prasyarat, langkah, eskalasi) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Draft SOP & Usulan Perbaikan Proses

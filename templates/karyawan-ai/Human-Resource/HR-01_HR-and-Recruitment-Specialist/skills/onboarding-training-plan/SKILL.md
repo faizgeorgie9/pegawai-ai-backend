@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: HR-01
     reusable_by: [OPS-04, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/human-resources/skills/onboarding [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/human-resources/skills/onboarding (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari tuanductran/hr-skills/skills/hr-onboarding (MIT, via clawagora)"
 ---
 
 # Karyawan Masuk/Keluar & Rencana Pelatihan
@@ -34,6 +34,9 @@ metadata:
 5. Jadwal pelatihan minggu pertama dari SOP/materi di KB; tanpa materi → kerangka topik + daftar materi yang perlu disiapkan pemilik.
 6. Untuk pelatihan karyawan lama: daftar peserta, jadwal, daftar hadir, kolom status (sudah/belum/perlu ulang), dan kebutuhan pelatihan dari catatan pemilik/rekap.
 7. Kirim ke pemilik dengan kartu keputusan (dokumen mana yang dikirim ke karyawan, undangan pelatihan). Catat status onboarding/offboarding/pelatihan di memori proyek; ingatkan sekali H-1 tanggal mulai/terakhir.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Checklist Onboarding 30 Hari & Serah Terima (`hr-onboarding`):** Susun rencana terbagi per fase (Pra-hari pertama, Hari 1 orientasi SOP/alat kerja, Minggu 1 pendampingan *buddy*, Evaluasi Hari ke-30) beserta daftar kelengkapan dokumen administrasi karyawan UMKM Indonesia (tanpa mengadopsi regulasi ketenagakerjaan AS).
 
 ## Output Format
 1. Ringkasan (nama, posisi, tanggal, jumlah item belum siap)

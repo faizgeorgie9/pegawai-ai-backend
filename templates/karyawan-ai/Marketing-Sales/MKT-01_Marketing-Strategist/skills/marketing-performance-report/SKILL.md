@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: MKT-01
     reusable_by: [MKT-03, MKT-04, CRE-01, MGT-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (struktur laporan, status metrik, prioritas dampak × usaha) [PERLU CEK LISENSI]
+    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/performance-report (struktur laporan, status metrik, prioritas dampak × usaha) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md)
 ---
 
 # Laporan Performa Marketing

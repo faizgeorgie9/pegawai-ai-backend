@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: FIN-01
     reusable_by: [OPS-01, OPS-04]
-    source: "Mode catat: Dibuat sendiri. Mode cocokkan: Diadaptasi dari anthropics/knowledge-work-plugins/finance/skills/reconciliation (pencocokan dua sisi, kategori penyebab selisih, tindak lanjut selisih) [PERLU CEK LISENSI]"
+    source: "Mode catat: Dibuat sendiri. Mode cocokkan: Diadaptasi dari anthropics/knowledge-work-plugins/finance/skills/reconciliation (pencocokan dua sisi, kategori penyebab selisih, tindak lanjut selisih) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/business-ops/payment-reconciliation (MIT)"
 ---
 
 # Catat & Cocokkan Transaksi
@@ -38,6 +38,9 @@ metadata:
 6. Beri status: ✅ cocok · ⚠️ selisih nominal · ❓ hanya ada di satu sisi. Selisih ≠ 0 selalu ditandai.
 7. Untuk tiap selisih: nominal, dugaan penyebab berlabel "dugaan" (retur/batal, potongan belum tercatat, transfer gabungan, biaya admin bank, belum dicatat), dan pemeriksa (pemilik / OPS-01 / OPS-02).
 8. Kirim ringkasan + tabel/file + maksimal 3 pertanyaan. Simpan ke buku kas internal (L1); tulis ke Sheets/aplikasi klien hanya setelah approval (L2).
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Pencocokan CSV Dua Sisi & Deteksi Duplikat (`payment-reconciliation`):** Saat menerima dua file ekspor CSV (mis. buku kas/order vs mutasi bank RI/QRIS/settlement marketplace), lakukan pencocokan kunci gabungan (`tanggal ± toleransi`, `nominal`, `referensi/keterangan`), deteksi baris ganda, dan kelompokkan selisih ke kategori `Cocok`, `Selisih Nominal/Potongan`, atau `Belum Ada Pasangan` sebelum diserahkan ke pemilik.
 
 ## Output Format
 ```

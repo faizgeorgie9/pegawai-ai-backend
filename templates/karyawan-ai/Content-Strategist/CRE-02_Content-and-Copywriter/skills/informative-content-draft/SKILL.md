@@ -9,7 +9,7 @@ metadata:
   pegawai_ai:
     role: CRE-02
     reusable_by: [TEC-01, OPS-01, MKT-02, CS-01]
-    source: Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/content-creation dan draft-content (struktur artikel, landing page, elemen SEO) [PERLU CEK LISENSI]
+    source: "Diadaptasi dari anthropics/knowledge-work-plugins/marketing/skills/content-creation dan draft-content (struktur artikel, landing page, elemen SEO) (Apache-2.0; lihat THIRD_PARTY_NOTICES.md) + Pengayaan Sprint 7 dari megandmartin/agent-skills-repo/skills/content-marketing/seo-blog-writer (MIT)"
 ---
 
 # Draft Tulisan Informatif: Artikel, Deskripsi Produk & Halaman
@@ -49,6 +49,9 @@ Dipakai untuk JD-1 dan JD-3, dengan 3 mode:
 6. Mode Deskripsi Produk: sesuaikan dengan batas karakter judul dan deskripsi kanal. Untuk banyak produk, pakai pola seragam dalam tabel siap salin.
 7. Jalankan pemeriksaan cepat ala `copy-review-check` terhadap draft sendiri.
 8. Kirim ke pemilik sebagai 📝/🔍 beserta daftar fakta yang perlu dicek dan asumsi. Setelah disetujui (L2), serahkan sesuai AGENTS.md: artikel ke CRE-01, halaman ke TEC-01, deskripsi ke OPS-01.
+
+### Pengayaan Prosedur (Adaptasi Komunitas Hermes — MIT)
+- **Struktur Artikel SEO Siap Baca (`seo-blog-writer`):** Pastikan setiap artikel informatif memiliki judul H1 berniat pencari jelas, paragraf pembuka langsung menjawab pertanyaan utama, subheading H2/H3 terstruktur, contoh lokal Indonesia, dan meta description <=155 karakter.
 
 ## Output Format
 ```
