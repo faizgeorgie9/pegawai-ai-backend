@@ -36,8 +36,15 @@ TYPING_INTERVAL_S = 4
 _seen_update_ids: Dict[int, float] = {}
 # One turn at a time per chat, so a fast second message cannot overtake the first one's session.
 _chat_locks: Dict[int, asyncio.Lock] = {}
-# Outbox log for sent messages (useful for tests and local auditing)
+# Bounded outbox log for sent messages (useful for tests and local auditing without leaking RAM)
+MAX_OUTBOX_LOG = 500
 _outbox_log: List[Dict[str, Any]] = []
+
+
+def _record_outbox(entry: Dict[str, Any]) -> None:
+    _outbox_log.append(entry)
+    if len(_outbox_log) > MAX_OUTBOX_LOG:
+        del _outbox_log[:-MAX_OUTBOX_LOG]
 
 
 def is_duplicate_update(update_id: Optional[int]) -> bool:
@@ -145,7 +152,7 @@ def _mocked() -> bool:
 async def send_chat_action(chat_id: int, action: str = "typing") -> None:
     """Show 'typing…' to the customer while the agent works. Best effort: never fails a turn."""
     if _mocked():
-        _outbox_log.append({"chat_id": chat_id, "action": action, "timestamp": time.time()})
+        _record_outbox({"chat_id": chat_id, "action": action, "timestamp": time.time()})
         return
     url = f"{TELEGRAM_API_BASE}/bot{_bot_token()}/sendChatAction"
     try:
@@ -197,7 +204,7 @@ async def send_telegram_message(
                 entry["message_thread_id"] = message_thread_id
             if token is not None:
                 entry["custom_token"] = True
-            _outbox_log.append(entry)
+            _record_outbox(entry)
             results.append(record)
             continue
 
@@ -220,7 +227,7 @@ async def send_telegram_message(
                     entry["message_thread_id"] = message_thread_id
                 if token is not None:
                     entry["custom_token"] = True
-                _outbox_log.append(entry)
+                _record_outbox(entry)
                 results.append(data)
         except Exception as e:
             log.error("Failed to send Telegram message to chat %s: %s", chat_id, type(e).__name__)
@@ -283,7 +290,7 @@ async def send_telegram_media(
 
     bot_token = _bot_token()
     if mock or _mocked():
-        _outbox_log.append({
+        _record_outbox({
             "chat_id": chat_id,
             "method": method,
             "field": field,
@@ -305,7 +312,7 @@ async def send_telegram_media(
             with file_path.open("rb") as f:
                 resp = await client.post(url, data=data, files={field: (name, f, mime)})
             res_json = resp.json()
-            _outbox_log.append({
+            _record_outbox({
                 "chat_id": chat_id,
                 "method": method,
                 "artifact_id": aid,

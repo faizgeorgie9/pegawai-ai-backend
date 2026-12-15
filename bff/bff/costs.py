@@ -20,7 +20,16 @@ from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
-from . import db, settings, versions
+from . import cache, db, settings, versions
+
+_MONTH_CACHE = cache.TTLCache(max_entries=128, default_ttl=15.0)
+
+
+def invalidate(user_id: str | None = None) -> None:
+    if user_id:
+        _MONTH_CACHE.invalidate_matching(lambda k: isinstance(k, tuple) and k[0] == user_id)
+    else:
+        _MONTH_CACHE.clear()
 
 PEAK_HOURS = (1, 2, 3, 6, 7, 8, 9)  # UTC, Monday to Friday: the peak window of the price source
 # Same rule in SQL, for grouping runs by price tier.
@@ -195,6 +204,10 @@ async def grouped(user_id: str, tz: str, start, end) -> list[dict]:
 
 async def month(user_id: str, limit: Decimal | None) -> dict:
     """The monthly view: cost, limit, remaining, percent, state, basis and the breakdowns by agent, model and day."""
+    key = (user_id, str(limit) if limit is not None else None)
+    cached = _MONTH_CACHE.get(key)
+    if cached is not None:
+        return cached
     p = await period(user_id)
     rows, bot_rows, prices = await asyncio.gather(
         grouped(user_id, p["tz"], p["start"], p["end"]),
@@ -206,4 +219,4 @@ async def month(user_id: str, limit: Decimal | None) -> dict:
     s = summarize(rows, pricer, names, limit)
     s["period"] = {"start": p["start"].isoformat(), "end": p["end"].isoformat(), "timezone": p["tz"]}
     s["updated_at"] = p["now"].isoformat()
-    return s
+    return _MONTH_CACHE.set(key, s)

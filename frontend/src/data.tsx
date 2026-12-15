@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, asStr, errText, subscribe, toGroupMsg } from './bff'
-import type { Bot, BotStatus, Group, Me, Raw, RunInfo, Settings, SseState } from './bff'
+import type { BootstrapPayload, Bot, BotStatus, Group, Me, Raw, RunInfo, Settings, SseState } from './bff'
 import { botPath, go, groupPath, pelangganPath } from './router'
-import { cachedRead, forgetReads } from './session-cache'
+import { cachedRead, forgetReads, seedRead } from './session-cache'
 
 // App-wide data: the account, the bots, the groups and the active runs, kept fresh by the one global /api/events
 // stream. Views subscribe to the live events they care about (group messages, typing) through `on`.
@@ -75,12 +75,27 @@ export const readMe = () => cachedRead('me', () => api.me())
 export const readBots = () => cachedRead('bots', () => api.bots())
 export const readGroups = () => cachedRead('groups', () => api.groups())
 export const readActiveRuns = () => cachedRead('runs-active', () => api.runs('active'))
+export const readSettings = () => cachedRead('settings', () => api.settings())
 
 export function warmSessionReads(): void {
   void readMe().catch(() => {})
   void readBots().catch(() => {})
   void readGroups().catch(() => {})
   void readActiveRuns().catch(() => {})
+}
+
+export function warmAplikasiReads(): void {
+  void readConnections().catch(() => {})
+  void cachedRead('apps-catalog', () => api.appsCatalog()).catch(() => {})
+  void cachedRead('skills', () => api.skillsAll()).catch(() => {})
+}
+
+export function seedWorkspaceReads(b: BootstrapPayload): void {
+  if (b.me) seedRead('me', b.me)
+  if (b.bots) seedRead('bots', b.bots)
+  if (b.groups) seedRead('groups', b.groups)
+  if (b.runs) seedRead('runs-active', b.runs)
+  if (b.settings) seedRead('settings', b.settings)
 }
 
 // Starts those reads beside /auth/me instead of one round trip behind it. App.tsx calls this only when a
@@ -154,10 +169,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     void readActiveRuns().then(setRuns, () => {})
   }, [])
   const loadWorkspace = useCallback((fresh: boolean) => {
-    if (fresh) forgetReads('me', 'bots', 'groups', 'runs-active')
+    if (fresh) forgetReads('me', 'bots', 'groups', 'runs-active', 'settings')
     Promise.all([readMe(), readBots(), readGroups(), readActiveRuns()]).then(
       ([m, b, g, r]) => {
-        void api.settings().then(setSettings, () => {})
+        void readSettings().then(setSettings, () => {})
         setMe(m)
         setBots(b)
         setGroups(g)
@@ -211,29 +226,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => loadWorkspace(false), [loadWorkspace])
-
-  // The Aplikasi page and its Keahlian tab wait on reads that take seconds in the BFF (the catalog runs two
-  // Hermes CLI calls, the skills ask the gateway per agent). Start those reads once the workspace has painted,
-  // in idle time, so the menu click lands on content instead of a skeleton. `cachedRead` gives the page the same
-  // in-flight promise, so this never doubles a request; a failure here is ignored (the page shows its own error
-  // and restarts the read with Coba lagi).
-  const warmed = useRef(false)
-  useEffect(() => {
-    if (loadState !== 'ok') return
-    const warm = () => {
-      if (warmed.current) return
-      warmed.current = true
-      void cachedRead('connections', () => api.connections()).catch(() => {})
-      void cachedRead('apps-catalog', () => api.appsCatalog()).catch(() => {})
-      void cachedRead('skills', () => api.skillsAll()).catch(() => {})
-    }
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warm, { timeout: 4000 })
-      return () => window.cancelIdleCallback(id)
-    }
-    const id = window.setTimeout(warm, 2000)
-    return () => window.clearTimeout(id)
-  }, [loadState])
 
   // One global stream for the sidebar, the runs pill, group chat and notifications.
   useEffect(() => {
@@ -302,7 +294,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       error,
       me,
       settings,
-      saveSettings: async (p) => setSettings(await api.saveSettings(p)),
+      saveSettings: async (p) => {
+        const next = await api.saveSettings(p)
+        seedRead('settings', next)
+        setSettings(next)
+      },
       bots,
       groups,
       runs,

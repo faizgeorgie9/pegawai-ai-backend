@@ -1746,6 +1746,20 @@ export interface AuthUser {
   must_change_password?: boolean
 }
 
+export interface BootstrapPayload {
+  ok: boolean
+  user: AuthUser
+  must_change_password?: boolean
+  features?: Record<string, unknown>
+  me?: Me
+  settings?: Settings
+  bots?: Bot[]
+  groups?: Group[]
+  runs?: RunInfo[]
+  actions?: PendingAction[]
+  handover?: ConversationPage | null
+}
+
 export const api = {
   auth: {
     login: (email: string, password: string) =>
@@ -1756,6 +1770,25 @@ export const api = {
     logout: () => call<{ ok: boolean }>('POST', '/auth/logout'),
     changePassword: (current: string, next: string) =>
       call<{ ok: boolean; message: string }>('POST', '/auth/password', { current_password: current, new_password: next }),
+  },
+  bootstrap: async (): Promise<BootstrapPayload> => {
+    const r = await call<Raw>('GET', '/bootstrap')
+    const user = r.user as AuthUser
+    if (r.must_change_password || user?.must_change_password) {
+      return { ok: r.ok !== false, user, must_change_password: true }
+    }
+    return {
+      ok: r.ok !== false,
+      user,
+      features: r.features && typeof r.features === 'object' ? (r.features as Record<string, unknown>) : undefined,
+      me: r.me ? toMe(r.me as Raw) : undefined,
+      settings: r.settings as Settings | undefined,
+      bots: Array.isArray(r.bots) ? list(r.bots).map(toBot) : undefined,
+      groups: Array.isArray(r.groups) ? list(r.groups).map(toGroup) : undefined,
+      runs: Array.isArray(r.runs) ? list(r.runs).map(toRun) : undefined,
+      actions: Array.isArray(r.actions) ? (r.actions as PendingAction[]) : undefined,
+      handover: r.handover && typeof r.handover === 'object' ? toConversationPage(r.handover as Raw) : null,
+    }
   },
   // The business: who works here and how many seats the plan includes (owner/admin only).
   workspace: async (): Promise<WorkspaceInfo> => toWorkspace(await call<Raw>('GET', '/workspace')),

@@ -1,4 +1,6 @@
 import asyncio
+import gc
+import logging
 import time
 import weakref
 from pathlib import Path
@@ -7,7 +9,9 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from . import config
+from . import cache, config
+
+log = logging.getLogger("bff.db")
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 pool: AsyncConnectionPool | None = None
@@ -33,14 +37,18 @@ async def open_pool() -> None:
     pool = AsyncConnectionPool(
         config.DATABASE_URL,
         min_size=4,
-        max_size=20,
+        max_size=max(config.DB_POOL_MAX_SIZE, 20),
         open=False,
         max_idle=300,
+        max_lifetime=1800,
+        timeout=10.0,
         check=_check_if_idle,
         reset=_stamp,
         kwargs={
             "row_factory": dict_row,
             "autocommit": True,
+            "connect_timeout": 5,
+            "options": f"-c statement_timeout={config.DB_STATEMENT_TIMEOUT_MS}",
             "keepalives": 1,
             "keepalives_idle": 60,
             "keepalives_interval": 10,
@@ -96,17 +104,36 @@ async def ex(sql: str, *params) -> None:
 
 async def ping() -> bool:
     try:
-        await asyncio.wait_for(q("select 1"), 10)
+        await asyncio.wait_for(q("select 1"), 4)
         return True
     except Exception:
         return False
 
 
-async def cleanup_loop() -> None:
-    """Delete tool-event logs older than 90 days, now and then daily."""
-    while True:
+async def run_idle_maintenance(*, prune_old_events: bool = False) -> None:
+    """Prune expired ephemeral rows and stale in-memory cache entries to keep RAM & DB lean."""
+    for sql in (
+        "delete from oauth_states where expires_at < now()",
+        "delete from external_group_pairings where expires_at < now()",
+        "delete from telegram_pairings where status = 'pending' and expires_at < now()",
+    ):
+        try:
+            await ex(sql)
+        except Exception:
+            pass
+    if prune_old_events:
         try:
             await ex("delete from run_events where created_at < now() - interval '90 days'")
         except Exception:
             pass
-        await asyncio.sleep(86400)
+    cache.prune_all()
+    gc.collect()
+
+
+async def cleanup_loop() -> None:
+    """Hourly lightweight maintenance (expired auth/pairing rows, cache prune, GC) + daily 90-day event retention."""
+    tick = 0
+    while True:
+        await run_idle_maintenance(prune_old_events=(tick % 24 == 0))
+        tick += 1
+        await asyncio.sleep(3600)

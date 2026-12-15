@@ -76,3 +76,24 @@ TELEGRAM_MANAGER_WEBHOOK_SECRET = (
     os.environ.get("TELEGRAM_MANAGER_WEBHOOK_SECRET", "").strip()
     or os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
 )
+
+# Sprint 8 VPS resource & concurrency guardrails (env-tunable per VPS size).
+def _env_int(name: str, default: int, minimum: int = 0) -> int:
+    try:
+        return max(minimum, int(os.environ.get(name, str(default))))
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float, minimum: float = 0.1) -> float:
+    try:
+        return max(minimum, float(os.environ.get(name, str(default))))
+    except ValueError:
+        return default
+
+
+# Global cap on concurrent live Hermes runs across the whole VPS (0 = disabled).
+MAX_GLOBAL_CONCURRENT_RUNS = _env_int("BFF_MAX_GLOBAL_CONCURRENT_RUNS", 6, minimum=0)
+DB_POOL_MAX_SIZE = _env_int("BFF_DB_POOL_MAX_SIZE", 10, minimum=2)
+DB_STATEMENT_TIMEOUT_MS = _env_int("BFF_DB_STATEMENT_TIMEOUT_MS", 30000, minimum=1000)
+POLL_REASONING_S = _env_float("BFF_POLL_REASONING_S", 2.5, minimum=0.5)

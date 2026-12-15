@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from 'react'
 import { api, errText } from './bff'
 import type { KbItem } from './bff'
 import { useAdminMode } from './adminMode'
+import { readConnections, readKb } from './data'
+import { forgetReads } from './session-cache'
 import { SourcePicker } from './pick-ui'
 import { DriveLink, KB_ACCEPT, KB_KIND, KB_TYPES_TEXT, KbPreview, bytes, needsDrive } from './kb-ui'
 import { DOTS, ErrorLine, Icon } from './ui'
@@ -20,10 +22,13 @@ export function MySources() {
   const admin = useAdminMode()
   const [n, setN] = useState(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fn = useCallback(() => api.kbItems(), [n])
+  const fn = useCallback(() => {
+    if (n > 0) forgetReads('kb-items')
+    return readKb()
+  }, [n])
   const items = useLoad(fn)
   const file = useRef<HTMLInputElement>(null)
-  const connFn = useCallback(() => api.connections(), [])
+  const connFn = useCallback(() => readConnections(), [])
   const conn = useLoad(connFn)
   const [url, setUrl] = useState('')
   const [find, setFind] = useState('')

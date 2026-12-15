@@ -194,7 +194,7 @@ def require_admin() -> str:
     return current_user()
 
 
-PASSWORD_PATHS = ("/api/auth/me", "/api/auth/password", "/api/auth/logout")
+PASSWORD_PATHS = ("/api/auth/me", "/api/auth/password", "/api/auth/logout", "/api/bootstrap")
 
 
 # Public endpoints, by design: health, login, register (403 unless ALLOW_REGISTER), logout (best effort),
@@ -331,12 +331,7 @@ async def health():
     return {"ok": d and h, "db": d, "hermes": h}
 
 
-@api.get("/features")
-async def get_features(response: Response):
-    """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
-    # Build capability, not a per-user permission: the same answer for every signed-in account. A short private
-    # cache is what K6 allows; the frontend still re-checks on a new tab or login.
-    response.headers["Cache-Control"] = "private, max-age=300"
+def _features_payload() -> dict:
     return {
         "output": True,
         "pelanggan": True,
@@ -350,6 +345,57 @@ async def get_features(response: Response):
         # Rupiah per US dollar, so the frontend shows one rate everywhere (config.USD_TO_IDR).
         "usd_to_idr": config.USD_TO_IDR,
     }
+
+
+@api.get("/features")
+async def get_features(response: Response):
+    """Feature availability flags consumed by the frontend shell (`frontend/src/features.ts`)."""
+    # Build capability, not a per-user permission: the same answer for every signed-in account. A short private
+    # cache is what K6 allows; the frontend still re-checks on a new tab or login.
+    response.headers["Cache-Control"] = "private, max-age=300"
+    return _features_payload()
+
+
+@api.get("/bootstrap")
+async def bootstrap():
+    """Consolidated initial shell payload: user, features, me, settings, bots, groups, active runs, actions, handover."""
+    user = await auth.get_user_by_id(current_actor())
+    if not user:
+        raise ApiError(401, "Sesi Anda sudah berakhir. Silakan login kembali.")
+    if user.get("workspace_plan_id"):
+        user["plan_id"] = user["workspace_plan_id"]
+    if user.get("must_change_password"):
+        return JSONResponse(jsonable_encoder({"ok": True, "user": user, "must_change_password": True}))
+
+    uid = current_user()
+
+    async def _safe_handover():
+        try:
+            return await handover.list_conversations(uid, state="needs_human", limit=3)
+        except ApiError:
+            return None
+
+    me_data, settings_data, bots_data, groups_data, runs_data, actions_data, handover_data = await asyncio.gather(
+        me(),
+        settings.get(uid),
+        bots.list_bots(uid),
+        groups.list_groups(uid, current_actor(), is_admin()),
+        list_runs(status="active", limit=30),
+        actions.list_actions(uid, None),
+        _safe_handover(),
+    )
+    return JSONResponse(jsonable_encoder({
+        "ok": True,
+        "user": user,
+        "features": _features_payload(),
+        "me": me_data,
+        "settings": settings_data,
+        "bots": bots_data,
+        "groups": groups_data,
+        "runs": runs_data,
+        "actions": actions_data,
+        "handover": handover_data,
+    }))
 
 
 @api.get("/me")

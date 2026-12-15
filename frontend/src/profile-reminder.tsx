@@ -7,9 +7,9 @@ import { useLoad } from './ui-basic'
 import './start.css'
 
 export function ProfileReminder() {
-  const fn = useCallback(() => api.businessProfile(), [])
-  const read = useLoad(fn)
   const [hidden, setHidden] = useState(reminderHidden)
+  const fn = useCallback(() => (hidden ? Promise.resolve(null) : api.businessProfile()), [hidden])
+  const read = useLoad(fn)
   if (read.state !== 'ok' || !read.data || hidden) return null
   const { fields, values } = read.data
   const missing = fields.some((f) => !f.required && !(values[f.key] ?? '').trim())
