@@ -28,6 +28,11 @@ export function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
   return entry.p as Promise<T>
 }
 
+// Pre-populates a cache entry from a consolidated bootstrap payload without starting a second request.
+export function seedRead<T>(key: string, value: T): void {
+  store.set(key, { at: Date.now(), scope: scope(), p: Promise.resolve(value) })
+}
+
 // Drops the entries a change made stale (connect, disconnect, a fresh=1 reload).
 export function forgetReads(...keys: string[]): void {
   for (const k of keys) store.delete(k)

@@ -1,10 +1,12 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
+from httpx import ASGITransport, AsyncClient
 import psycopg
 import pytest
 
-from bff import auth, costs, db, groups, main, scheduler, settings, tasks
+from bff import actions, auth, bots, costs, db, groups, handover, main, scheduler, settings, tasks
+from bff.errors import ApiError
 
 
 @pytest.fixture
@@ -231,3 +233,120 @@ async def test_pool_pings_only_connections_idle_past_the_threshold(monkeypatch):
     await db._stamp(busy)
     await db._check_if_idle(busy)  # used just now: handed out without a round trip
     assert pings == [fresh]
+
+
+@pytest.mark.anyio
+async def test_bootstrap_returns_consolidated_shell_payload(monkeypatch, signed_in):
+    async def mock_get_user_by_id(_uid):
+        return {"id": "default", "name": "Pengguna Uji", "email": "uji@pegawai.ai", "role": "admin", "workspace_plan_id": "pro"}
+
+    async def mock_me():
+        return {"user": {"id": "default"}, "plan": {"id": "pro", "name": "Pro"}, "limits": {}, "seats": {}, "usage": {}}
+
+    async def mock_settings(_uid):
+        return {"company_name": "Colorbox", "language": "id", "timezone": "Asia/Jakarta", "notify": {"done": True, "failed": True, "input": True}}
+
+    async def mock_bots(_uid):
+        return [{"id": "siti", "name": "Siti"}]
+
+    async def mock_groups(_uid, _actor, _admin):
+        return [{"id": "g1", "name": "Tim CS"}]
+
+    async def mock_runs(**_kw):
+        return []
+
+    async def mock_actions(_uid, _status):
+        return [{"id": "a1", "status": "pending"}]
+
+    async def mock_handover(_uid, **_kw):
+        return {"items": [], "next": None, "counts": {"needs_human": 2, "human": 0, "bot": 1}}
+
+    monkeypatch.setattr(auth, "get_user_by_id", mock_get_user_by_id)
+    monkeypatch.setattr(main, "me", mock_me)
+    monkeypatch.setattr(settings, "get", mock_settings)
+    monkeypatch.setattr(bots, "list_bots", mock_bots)
+    monkeypatch.setattr(groups, "list_groups", mock_groups)
+    monkeypatch.setattr(main, "list_runs", mock_runs)
+    monkeypatch.setattr(actions, "list_actions", mock_actions)
+    monkeypatch.setattr(handover, "list_conversations", mock_handover)
+
+    transport = ASGITransport(app=main.app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/bootstrap", headers=signed_in)
+        assert res.status_code == 200
+        body = res.json()
+        assert body["ok"] is True
+        assert body["user"]["plan_id"] == "pro"
+        assert body["features"]["output"] is True
+        assert body["me"]["plan"]["id"] == "pro"
+        assert body["settings"]["company_name"] == "Colorbox"
+        assert body["bots"] == [{"id": "siti", "name": "Siti"}]
+        assert body["groups"] == [{"id": "g1", "name": "Tim CS"}]
+        assert body["runs"] == []
+        assert body["actions"] == [{"id": "a1", "status": "pending"}]
+        assert body["handover"]["counts"]["needs_human"] == 2
+
+
+@pytest.mark.anyio
+async def test_bootstrap_must_change_password_and_handover_fallback(monkeypatch):
+    async def load_temp(_payload):
+        return {"id": "u_temp", "name": "Temp", "email": "t@x.id", "role": "member", "is_active": True, "must_change_password": True}
+
+    async def mock_get_user_by_id(_uid):
+        return {"id": "u_temp", "name": "Temp", "email": "t@x.id", "role": "member", "must_change_password": True}
+
+    monkeypatch.setattr(auth, "load_user_for_token", load_temp)
+    monkeypatch.setattr(auth, "get_user_by_id", mock_get_user_by_id)
+    token = auth.create_token("u_temp", "t@x.id", "member", "Temp")
+
+    transport = ASGITransport(app=main.app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/bootstrap", headers={"Authorization": f"Bearer {token}"})
+        assert res.status_code == 200
+        body = res.json()
+        assert body["must_change_password"] is True
+        assert "bots" not in body
+        assert "me" not in body
+
+    async def load_ok(_payload):
+        return {"id": "u_ok", "name": "Ok", "email": "ok@x.id", "role": "member", "is_active": True}
+
+    async def mock_user_ok(_uid):
+        return {"id": "u_ok", "name": "Ok", "email": "ok@x.id", "role": "member"}
+
+    async def mock_me():
+        return {}
+
+    async def mock_settings(_uid):
+        return {}
+
+    async def mock_bots(_uid):
+        return []
+
+    async def mock_groups(_uid, _actor, _admin):
+        return []
+
+    async def mock_runs(**_kw):
+        return []
+
+    async def mock_actions(_uid, _status):
+        return []
+
+    async def mock_handover_denied(_uid, **_kw):
+        raise ApiError(403, "Dilarang")
+
+    monkeypatch.setattr(auth, "load_user_for_token", load_ok)
+    monkeypatch.setattr(auth, "get_user_by_id", mock_user_ok)
+    monkeypatch.setattr(main, "me", mock_me)
+    monkeypatch.setattr(settings, "get", mock_settings)
+    monkeypatch.setattr(bots, "list_bots", mock_bots)
+    monkeypatch.setattr(groups, "list_groups", mock_groups)
+    monkeypatch.setattr(main, "list_runs", mock_runs)
+    monkeypatch.setattr(actions, "list_actions", mock_actions)
+    monkeypatch.setattr(handover, "list_conversations", mock_handover_denied)
+
+    token_ok = auth.create_token("u_ok", "ok@x.id", "member", "Ok")
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/bootstrap", headers={"Authorization": f"Bearer {token_ok}"})
+        assert res.status_code == 200
+        assert res.json()["handover"] is None

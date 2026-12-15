@@ -341,6 +341,22 @@ export function warmFeatures(): void {
   start()
 }
 
+// Seed feature flags from a consolidated /bootstrap response so /features does not need a separate request.
+export function seedFeatures(raw: Record<string, unknown> | null | undefined): void {
+  if (MOCK || !raw) return
+  const t = token()
+  if (!t) return
+  const scope = scopeOf(t)
+  startedFor = scope
+  attempt++
+  inflight.clear()
+  const state = { ...BLANK }
+  for (const k of KEYS) state[k] = raw[WIRE[k]] === true ? 'on' : 'off'
+  snap = { ready: true, scope, state, rate: rateOf(raw.usd_to_idr), full: true }
+  save()
+  notify()
+}
+
 // Logout: the next account must not inherit this one's menu. The token-scoped cache stays where it is.
 export function resetFeatures(): void {
   attempt++

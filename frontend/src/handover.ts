@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { api, ApiError } from './bff'
-import type { Conversation, ConversationCounts, HandoverReason, HandoverState } from './bff'
+import type { Conversation, ConversationCounts, ConversationPage, HandoverReason, HandoverState } from './bff'
 import { useData } from './data'
 import { useFeatureState } from './features'
 
@@ -44,6 +44,7 @@ function publish(next: HandoverQueue) {
 // `generation` belongs to the session: logout bumps it, so a reply that started before logout can neither
 // publish the previous account's customers nor set `denied` for the next account.
 let generation = 0
+let seededGen = -1
 let loading = false
 let again = false
 let denied = false
@@ -99,6 +100,13 @@ function stopPolling() {
   offHandover = null
 }
 
+export function seedHandover(page: ConversationPage | null | undefined): void {
+  if (!page) return
+  seededGen = generation
+  denied = false
+  publish({ ready: true, settled: true, needs: page.items, counts: page.counts })
+}
+
 // `poll` asks for the repeating read. It is on by default; a caller that does not need live numbers (the
 // Sidebar, when the Pelanggan entry is already on screen) can pass false and still read the queue once. Once
 // the endpoint has answered, the timer also runs for that caller: the entry and its badge are then on screen,
@@ -115,7 +123,7 @@ export function useHandoverQueue(poll = true): HandoverQueue & { refresh: () => 
   useEffect(() => {
     if (!enabled) return
     callers++
-    if (callers === 1) void load()
+    if (callers === 1 && !(seededGen === generation && store.ready)) void load()
     return () => {
       callers--
       if (callers === 0) {
@@ -123,6 +131,7 @@ export function useHandoverQueue(poll = true): HandoverQueue & { refresh: () => 
         // The shell unmounts on logout: end this session (a late reply is dropped), and let the next account
         // start with no counts, no request behind it, and a fresh chance to read the endpoint.
         generation++
+        seededGen = -1
         loading = false
         again = false
         denied = false

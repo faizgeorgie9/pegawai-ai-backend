@@ -1,12 +1,12 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import { useActions } from './actions'
+import { resetActions, seedActions, useActions } from './actions'
 import { roleName, setAuthRole, useAdminMode, useIsAdmin } from './adminMode'
 import { ApiError, api, canWhatsApp, errText, onSessionEnd } from './bff'
-import type { AuthUser } from './bff'
-import { DataProvider, useData, warmBerandaReads, warmSessionReads } from './data'
-import { resetFeatures, useFeatures, warmFeatures } from './features'
-import { useHandoverQueue } from './handover'
+import type { AuthUser, BootstrapPayload } from './bff'
+import { DataProvider, seedWorkspaceReads, useData, warmAplikasiReads, warmBerandaReads, warmSessionReads } from './data'
+import { resetFeatures, seedFeatures, useFeatures, warmFeatures } from './features'
+import { seedHandover, useHandoverQueue } from './handover'
 import { botPath, canonicalPath, go, groupPath, parse, useRoute } from './router'
 import type { Route } from './router'
 import { clearReads, onLinkIntent } from './session-cache'
@@ -153,15 +153,29 @@ const storedToken = () => {
 // start in the same moment, beside /auth/me, so the guide and both panels fill in parallel with validation
 // rather than one round trip behind it. Only on the home route and only with a token, so Login and a direct
 // link to another screen fetch nothing extra. A 401 clears the session and these reads with it.
+const MOCK_BOOT = import.meta.env.VITE_MOCK_API === '1'
+let bootPromise: Promise<BootstrapPayload> | null = null
+
+function seedBootstrap(b: BootstrapPayload) {
+  if (b.features) seedFeatures(b.features)
+  seedWorkspaceReads(b)
+  if (b.actions) seedActions(b.actions)
+  if (b.handover) seedHandover(b.handover)
+}
+
 const bootBeranda = !!storedToken() && parse(location.hash).name === 'home'
 if (bootBeranda) {
   void import('./Dashboard')
   warmBerandaReads()
 }
-// The gated-entry check and core workspace reads run beside the boot screen's token validation, not after the shell mounts.
+// The gated-entry check and core workspace reads run in a single /bootstrap request beside token validation.
 if (storedToken()) {
-  warmFeatures()
-  warmSessionReads()
+  if (MOCK_BOOT) {
+    warmFeatures()
+    warmSessionReads()
+  } else {
+    bootPromise = api.bootstrap()
+  }
 }
 // A visitor with no session lands on Masuk/Daftar. Start that chunk in the first frame so the form paints
 // straight away; signed-in users never request the form code or the auth stylesheet.
@@ -177,9 +191,11 @@ function clearSession() {
   } catch {
     /* private mode: nothing persisted */
   }
+  bootPromise = null
   setAuthRole(null)
   clearReads() // a session that ended drops what it read, so nothing is served to the next account
   resetFeatures() // the next account starts with its own menu, never the previous one's
+  resetActions()
 }
 
 // The app is only mounted after the stored session is validated, so no data or event stream is fetched before login.
@@ -208,25 +224,49 @@ function AuthGate() {
   useEffect(() => {
     if (!storedToken()) return
     let cancelled = false
-    api.auth.me().then(
-      (res) => {
-        if (cancelled) return
-        setAuthRole(res.user.role)
-        setUser(res.user)
-        setBooting(false)
-      },
-      (e) => {
-        if (cancelled) return
-        setBooting(false)
-        // A network or server problem says nothing about the session: keep the token and show what happened.
-        if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
-          setNotice(errText(e))
-          return
-        }
-        clearSession()
-        setNotice(SESSION_ENDED)
-      },
-    )
+    const onOk = (userNext: AuthUser) => {
+      if (cancelled) return
+      setAuthRole(userNext.role)
+      setUser(userNext)
+      setBooting(false)
+    }
+    const onErr = (e: unknown) => {
+      if (cancelled) return
+      setBooting(false)
+      // A network or server problem says nothing about the session: keep the token and show what happened.
+      if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) {
+        setNotice(errText(e))
+        return
+      }
+      clearSession()
+      setNotice(SESSION_ENDED)
+    }
+    if (MOCK_BOOT) {
+      api.auth.me().then((res) => onOk(res.user), onErr)
+    } else {
+      const p = bootPromise ?? api.bootstrap()
+      bootPromise = null
+      p.then(
+        (res) => {
+          if (cancelled) return
+          if (!res.must_change_password && !res.user.must_change_password) seedBootstrap(res)
+          onOk(res.user)
+        },
+        (e) => {
+          if (cancelled) return
+          // Only a rejected session (401/403) ends the boot here. A missing endpoint (older BFF) or a failure in
+          // any one of the combined reads must not block entry: fall back to the separate reads, where
+          // /auth/me alone decides the session as before.
+          if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) {
+            warmFeatures()
+            warmSessionReads()
+            api.auth.me().then((res) => onOk(res.user), onErr)
+            return
+          }
+          onErr(e)
+        },
+      )
+    }
     return () => {
       cancelled = true
     }
@@ -378,6 +418,7 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
   // lands on content. Marketing, CS and Evaluasi are admin-only and stay cold.
   useEffect(() => {
     onLinkIntent('a[href="#/aplikasi"]', () => void import('./connections'))
+    onLinkIntent('a[href="#/aplikasi"]', warmAplikasiReads, 'aplikasi-data')
     onLinkIntent('a[href="#/kanban"]', () => void import('./Kanban'))
     onLinkIntent('a[href="#/pengaturan"]', () => void import('./Settings'))
     onLinkIntent('a[href="#/pengetahuan"]', () => void import('./Pengetahuan'))

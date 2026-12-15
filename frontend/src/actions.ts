@@ -57,11 +57,25 @@ const subscribe = (fn: () => void) => {
     lastAt = 0
   }
   listeners.add(fn)
-  // A screen that mounts long after the list was read gets a fresh copy; mounts in the same moment share the read.
-  if (Date.now() - lastAt > 5000) void refreshActions()
+  // A screen that mounts long after the list was read gets a fresh copy; SSE keeps live actions fresh in between.
+  if (Date.now() - lastAt > 60_000) void refreshActions()
   return () => {
     listeners.delete(fn)
   }
+}
+
+export function seedActions(next: PendingAction[]): void {
+  owner = tokenScope()
+  lastAt = Date.now()
+  inFlight = null
+  publish(next)
+}
+
+export function resetActions(): void {
+  owner = ''
+  lastAt = 0
+  inFlight = null
+  publish([])
 }
 
 export function useActions(): PendingAction[] {
