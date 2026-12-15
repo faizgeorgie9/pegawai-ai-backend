@@ -187,32 +187,36 @@ export interface Settings {
   timezone: string
   notify: { done: boolean; failed: boolean; input: boolean }
 }
-// One model as the BFF describes it: a readable label, its tier in the owner's words, and whether this plan may use it.
+// One model as the BFF describes it: the real id formatted for the owner, its internal tier, and plan access.
 export type ModelTier = 'fast' | 'balanced' | 'advanced'
 export interface ModelInfo {
   id: string
   key: string // "provider|model", the value every picker stores
-  label: string
+  name: string
   tier: ModelTier
-  plain: string // 'Cepat & hemat' | 'Seimbang' | 'Paling pintar'
   allowed: boolean
   locked_reason: string // '' when allowed, else "Tersedia di paket Pro"
 }
 export interface ModelOption {
   provider: string // the route actually called ("opencode-zen"), never shown to the owner
-  provider_name: string // the brand shown: "DeepSeek", "Gemini", "Claude", "GPT"
-  brand?: string // same as provider_name for curated rows; kept explicit for screens that group by brand
+  brand: string // "DeepSeek", "Gemini", "Claude", "GPT"
+  logo: string // asset key for the brand mark: "deepseek" | "gemini" | "claude" | "gpt"
   model: string
-  id?: string // same value as `model`; present when a screen keys by the catalog's own id
   key: string // "provider|model"
-  label: string
-  tier: ModelTier
-  plain: string
+  name: string // formatted from the real id, e.g. "Claude Sonnet 5.5"
+  tier: ModelTier // internal only: plan access and which three cards are recommended
   allowed: boolean
   locked_reason: string
 }
+export interface ModelBrand {
+  brand: string
+  logo: string
+  recommended: ModelOption[] // three cards, cheapest first, never labelled by tier
+  models: ModelOption[] // every chat model of the brand, newest first
+}
 export interface ModelChoices {
   models: ModelOption[]
+  brands: ModelBrand[]
   // "provider|model" key a new employee starts on: the installation default when the plan covers it, else the
   // cheapest model the plan covers; '' when none is covered.
   default_model: string
@@ -223,6 +227,7 @@ export interface ModelCatalog {
   plan?: { id: string; name: string; allowed_tiers: ModelTier[]; default_model: string | null }
   default_model?: string | null
   models?: ModelOption[]
+  brands?: ModelBrand[]
   providers: {
     slug: string
     name: string // the brand the owner reads: "Claude (Anthropic)", "OpenCode Go"

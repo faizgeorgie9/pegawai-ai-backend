@@ -1,0 +1,508 @@
+/* The brand-first model picker: brand chips with real marks, three recommendations, and a quiet full list.
+   Uses only the app's tokens, so it reads the same in light and dark. */
+.model-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.model-picker > .field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.model-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--m-in) var(--ease), background-color var(--m-in) var(--ease), box-shadow var(--m-in) var(--ease);
+}
+.model-trigger:hover:not(:disabled) {
+  background: var(--raised);
+}
+.model-trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.model-trigger:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.model-trigger-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-trigger .chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--m-in) var(--ease);
+}
+.model-trigger[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+
+/* The marks are self-hosted Simple Icons / Iconify paths: one ink, so they read on both themes. */
+.brand-logo {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.brand-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.model-trigger .brand-logo {
+  color: var(--accent-ink);
+}
+
+.model-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(480px, calc(100vw - 24px));
+  max-height: min(76vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-dialog);
+  animation: model-pop-in 180ms var(--ease) both;
+}
+@keyframes model-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.model-brands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 2px;
+}
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 30px;
+  padding: 0 10px 0 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--m-in) var(--ease), border-color var(--m-in) var(--ease), color var(--m-in) var(--ease);
+}
+.model-chip:hover {
+  background: var(--active);
+  color: var(--text);
+}
+.model-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.model-chip[aria-pressed='true'] .brand-logo {
+  color: var(--accent-ink);
+}
+.model-chip .brand-logo {
+  width: 15px;
+  height: 15px;
+}
+
+.model-step2 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--rule);
+  animation: model-step-in 220ms var(--ease) both;
+}
+@keyframes model-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.model-step2-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.model-step2-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  min-width: 0;
+}
+.model-step2-head h3 span {
+  color: var(--muted);
+  font-weight: 500;
+}
+.model-step2-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.model-recs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.model-rec {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 9px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--m-in) var(--ease), background-color var(--m-in) var(--ease), transform 200ms var(--ease);
+}
+.model-rec:not(:disabled):hover {
+  border-color: var(--control);
+  background: var(--raised);
+}
+.model-rec:not(:disabled):active {
+  transform: scale(0.985);
+}
+.model-rec[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.model-rec:disabled {
+  cursor: not-allowed;
+  background: var(--raised);
+  border-style: dashed;
+}
+.model-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+}
+.model-rec .check {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--accent);
+  opacity: 0;
+}
+.model-rec[aria-pressed='true'] .check {
+  opacity: 1;
+}
+.model-rec-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.model-rec:disabled .model-rec-name {
+  color: var(--muted);
+}
+.model-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--st-wait-ink);
+  font-weight: 600;
+}
+.model-lock svg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+
+.model-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.model-more:hover {
+  text-decoration: underline;
+}
+.model-more .chev {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  transition: transform var(--m-in) var(--ease);
+}
+.model-more[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+
+.model-all {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+.model-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.model-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.model-search svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--muted);
+}
+.model-search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+.model-search .match {
+  flex: none;
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  overscroll-behavior: contain;
+}
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.model-row:hover {
+  background: var(--raised);
+}
+.model-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.model-row:disabled {
+  cursor: not-allowed;
+}
+.model-row .model-row-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.model-row .model-row-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-row:disabled .model-row-name {
+  color: var(--muted);
+  font-weight: 500;
+}
+.model-row .check {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+  opacity: 0;
+}
+.model-row[aria-pressed='true'] .check {
+  opacity: 1;
+}
+.model-empty {
+  padding: 8px 4px 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.model-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.model-summary b {
+  color: var(--text);
+  font-weight: 600;
+}
+.model-summary .tick {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+.model-summary .tick svg {
+  width: 10px;
+  height: 10px;
+}
+.model-custom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px dashed var(--control);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.model-custom b {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.model-default {
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.model-default:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.model-default:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .model-recs {
+    grid-template-columns: 1fr;
+  }
+  .model-rec {
+    min-height: 0;
+  }
+  .model-pop {
+    width: calc(100vw - 24px);
+    max-height: min(70vh, 520px);
+  }
+  .model-trigger {
+    height: 40px;
+  }
+  .model-chip {
+    height: 34px;
+  }
+}
+
+/* Inside a dialog the picker opens in place: it scrolls with the form instead of floating above the top layer. */
+.model-pop.is-inline {
+  position: static;
+  width: 100%;
+  max-height: none;
+  box-shadow: none;
+  animation: none;
+  background: var(--raised);
+}

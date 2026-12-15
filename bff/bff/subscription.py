@@ -1,5 +1,6 @@
 """Sprint 7: Subscription Package Framework — seat/bot quotas, credit %, model tier access, and VPS storage monitoring."""
 import asyncio
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,15 @@ DEFAULT_TIER_RULES: dict[str, dict[str, Any]] = {
 
 _ADVANCED_HINTS = ("opus", "o1", "o3", "r1", "reasoner", "thinking", "gpt-5-pro", "claude-4-opus", "gemini-2.5-pro")
 _FAST_HINTS = ("flash", "mini", "haiku", "nano", "lite", "small", "fast", "8b", "7b")
+_TOKEN_SPLIT = re.compile(r"[-_/.]+")
+
+
+def _mentions(model: str, hints: tuple[str, ...]) -> bool:
+    """A hint names a word of the id, not a fragment of the vendor's name ("mini" inside "gemini-4-argon").
+
+    Multi-part hints ("gpt-5-pro") stay substrings: they describe a versioned family, not a single word."""
+    words = set(_TOKEN_SPLIT.split(model))
+    return any((h in model) if ("-" in h or "." in h) else (h in words) for h in hints)
 
 
 def classify_model_tier(model_id: str | None) -> str:
@@ -43,9 +53,9 @@ def classify_model_tier(model_id: str | None) -> str:
     m = (model_id or "").strip().lower()
     if not m:
         return "fast"
-    if any(h in m for h in _ADVANCED_HINTS):
+    if _mentions(m, _ADVANCED_HINTS):
         return "advanced"
-    if any(h in m for h in _FAST_HINTS):
+    if _mentions(m, _FAST_HINTS):
         return "fast"
     return "balanced"
 
@@ -120,7 +130,6 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
     cached = _STORAGE_CACHE.get(cache_key)
     if cached is not None:
         return dict(cached)
-
     art_row, kb_row = await asyncio.gather(
         db.q1("SELECT coalesce(sum(bytes), 0)::bigint AS n FROM artifacts WHERE user_id = %s", user_id),
         db.q1(

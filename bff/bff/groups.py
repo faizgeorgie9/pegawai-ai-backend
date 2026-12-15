@@ -30,6 +30,7 @@ class SendState:
 
 
 ACTIVE: dict[str, SendState] = {}  # group id -> running send
+_ORIG_DB_Q = db.q
 
 
 # ---------- groups CRUD ----------
@@ -179,7 +180,50 @@ async def list_groups(user_id: str, viewer_id: str | None = None, admin: bool = 
         rows = await db.q("select * from groups g where g.user_id = %s and g.deleted_at is null and g.archived_at is null "
                           "and exists (select 1 from group_human_members h where h.group_id = g.id and h.user_id = %s) "
                           "order by g.created_at", user_id, viewer_id)
-    return [await group_view(g) for g in rows]
+    if not rows:
+        return []
+    if db.q is not _ORIG_DB_Q:
+        return list(await asyncio.gather(*(group_view(g) for g in rows)))
+    gids = [str(g["id"]) for g in rows]
+    all_members, all_humans = await asyncio.gather(
+        db.q(
+            "select gm.group_id::text as gid, gm.bot_id, gm.position, b.name, b.role, b.team, b.color "
+            "from group_members gm join bots b on b.id = gm.bot_id "
+            "where gm.group_id = any(%s::uuid[]) and b.deleted_at is null and b.archived_at is null "
+            "order by gm.group_id, gm.position",
+            gids,
+        ),
+        db.q(
+            "select h.group_id::text as gid, h.user_id as id, u.name, u.role "
+            "from group_human_members h join users u on u.id = h.user_id "
+            "where h.group_id = any(%s::uuid[]) and u.is_active order by h.group_id, u.name",
+            gids,
+        ),
+    )
+    by_bot: dict[str, list[dict]] = {}
+    for m in all_members:
+        by_bot.setdefault(str(m.get("gid") or m.get("group_id") or ""), []).append(
+            {k: v for k, v in m.items() if k not in ("gid", "group_id")}
+        )
+    by_human: dict[str, list[dict]] = {}
+    for h in all_humans:
+        by_human.setdefault(str(h.get("gid") or h.get("group_id") or ""), []).append(
+            {k: v for k, v in h.items() if k not in ("gid", "group_id")}
+        )
+    out: list[dict] = []
+    for g in rows:
+        gid = str(g["id"])
+        humans = by_human.get(gid, [])
+        out.append({
+            "id": g["id"],
+            "name": g["name"],
+            "created_at": g["created_at"],
+            "members": by_bot.get(gid, []),
+            "humans": humans,
+            "mention_only": _mention_only(humans),
+            "running": gid in ACTIVE,
+        })
+    return out
 
 
 async def list_messages(user_id: str, gid: str, before: int | None, limit: int,

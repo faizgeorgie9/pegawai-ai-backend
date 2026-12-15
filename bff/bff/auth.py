@@ -190,12 +190,32 @@ async def revoke_session(authorization: str | None) -> bool:
     return bool(row)
 
 
+_ORIG_DB_Q1 = db.q1
+_BOT_OWNER_TTL = 3600.0
+_bot_owner_cache: dict[str, tuple[float, str | None]] = {}
+
+
+def invalidate_bot_owner(bot_id: str | None = None) -> None:
+    """Clear cached bot -> owner mapping (one bot or all)."""
+    if bot_id is None:
+        _bot_owner_cache.clear()
+    else:
+        _bot_owner_cache.pop(bot_id, None)
+
+
 async def bot_owner(bot_id: str | None) -> str | None:
     """The workspace user that owns this bot, when the bot exists and is not deleted."""
     if not bot_id:
         return None
+    if db.q1 is _ORIG_DB_Q1:
+        hit = _bot_owner_cache.get(bot_id)
+        if hit and time.monotonic() - hit[0] < _BOT_OWNER_TTL:
+            return hit[1]
     row = await db.q1("select user_id from bots where id = %s and deleted_at is null", bot_id)
-    return row["user_id"] if row else None
+    owner = row["user_id"] if row else None
+    if db.q1 is _ORIG_DB_Q1:
+        _bot_owner_cache[bot_id] = (time.monotonic(), owner)
+    return owner
 
 
 async def service_user(bot_id: str | None = None) -> str:

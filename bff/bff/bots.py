@@ -10,7 +10,7 @@ import subprocess
 import time
 import unicodedata
 
-from . import ai_accounts, config, db, engine, groups, harden, hermes, package_data, packages, settings, subscription, tenancy
+from . import ai_accounts, auth, config, db, engine, groups, harden, hermes, package_data, packages, settings, subscription, tenancy
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -346,6 +346,7 @@ async def _create_package_bot(user_id: str, body: dict, pkg) -> dict:
     except Exception as e:
         log.warning("jadwal bawaan %s tidak dibuat: %r", slug, e)
     packages.register_privileges(slug, pkg, name, role, team)
+    auth.invalidate_bot_owner(slug)
     engine.hub.publish("*", "bot_status", {"bot_id": slug, "status": "idle", "activity": None})
     return view(row)
 
@@ -401,6 +402,7 @@ async def create_bot(user_id: str, body: dict) -> dict:
             raise
         log.exception("buat bot %s gagal", slug)  # the 500 below says only "Gagal membuat bot"
         raise ApiError(500, "Gagal membuat bot")
+    auth.invalidate_bot_owner(slug)
     engine.hub.publish("*", "bot_status", {"bot_id": slug, "status": "idle", "activity": None})
     return view(row)
 
@@ -564,6 +566,7 @@ async def delete_bot(user_id: str, bot_id: str) -> None:
         except ApiError as e:
             log.warning("jadwal %s milik bot %s tidak bisa dibatalkan: %s", row["id"], bot_id, e.message)
     await db.ex("update bots set deleted_at = now(), delete_error = null where id = %s", bot_id)
+    auth.invalidate_bot_owner(bot_id)
     settings.invalidate_model_cache(user_id, bot_id)
     # shortcut: if the BFF stops before this task ends, the profile stays on disk (the slug stays reserved); clean it by hand
     t = asyncio.create_task(_remove_profile(bot_id))

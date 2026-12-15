@@ -7,15 +7,31 @@ import { botPath, groupPath, go, parse } from './router'
 import { BotAvatar, COLORS, Dialog, ErrorLine, botColor, colorLabel, roleLabel, teamLabel } from './ui'
 import { freeDefaultName } from './industry-catalog'
 import { Opt } from './ui-basic'
-import { ModelPicker, modelKey, splitModel, useModelChoices } from './ui-extra'
+import { ModelPicker, modelKey, splitModel, toModelChoices, useModelChoices } from './ui-extra'
 import { TabTrack } from './tabs'
 import './pages.css'
-import { TIERS, ownSlugs, sameRoute, tierOf, tiersFrom } from './modelTiers'
-import type { TierId } from './modelTiers'
+import { ownSlugs, sameRoute } from './modelTiers'
 import { useAdminMode, useIsAdmin } from './adminMode'
+import type { ModelChoices } from './bff'
 
 type Problem = { text: string; upgrade: boolean } | null
 const problemOf = (e: unknown): Problem => ({ text: errText(e), upgrade: e instanceof ApiError && e.upgrade })
+
+// The account a model runs on narrows the same brand-first catalog: its own key only serves that provider's models.
+// Without a chosen account the whole catalog stays available, exactly as the picker's default does.
+function choicesForSource(cat: ModelCatalog | null, src: string): ModelChoices | null {
+  const base = toModelChoices(cat)
+  if (!base || !src) return base
+  const models = base.models.filter((m) => sameRoute(m.provider, src))
+  const brands = base.brands
+    .map((b) => {
+      const ms = b.models.filter((m) => sameRoute(m.provider, src))
+      const rec = b.recommended.filter((m) => sameRoute(m.provider, src))
+      return { ...b, models: ms, recommended: rec.length ? rec : ms.slice(0, 3) }
+    })
+    .filter((b) => b.models.length > 0)
+  return { ...base, models, brands }
+}
 
 // A plan limit (402) keeps its sentence and offers the package screen; nothing switches a plan from a dialog.
 function ProblemLine({ p }: { p: Problem }) {
@@ -181,23 +197,13 @@ function BotDialog({ onClose }: { onClose: () => void }) {
     </li>
   )
   const form = (
+    <>
     <div className="fields">
       <label className="field">
         <span>Nama</span>
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Nama pegawai baru" aria-invalid={tried && !!errs.name} />
         {err('name')}
       </label>
-      {choices !== null && choices.models.length > 0 && (
-        <ModelPicker
-          label="Model AI untuk pegawai ini"
-          choices={choices}
-          value={chosenModel}
-          onChange={(v: string) => {
-            setModelTouched(true)
-            setModel(v)
-          }}
-        />
-      )}
       {isPackage ? (
         (selected?.fields ?? []).map((f) => (
           <label className="field" key={f.key}>
@@ -240,6 +246,20 @@ function BotDialog({ onClose }: { onClose: () => void }) {
         </>
       )}
     </div>
+    {choices !== null && choices.models.length > 0 && (
+      <ModelPicker
+        label="Model AI untuk pegawai ini"
+        choices={choices}
+        value={chosenModel}
+        summaryName={name.trim() || undefined}
+        inline
+        onChange={(v: string) => {
+          setModelTouched(true)
+          setModel(v)
+        }}
+      />
+    )}
+    </>
   )
 
   return (
@@ -540,7 +560,6 @@ function DeleteBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
 // ---------- Atur agen (for users: name, task, model tier) ----------
 function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const { refreshBots, setBot, flash } = useData()
-  const admin = useAdminMode()
   const [d, setD] = useState<BotDetail | null>(null)
   const [cat, setCat] = useState<ModelCatalog | null>(null)
   const [accts, setAccts] = useState<AiAccounts | null>(null)
@@ -583,18 +602,12 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   // Until the person picks an account, it follows the employee's current provider. `source` stays null so a late
   // accounts response still lands on the right choice.
   const src = source ?? own.find((s) => bot.provider && sameRoute(s, bot.provider)) ?? ''
-  const tiers = tiersFrom(cat, src ? [src] : undefined)
-  // FE-4: when no tier is available for the chosen account, the dialog must say that plainly instead of promising it.
-  const tierOff = catDone && TIERS.every((t) => !tiers[t.id].length)
-  const selTier = model ? TIERS.find((t) => tiers[t.id].includes(model))?.id ?? tierOf(splitModel(model).model ?? '') : ''
-  const curTier = selTier ? TIERS.find((t) => t.id === selTier)?.label ?? '' : ''
-  // Picking a tier keeps the current model when it already belongs to it, else takes the middle model of the tier.
-  const pick = (t: TierId) => setModel(selTier === t && model ? model : tiers[t][Math.floor(tiers[t].length / 2)] ?? '')
-  // Changing accounts drops a model that belongs to the previous one: "Ikuti bawaan" is the honest fallback.
+  const pickerChoices = choicesForSource(cat, src)
+  // Changing accounts drops a model the new account cannot serve: "Ikuti bawaan" is the honest fallback.
   const chooseSource = (v: string) => {
     setSource(v)
-    const next = tiersFrom(cat, v ? [v] : undefined)
-    if (model && !TIERS.some((x) => next[x.id].includes(model))) setModel('')
+    const next = choicesForSource(cat, v)
+    if (model && next && !next.models.some((m) => m.key === model)) setModel('')
   }
   const nameErr = tried && !name.trim() ? 'Isi nama pegawai.' : ''
 
@@ -634,7 +647,7 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
             {bot.builtin && (
               <p className="quiet">
                 Pegawai bawaan: nama dan tugasnya diatur sistem.
-                {tierOff ? ' Anda bisa mengubah warnanya.' : ' Anda bisa mengubah warna dan tingkat ketelitiannya.'}
+                {pickerChoices ? ' Anda bisa mengubah warna dan modelnya.' : ' Anda bisa mengubah warnanya.'}
               </p>
             )}
             {!bot.builtin && (
@@ -664,7 +677,7 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
               <span id="ec-l">Warna: {colorLabel(color)}</span>
               <div className="swatches" role="radiogroup" aria-labelledby="ec-l">
                 {[['plain', 'var(--raised)'] as const, ...Object.entries(COLORS)].map(([c, hex]) => (
-                  <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={`Warna ${colorLabel(c)}`} className="swatch" data-autofocus={tierOff && c === color ? true : undefined} style={{ background: hex }} onClick={() => setColor(c)} />
+                  <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={`Warna ${colorLabel(c)}`} className="swatch" style={{ background: hex }} onClick={() => setColor(c)} />
                 ))}
               </div>
             </div>
@@ -692,34 +705,21 @@ function EditBotDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
                 })}
               </div>
             )}
-            <div className="field" role={tierOff ? undefined : 'radiogroup'} aria-label={tierOff ? undefined : 'Tingkat ketelitian'}>
-              <span>Tingkat ketelitian</span>
-              {tierOff ? (
-                <p className="quiet">
-                  Pilihan tingkat ketelitian belum tersedia saat ini, jadi {bot.name} {curTier ? `tetap memakai ${curTier}.` : 'memakai pilihan standar sistem.'}
-                </p>
-              ) : (
+            <div className="field">
+              {catDone && !pickerChoices ? (
                 <>
-                  <label className="radio-row">
-                    <input type="radio" className="tier-radio" name="tier" checked={model === ''} data-autofocus={model === '' ? true : undefined} onChange={() => setModel('')} />
-                    <span>
-                      <b>Ikuti bawaan</b>
-                      <small className="quiet"> Memakai pilihan standar sistem.{admin && cat?.default.model ? ` (${cat.default.model})` : ''}</small>
-                    </span>
-                  </label>
-                  {TIERS.map((t) => {
-                    const off = !tiers[t.id].length && selTier !== t.id
-                    return (
-                      <label key={t.id} className="radio-row" aria-disabled={off || undefined}>
-                        <input type="radio" className="tier-radio" name="tier" checked={selTier === t.id} data-autofocus={selTier === t.id ? true : undefined} disabled={off} onChange={() => pick(t.id)} />
-                        <span>
-                          <b>{t.label}</b>
-                          <small className="quiet"> {t.hint}{admin && selTier === t.id ? ` Model: ${splitModel(model).model}` : ''}</small>
-                        </span>
-                      </label>
-                    )
-                  })}
+                  <span>Model AI</span>
+                  <p className="quiet">Pilihan model belum bisa dibaca saat ini, jadi {bot.name} tidak diubah.</p>
                 </>
+              ) : (
+                <ModelPicker
+                  value={model}
+                  onChange={setModel}
+                  choices={pickerChoices}
+                  label={`Model AI untuk ${name.trim() || bot.name}`}
+                  summaryName={name.trim() || bot.name}
+                  inline
+                />
               )}
             </div>
             <small className="quiet">Perubahan berlaku mulai tugas berikutnya. Percakapan lama tidak berubah.</small>

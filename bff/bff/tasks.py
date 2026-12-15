@@ -170,8 +170,8 @@ async def transition(task: dict, to: str, actor: str, kind: str | None = None, *
     if not row:
         raise ApiError(409, "Tugas ini baru saja berubah. Muat ulang papan.")
     await event(task["id"], kind or to, actor=actor, **{"from": frm, "to": to})
-    if to == "ready":
-        WAKE.set()
+    if to in ("ready", "scheduled"):
+        WAKE.set()  # the scheduler may be in its idle sleep; a due time inside it must not wait for it to end
     if row["parent_id"]:
         await _sync_parent(row["parent_id"])
     return row
@@ -360,6 +360,8 @@ async def create(uid: str, b: dict, source: str = "user", source_ref: dict | Non
                       "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id", uid, title, body, bot, grp, status,
                       _priority(b.get("priority", 0)), at, source, Jsonb(source_ref or {}))
     await event(row["id"], "created", actor="agent" if source == "agent" else "user", to=status)
+    if status == "scheduled":
+        WAKE.set()
     return await detail(uid, str(row["id"]))
 
 
@@ -395,6 +397,8 @@ async def edit(uid: str, tid: str, b: dict) -> dict:
         if not row:
             raise ApiError(409, "Tugas ini baru saja berubah. Muat ulang papan.")
         await event(t["id"], "edit", actor="user", fields=sorted(sets))
+        if "scheduled_at" in sets:
+            WAKE.set()
     return await detail(uid, tid)
 
 
@@ -409,23 +413,38 @@ async def comment(uid: str, tid: str, text) -> dict:
 # ---------- views ----------
 
 async def _context(uid: str, rows: list[dict]) -> dict:
-    names = {b["id"]: b for b in await db.q("select id, name, color from bots where user_id = %s", uid)}
-    gnames = {str(g["id"]): g["name"] for g in await db.q("select id, name from groups where user_id = %s", uid)}
-    tz = (await settings.get(uid))["timezone"]
     ids = [str(r["id"]) for r in rows if r["status"] in ("done", "archived")]
+    row_ids = [str(r["id"]) for r in rows]
+
+    async def _empty_list() -> list[dict]:
+        return []
+
+    bots_rows, group_rows, cfg, runs, link_rows = await asyncio.gather(
+        db.q("select id, name, color from bots where user_id = %s", uid),
+        db.q("select id, name from groups where user_id = %s", uid),
+        settings.get(uid),
+        db.q(f"select {usage._COLS}, r.task_id from runs r where r.task_id = any(%s::uuid[])", ids) if ids else _empty_list(),
+        db.q(
+            "select distinct on (task_id) task_id, bot_id, session_id, group_id from runs where task_id = any(%s::uuid[]) "
+            "order by task_id, created_at desc",
+            row_ids,
+        ) if row_ids else _empty_list(),
+    )
+    names = {b["id"]: b for b in bots_rows}
+    gnames = {str(g["id"]): g["name"] for g in group_rows}
+    tz = cfg["timezone"]
     spent: dict[str, dict] = {}
-    if ids:
-        runs = await db.q(f"select {usage._COLS}, r.task_id from runs r where r.task_id = any(%s::uuid[])", ids)
+    if runs:
         pricer = await costs.pricer_for(r["bot_id"] for r in runs)
         for r in runs:
             c = usage._cost(r, pricer)
             s = spent.setdefault(str(r["task_id"]), {"usd": costs.ZERO, "estimated": False})
             s["usd"] += c["usd"]
             s["estimated"] = s["estimated"] or c["estimated"]
-    links = {}
-    for r in await db.q("select distinct on (task_id) task_id, bot_id, session_id, group_id from runs where task_id = any(%s::uuid[]) "
-                        "order by task_id, created_at desc", [str(r["id"]) for r in rows]):
-        links[str(r["task_id"])] = f"/grup/{r['group_id']}" if r["group_id"] else f"/chat/{r['bot_id']}/{r['session_id']}"
+    links = {
+        str(r["task_id"]): f"/grup/{r['group_id']}" if r["group_id"] else f"/chat/{r['bot_id']}/{r['session_id']}"
+        for r in link_rows
+    }
     return {"bots": names, "groups": gnames, "tz": tz, "spent": spent, "links": links}
 
 
@@ -454,14 +473,20 @@ async def board(uid: str, agent: str | None, group: str | None, q: str | None, a
     like = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" if q and q.strip() else None
     args = (uid, agent, agent, group, group, like, like, like)
     cols = [ARCHIVE] if archived else COLUMNS
-    out, found = [], []
-    for cid, label, hint in cols:
+
+    async def _fetch_col(cid: str):
         extra = " and (t.status <> 'done' or coalesce(t.completed_at, t.updated_at) >= now() - make_interval(days => %s))" if cid == "done" else ""
-        rows = await db.q(f"{SELECT} where {where} and t.status = any(%s){extra} order by {ORDER[cid]} limit %s",
-                          *args, list(STATUSES[cid]), *([DONE_VISIBLE_DAYS] if extra else []), PER_COLUMN)
-        total = (await db.q1(f"select count(*)::int as n from tasks t where {where} and t.status = any(%s){extra}",
-                             *args, list(STATUSES[cid]), *([DONE_VISIBLE_DAYS] if extra else [])))["n"]
-        out.append({"id": cid, "label": label, "hint": hint, "total": total})
+        tail = [DONE_VISIBLE_DAYS] if extra else []
+        rows_coro = db.q(f"{SELECT} where {where} and t.status = any(%s){extra} order by {ORDER[cid]} limit %s",
+                         *args, list(STATUSES[cid]), *tail, PER_COLUMN)
+        total_coro = db.q1(f"select count(*)::int as n from tasks t where {where} and t.status = any(%s){extra}",
+                           *args, list(STATUSES[cid]), *tail)
+        return await asyncio.gather(rows_coro, total_coro)
+
+    results = await asyncio.gather(*(_fetch_col(cid) for cid, _label, _hint in cols))
+    out, found = [], []
+    for (cid, label, hint), (rows, total_row) in zip(cols, results):
+        out.append({"id": cid, "label": label, "hint": hint, "total": total_row["n"]})
         found.append(rows)
     cx = await _context(uid, [r for rows in found for r in rows])
     for c, rows in zip(out, found):
