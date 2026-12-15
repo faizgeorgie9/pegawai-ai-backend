@@ -12,9 +12,9 @@ CREATE INDEX IF NOT EXISTS idx_users_workspace_active
     ON users (workspace_id)
     WHERE is_active;
 
--- Speeds up listing recent chat sessions per tenant.
-CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_updated
-    ON chat_sessions (user_id, updated_at DESC);
+-- Speeds up listing recent chat sessions per tenant. chat_sessions has no updated_at (001_init); created_at it is.
+CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_created
+    ON chat_sessions (user_id, created_at DESC);
 
 -- Speeds up periodic cleanup of expired OAuth states and group pairing codes.
 CREATE INDEX IF NOT EXISTS idx_oauth_states_expires
