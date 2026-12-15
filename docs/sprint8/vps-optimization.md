@@ -29,7 +29,7 @@ Berdasarkan audit kode BFF dan insiden hang VPS (`139.190.107.151`, Biznet GIO) 
 | Area | File | Perubahan |
 | --- | --- | --- |
 | Bounded TTL Cache | `bff/bff/cache.py` | Cache in-memory ringan berbatas ukuran (`TTLCache`, LRU + TTL) tanpa dependensi eksternal. |
-| Composite DB Indexes | `bff/migrations/040_perf_indexes.sql` | Menambah index `idx_runs_user_created`, `idx_users_workspace_active`, `idx_chat_sessions_user_updated`, `idx_oauth_states_expires`, `idx_external_group_pairings_expires`. |
+| Composite DB Indexes | `bff/migrations/040_perf_indexes.sql` | Menambah index `idx_runs_user_created`, `idx_users_workspace_active`, `idx_chat_sessions_user_created`, `idx_oauth_states_expires`, `idx_external_group_pairings_expires`. |
 | DB Pool & Idle Cleanup | `bff/bff/db.py`, `bff/bff/config.py` | `connect_timeout=5s`, `statement_timeout=30s`, `max_lifetime=1800s`, `connection(timeout=10s)`, `ping` timeout `4s`, serta `run_idle_maintenance()` tiap 1 jam (bersihkan `oauth_states`, `external_group_pairings`, `telegram_pairings`, cache, `gc.collect()`). |
 | Parallel `/api/me` & `/health` | `bff/bff/main.py` | Menjalankan query independen di `/api/me` dan cek `db.ping()` + `hermes.alive()` di `/health` secara paralel via `asyncio.gather`. |
 | Cost & Storage Caching | `bff/bff/costs.py`, `bff/bff/subscription.py` | TTL cache `model_prices` (5 mnt), `costs.month` (15 dtk, di-invalidate saat run selesai), `workspace_storage` (30 dtk, di-invalidate saat artifact tersimpan); query `subscription_status` diparalelkan. |
