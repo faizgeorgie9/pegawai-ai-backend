@@ -5,8 +5,17 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from . import config, costs, db, engine
+from . import cache, config, costs, db, engine
 from .errors import ApiError
+
+_STORAGE_CACHE = cache.TTLCache(max_entries=128, default_ttl=30.0)
+
+
+def invalidate_storage(user_id: str | None = None) -> None:
+    if user_id:
+        _STORAGE_CACHE.invalidate_matching(lambda k: isinstance(k, tuple) and k[0] == user_id)
+    else:
+        _STORAGE_CACHE.clear()
 
 DEFAULT_TIER_RULES: dict[str, dict[str, Any]] = {
     "starter": {
@@ -116,7 +125,11 @@ def compute_credit_percent(
 
 
 async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None) -> dict[str, Any]:
-    """Compute workspace storage (artifacts + KB) against plan quota and live VPS disk capacity."""
+    """Compute workspace storage (artifacts + KB) against plan quota and live VPS disk capacity (30s TTL cache)."""
+    cache_key = (user_id, storage_quota_bytes)
+    cached = _STORAGE_CACHE.get(cache_key)
+    if cached is not None:
+        return dict(cached)
     art_row, kb_row = await asyncio.gather(
         db.q1("SELECT coalesce(sum(bytes), 0)::bigint AS n FROM artifacts WHERE user_id = %s", user_id),
         db.q1(
@@ -139,7 +152,7 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
     quota = int(storage_quota_bytes) if storage_quota_bytes and storage_quota_bytes > 0 else vps_total
     effective_quota = min(quota, vps_total) if vps_total > 0 else quota
     pct = round(min(100.0, (used_bytes / float(effective_quota)) * 100.0), 1) if effective_quota > 0 else 0.0
-    return {
+    result = {
         "used_bytes": used_bytes,
         "artifacts_bytes": art_bytes,
         "kb_bytes": kb_bytes,
@@ -148,6 +161,8 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
         "vps_total_bytes": vps_total,
         "vps_free_bytes": vps_free,
     }
+    _STORAGE_CACHE.set(cache_key, result)
+    return dict(result)
 
 
 async def workspace_seats(tenant_id: str) -> int:

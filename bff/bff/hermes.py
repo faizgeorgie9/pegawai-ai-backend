@@ -10,12 +10,17 @@ from .errors import ApiError
 
 _SLUG = re.compile(r"^[a-z0-9]{1,24}$")
 client: httpx.AsyncClient | None = None
+# Cache profile API_SERVER_KEY by `(bot, path, mtime_ns)` to avoid synchronous disk reads on every Hermes call.
+_KEY_CACHE: dict[str, tuple[str, int, str]] = {}
 
 
 def start_client() -> None:
     global client
-    client = httpx.AsyncClient(base_url=config.HERMES_API_URL,
-                               timeout=httpx.Timeout(30, read=None), limits=httpx.Limits(max_connections=50))
+    client = httpx.AsyncClient(
+        base_url=config.HERMES_API_URL,
+        timeout=httpx.Timeout(30, read=None),
+        limits=httpx.Limits(max_connections=32, max_keepalive_connections=12, keepalive_expiry=30),
+    )
 
 
 async def stop_client() -> None:
@@ -31,12 +36,19 @@ def profile_dir(bot: str):
 
 def bot_key(bot: str) -> str:
     env = profile_dir(bot) / ".env"
+    env_str = str(env)
     try:
+        mtime_ns = env.stat().st_mtime_ns
+        cached = _KEY_CACHE.get(bot)
+        if cached and cached[0] == env_str and cached[1] == mtime_ns:
+            return cached[2]
         for line in env.read_text(encoding="utf-8").splitlines():
             if line.startswith("API_SERVER_KEY="):
-                return line.split("=", 1)[1].strip().strip("\"'")
+                key = line.split("=", 1)[1].strip().strip("\"'")
+                _KEY_CACHE[bot] = (env_str, mtime_ns, key)
+                return key
     except OSError:
-        pass
+        _KEY_CACHE.pop(bot, None)
     raise ApiError(502, "Bot belum siap dipakai")
 
 
