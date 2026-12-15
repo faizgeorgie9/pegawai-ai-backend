@@ -14,10 +14,21 @@ recorded on the run (resolved to the profile default instead), or a model with n
 `unpriced_tokens`). Otherwise the basis is "measured".
 
 Periods are calendar months in the user's workspace timezone."""
+import asyncio
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import db, settings, versions
+from . import cache, db, settings, versions
+
+_PRICES_CACHE = cache.TTLCache(max_entries=4, default_ttl=300.0)
+_MONTH_CACHE = cache.TTLCache(max_entries=128, default_ttl=15.0)
+
+
+def invalidate(user_id: str | None = None) -> None:
+    if user_id:
+        _MONTH_CACHE.invalidate_matching(lambda k: isinstance(k, tuple) and k[0] == user_id)
+    else:
+        _MONTH_CACHE.clear()
 
 PEAK_HOURS = (1, 2, 3, 6, 7, 8, 9)  # UTC, Monday to Friday: the peak window of the price source
 # Same rule in SQL, for grouping runs by price tier.
@@ -142,7 +153,10 @@ _GROUPED = ("select r.bot_id, r.meta->>'provider' as provider, r.meta->>'model' 
 
 
 async def pricer_for(bot_ids) -> Pricer:
-    prices = await db.q("select * from model_prices")
+    prices = _PRICES_CACHE.get("model_prices")
+    if prices is None:
+        prices = await db.q("select * from model_prices")
+        _PRICES_CACHE.set("model_prices", prices)
     return Pricer(prices, {b: versions.model_of(b) for b in set(bot_ids)})
 
 
@@ -161,10 +175,17 @@ async def grouped(user_id: str, tz: str, start, end) -> list[dict]:
 
 async def month(user_id: str, limit: Decimal | None) -> dict:
     """The monthly view: cost, limit, remaining, percent, state, basis and the breakdowns by agent, model and day."""
+    key = (user_id, str(limit) if limit is not None else None)
+    cached = _MONTH_CACHE.get(key)
+    if cached is not None:
+        return cached
     p = await period(user_id)
-    rows = await grouped(user_id, p["tz"], p["start"], p["end"])
-    names = {b["id"]: b["name"] for b in await db.q("select id, name from bots where user_id = %s", user_id)}
+    rows, bot_rows = await asyncio.gather(
+        grouped(user_id, p["tz"], p["start"], p["end"]),
+        db.q("select id, name from bots where user_id = %s", user_id),
+    )
+    names = {b["id"]: b["name"] for b in bot_rows}
     s = summarize(rows, await pricer_for(r["bot_id"] for r in rows), names, limit)
     s["period"] = {"start": p["start"].isoformat(), "end": p["end"].isoformat(), "timezone": p["tz"]}
     s["updated_at"] = p["now"].isoformat()
-    return s
+    return _MONTH_CACHE.set(key, s)

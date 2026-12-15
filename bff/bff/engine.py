@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from . import artifacts, catalog, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, tenancy, versions
+from . import artifacts, catalog, config, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, tenancy, versions
 from .errors import ApiError
 from .redact import redact
 
@@ -36,7 +36,11 @@ class Hub:
         return q
 
     def unsubscribe(self, key: str, q: asyncio.Queue) -> None:
-        self.subs.get(key, set()).discard(q)
+        s = self.subs.get(key)
+        if s is not None:
+            s.discard(q)
+            if not s:
+                self.subs.pop(key, None)
 
     def publish(self, key: str, type_: str, data: dict) -> None:
         for q in list(self.subs.get(key, ())):
@@ -136,6 +140,9 @@ async def active_runs(user_id: str) -> int:
 
 
 async def check_quota(user_id: str) -> None:
+    # Global VPS safety cap before hitting DB/Hermes so concurrent runs cannot OOM small servers.
+    if config.MAX_GLOBAL_CONCURRENT_RUNS > 0 and len(LIVE) >= config.MAX_GLOBAL_CONCURRENT_RUNS:
+        raise ApiError(429, "Server sedang sibuk memproses tugas lain. Coba lagi sebentar lagi.")
     # shortcut: check-then-insert is not atomic; fine for one local user, add a per-user lock when real login lands.
     plan = await get_plan(user_id)
     if plan["monthly_usd"] is not None and (await costs.month(user_id, plan["monthly_usd"]))["state"] == "exceeded":  # NULL = no limit
@@ -460,10 +467,11 @@ async def _turn_session_messages(lv: Live) -> list[dict]:
         return []
 
 
-async def _turn_steps(lv: Live) -> list[str]:
+async def _turn_steps(lv: Live, msgs: list[dict] | None = None) -> list[str]:
     """Reasoning of every assistant message of this turn (after the user message that carries the run input)."""
     out = []
-    for m in await _turn_session_messages(lv):
+    source = await _turn_session_messages(lv) if msgs is None else msgs
+    for m in source:
         if m.get("role") == "assistant":
             t = m.get("reasoning") or m.get("reasoning_content") or ""
             if isinstance(t, str) and t.strip():
@@ -471,10 +479,11 @@ async def _turn_steps(lv: Live) -> list[str]:
     return out
 
 
-async def _turn_media_paths(lv: Live) -> list[str]:
+async def _turn_media_paths(lv: Live, msgs: list[dict] | None = None) -> list[str]:
     """Best-effort extraction of full untruncated media/file paths from this turn's session tool messages."""
     found: list[str] = []
-    for m in await _turn_session_messages(lv):
+    source = await _turn_session_messages(lv) if msgs is None else msgs
+    for m in source:
         role = m.get("role")
         if role == "tool":
             found.extend(artifacts.extract_paths_from_tool_payload(m.get("content"), tool_name=m.get("name")))
@@ -492,15 +501,15 @@ async def _emit_reasoning(lv: Live, text: str, step: int, persist: bool = True) 
         await db.ex("update runs set reasoning = %s where id = %s", "\n\n".join(lv.steps), lv.id)
 
 
-async def sync_steps(lv: Live) -> None:
-    for i, t in enumerate(await _turn_steps(lv)):
+async def sync_steps(lv: Live, msgs: list[dict] | None = None) -> None:
+    for i, t in enumerate(await _turn_steps(lv, msgs=msgs)):
         if i >= len(lv.steps):
             t = redact(t)
             lv.steps.append(t)
             await _emit_reasoning(lv, t, i + 1)
 
 
-POLL_REASONING_S = 1
+POLL_REASONING_S = config.POLL_REASONING_S
 
 
 async def poll_reasoning(lv: Live) -> None:
@@ -557,8 +566,9 @@ async def finalize(lv: Live, status: str, ev: dict) -> None:
     if isinstance(err, dict):
         err = err.get("message")
     error = redact(err) if err else (ev.get("turn_exit_reason") if status == "failed" else None)
+    turn_msgs = await _turn_session_messages(lv) if status == "completed" else None
     if status == "completed":
-        await sync_steps(lv)  # last look at the session: thinking that landed after the final poll
+        await sync_steps(lv, msgs=turn_msgs)  # last look at the session: thinking that landed after the final poll
     reasoning = "\n\n".join(lv.steps) or "\n\n".join(t for t in lv.reasoning if t) or None
     pr = lv.prior
     inp = int(usage.get("input_tokens") or 0) + pr.get("input_tokens", 0)
@@ -566,7 +576,7 @@ async def finalize(lv: Live, status: str, ev: dict) -> None:
     own_total = int(usage.get("total_tokens") or int(usage.get("input_tokens") or 0) + int(usage.get("output_tokens") or 0))
     total = own_total + pr.get("total_tokens", 0)
     cache = int(usage.get("cache_read_tokens") or 0) + pr.get("cache_read_tokens", 0)
-    session_media = await _turn_media_paths(lv) if status == "completed" else []
+    session_media = await _turn_media_paths(lv, msgs=turn_msgs) if status == "completed" else []
     candidate_media = [
         *lv.media_paths,
         *artifacts.extract_paths_from_tool_payload(ev),
@@ -603,6 +613,11 @@ async def finalize(lv: Live, status: str, ev: dict) -> None:
                       "meta = meta || %s where id = %s returning meta", status, output, reasoning, error, inp, outp, total,
                       cache, lv.last_seq, _json(patch), lv.id)
     LIVE.pop(lv.id, None)
+    if user_id or lv.user_id:
+        costs.invalidate(user_id or lv.user_id)
+        if saved_attachments:
+            from . import subscription
+            subscription.invalidate_storage(user_id or lv.user_id)
     lv.done.set()
     hub.publish(lv.id, "status", {"status": status})
     hub.publish(lv.id, "done", {"status": status, "output": output, "reasoning": reasoning, "error": error,

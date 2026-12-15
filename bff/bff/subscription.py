@@ -1,10 +1,20 @@
 """Sprint 7: Subscription Package Framework — seat/bot quotas, credit %, model tier access, and VPS storage monitoring."""
+import asyncio
 import shutil
 from pathlib import Path
 from typing import Any
 
-from . import config, costs, db, engine
+from . import cache, config, costs, db, engine
 from .errors import ApiError
+
+_STORAGE_CACHE = cache.TTLCache(max_entries=128, default_ttl=30.0)
+
+
+def invalidate_storage(user_id: str | None = None) -> None:
+    if user_id:
+        _STORAGE_CACHE.invalidate_matching(lambda k: isinstance(k, tuple) and k[0] == user_id)
+    else:
+        _STORAGE_CACHE.clear()
 
 DEFAULT_TIER_RULES: dict[str, dict[str, Any]] = {
     "starter": {
@@ -105,15 +115,19 @@ def compute_credit_percent(
 
 
 async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None) -> dict[str, Any]:
-    """Compute workspace storage (artifacts + KB) against plan quota and live VPS disk capacity."""
-    art_row = await db.q1(
-        "SELECT coalesce(sum(bytes), 0)::bigint AS n FROM artifacts WHERE user_id = %s",
-        user_id,
-    )
-    kb_row = await db.q1(
-        "SELECT coalesce(sum(coalesce(octet_length(f.data), k.size_bytes, k.chars, 0)), 0)::bigint AS n "
-        "FROM kb_items k LEFT JOIN kb_files f ON f.item_id = k.id WHERE k.user_id = %s",
-        user_id,
+    """Compute workspace storage (artifacts + KB) against plan quota and live VPS disk capacity (30s TTL cache)."""
+    cache_key = (user_id, storage_quota_bytes)
+    cached = _STORAGE_CACHE.get(cache_key)
+    if cached is not None:
+        return dict(cached)
+
+    art_row, kb_row = await asyncio.gather(
+        db.q1("SELECT coalesce(sum(bytes), 0)::bigint AS n FROM artifacts WHERE user_id = %s", user_id),
+        db.q1(
+            "SELECT coalesce(sum(coalesce(octet_length(f.data), k.size_bytes, k.chars, 0)), 0)::bigint AS n "
+            "FROM kb_items k LEFT JOIN kb_files f ON f.item_id = k.id WHERE k.user_id = %s",
+            user_id,
+        ),
     )
     art_bytes = int((art_row or {}).get("n") or 0)
     kb_bytes = int((kb_row or {}).get("n") or 0)
@@ -129,7 +143,7 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
     quota = int(storage_quota_bytes) if storage_quota_bytes and storage_quota_bytes > 0 else vps_total
     effective_quota = min(quota, vps_total) if vps_total > 0 else quota
     pct = round(min(100.0, (used_bytes / float(effective_quota)) * 100.0), 1) if effective_quota > 0 else 0.0
-    return {
+    result = {
         "used_bytes": used_bytes,
         "artifacts_bytes": art_bytes,
         "kb_bytes": kb_bytes,
@@ -138,6 +152,8 @@ async def workspace_storage(user_id: str, storage_quota_bytes: int | None = None
         "vps_total_bytes": vps_total,
         "vps_free_bytes": vps_free,
     }
+    _STORAGE_CACHE.set(cache_key, result)
+    return dict(result)
 
 
 async def workspace_seats(tenant_id: str) -> int:
@@ -154,16 +170,17 @@ async def subscription_status(user_id: str) -> dict[str, Any]:
     """Complete Subscription Package status payload for BE enforcement and FE indicators."""
     plan = await engine.get_plan(user_id)
     limits = plan_limits(plan)
-    nb_row = await db.q1("SELECT count(*)::int AS n FROM bots WHERE user_id = %s AND deleted_at IS NULL", user_id)
-    ng_row = await db.q1("SELECT count(*)::int AS n FROM groups WHERE user_id = %s AND deleted_at IS NULL", user_id)
+    nb_row, ng_row, seats_used, tokens, month, storage = await asyncio.gather(
+        db.q1("SELECT count(*)::int AS n FROM bots WHERE user_id = %s AND deleted_at IS NULL", user_id),
+        db.q1("SELECT count(*)::int AS n FROM groups WHERE user_id = %s AND deleted_at IS NULL", user_id),
+        workspace_seats(user_id),
+        engine.tokens_month(user_id),
+        costs.month(user_id, plan.get("monthly_usd")),
+        workspace_storage(user_id, limits["storage_quota_bytes"]),
+    )
     bots_used = int((nb_row or {}).get("n") or 0)
     groups_used = int((ng_row or {}).get("n") or 0)
-    seats_used = await workspace_seats(user_id)
-
-    tokens = await engine.tokens_month(user_id)
-    month = await costs.month(user_id, plan.get("monthly_usd"))
     credit_pct = compute_credit_percent(tokens, limits["monthly_tokens"], month.get("percent"))
-    storage = await workspace_storage(user_id, limits["storage_quota_bytes"])
 
     return {
         "plan": {"id": plan["id"], "name": plan["name"]},

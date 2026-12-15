@@ -296,7 +296,7 @@ async def _pump(key: str | tuple[str, ...], q: asyncio.Queue, first=(), skip=Non
 
 @public.get("/health")
 async def health():
-    d, h = await db.ping(), await hermes.alive()
+    d, h = await asyncio.gather(db.ping(), hermes.alive())
     return {"ok": d and h, "db": d, "hermes": h}
 
 
@@ -325,19 +325,26 @@ async def get_features(response: Response):
 async def me():
     """The workspace's plan, limits and usage, plus who is signed in and what they may change."""
     uid = current_user()
-    actor = await db.q1("select id, name, email from users where id = %s", current_actor())
-    ws = await workspace.row_for_tenant(uid)
-    plan = await engine.get_plan(uid)
-    # Archived AI employees/groups (a downgrade put them away) are not counted against the package.
-    nb = (await db.q1("select count(*)::int as n from bots where user_id = %s "
-                      "and deleted_at is null and archived_at is null", uid))["n"]
-    ng = (await db.q1("select count(*)::int as n from groups where user_id = %s "
-                      "and deleted_at is null and archived_at is null", uid))["n"]
-    nm = (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active",
-                      (ws or {}).get("id") or uid))["n"]
-    month = await costs.month(uid, plan["monthly_usd"])
-    tokens = await engine.tokens_month(uid)
+    actor, ws, plan = await asyncio.gather(
+        db.q1("select id, name, email from users where id = %s", current_actor()),
+        workspace.row_for_tenant(uid),
+        engine.get_plan(uid),
+    )
     sub_limits = subscription.plan_limits(plan)
+    ws_id = (ws or {}).get("id") or uid
+    # Archived AI employees/groups (a downgrade put them away) are not counted against the package.
+    nb_row, ng_row, nm_row, month, tokens, active, storage = await asyncio.gather(
+        db.q1("select count(*)::int as n from bots where user_id = %s "
+              "and deleted_at is null and archived_at is null", uid),
+        db.q1("select count(*)::int as n from groups where user_id = %s "
+              "and deleted_at is null and archived_at is null", uid),
+        db.q1("select count(*)::int as n from users where workspace_id = %s and is_active", ws_id),
+        costs.month(uid, plan["monthly_usd"]),
+        engine.tokens_month(uid),
+        engine.active_runs(uid),
+        subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
+    )
+    nb, ng, nm = nb_row["n"], ng_row["n"], nm_row["n"]
     admin = is_admin()
     return {"user": {**(actor or {}), "role": current_role(), "plan_id": plan["id"],
                      "workspace_id": (ws or {}).get("id"), "workspace_name": (ws or {}).get("name") or "",
@@ -349,11 +356,11 @@ async def me():
                        "storage_quota_bytes": sub_limits["storage_quota_bytes"]},
             "seats": workspace.seats(nm, plan),
             "usage": {"tokens_month": tokens, "bots": nb, "groups": ng,
-                      "active_runs": await engine.active_runs(uid), "members": nm,
+                      "active_runs": active, "members": nm,
                       "period_end": month["period"]["end"],
                       "credit_percent": subscription.compute_credit_percent(
                           tokens, sub_limits["monthly_tokens"], month.get("percent")),
-                      "storage": await subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
+                      "storage": storage,
                       **{k: month[k] for k in ("cost", "limit", "remaining", "percent", "state", "basis")}}}
 
 
