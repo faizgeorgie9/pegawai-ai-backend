@@ -24,8 +24,13 @@ from ruamel.yaml import YAML
 
 from . import bridge, config, hermes
 
-DENY = {"terminal", "file", "code_execution", "browser", "computer_use", "cronjob", "delegation"}
+# mobile_device: phone contacts, location, health and calendar tools that Hermes 1.0's default
+# hermes-mobile-app-connector plugin switches on for every profile, outside platform_toolsets.
+DENY = {"terminal", "file", "code_execution", "browser", "computer_use", "cronjob", "delegation", "mobile_device"}
 ALLOW = {"clarify"}  # added to api_server when missing
+# Default plugins Hermes 1.0 installs into every profile that no employee uses: the phone connector (see DENY)
+# and two chat platforms (QQ, WeChat). Kept disabled so they load nothing and expose nothing.
+DISABLED_PLUGINS = ("hermes-mobile-app-connector", "qqbot", "weixin")
 DEFAULT_TTS_PROVIDER = "edge"
 BUILTIN = ["bimo", "meda", "raka", "bram", "vina", "siti", "hendra", "rian", "diana", "budi"]
 
@@ -152,6 +157,7 @@ def harden(slug: str) -> bool:
     elif not str(tts_cfg.get("provider") or "").strip():
         tts_cfg["provider"] = DEFAULT_TTS_PROVIDER
         changed = True
+    changed |= _disable_plugins(data)
     if changed:
         backup = path.with_name(f"config.yaml.bak-{date.today():%Y%m%d}")
         if not backup.exists():
@@ -160,6 +166,22 @@ def harden(slug: str) -> bool:
             yaml.dump(data, f)
     ensure_telegram_start_hook(slug)
     return changed
+
+
+def _disable_plugins(data) -> bool:
+    """Move DISABLED_PLUGINS from plugins.enabled to plugins.disabled. Returns True when `data` changed."""
+    plugins = data.get("plugins")
+    if not isinstance(plugins, dict):
+        return False  # no plugin section: Hermes has installed no default plugins into this profile
+    enabled = list(plugins.get("enabled") or [])
+    disabled = list(plugins.get("disabled") or [])
+    keep = [p for p in enabled if p not in DISABLED_PLUGINS]
+    add = [p for p in DISABLED_PLUGINS if p not in disabled]
+    if keep == enabled and not add:
+        return False
+    plugins["enabled"] = keep
+    plugins["disabled"] = disabled + add
+    return True
 
 
 def harden_telegram(slug: str) -> bool:
