@@ -238,18 +238,6 @@ export interface ModelCatalog {
 }
 export interface KnowledgeInfo {
   retention_days: number
-  docs: { id: string; title: string; workflow: string; version: string | null; date: string | null; files: { name: string; title: string }[] }[]
-}
-// One colour of a catalog product (GET /products/search). The BFF searches whole English words, max 20 rows.
-export interface CatalogProduct {
-  id: number
-  category: string
-  name: string
-  price: number
-  price_original: number | null
-  colors: string[]
-  sizes: string[]
-  url: string
 }
 // Knowledge Base item (a file or link the user added; the BFF extracts the text and keeps it per user).
 export interface KbItem {
@@ -1806,9 +1794,6 @@ export const api = {
     call<{ token: string; user: AuthUser }>('POST', `/invites/${enc(token)}`, { name, password }),
   setMemberActive: async (id: string, isActive: boolean) =>
     toMember((await call<Raw>('PATCH', `/workspace/members/${enc(id)}`, { is_active: isActive })).member as Raw),
-  // Catalog search used by the Marketing brief (ProductPicker): the route that exists on the BFF.
-  productsSearch: (q: string, signal?: AbortSignal) =>
-    call<{ data: CatalogProduct[]; count: number }>('GET', `/products/search?q=${encodeURIComponent(q)}&limit=20`, undefined, signal),
   settings: () => call<Settings>('GET', '/settings'),
   saveSettings: (p: Partial<Settings>) => call<Settings>('PATCH', '/settings', p),
   models: (bot?: string) => call<ModelCatalog>('GET', `/models${q({ bot })}`), // bot: optional (gap G7)

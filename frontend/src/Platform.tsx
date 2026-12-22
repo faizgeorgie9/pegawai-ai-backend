@@ -2,7 +2,6 @@ import './admin.css'
 import { useCallback, useEffect, useState } from 'react'
 import { useAdminMode } from './adminMode'
 import { api } from './bff'
-import { CATALOG_TOTAL } from './ProductPicker'
 import { ErrorLine } from './ui'
 import { toolsetText } from './ui-extra'
 import { Preparing } from './ai-alive'
@@ -66,8 +65,8 @@ export function Tools() {
           <thead><tr><th>Kemampuan dasar</th><th>Isi</th><th>Status</th></tr></thead>
           <tbody>
             <tr>
-              <td data-label="Kemampuan dasar" className="rich"><b>Pencarian katalog dan pengetahuan</b></td>
-              <td data-label="Isi" className="rich"><div>Server mencari {CATALOG_TOTAL.toLocaleString('id-ID')} produk katalog dan pengetahuan Colorbox sebelum pegawai AI menjawab, lalu mencatat sumbernya per tugas.</div></td>
+              <td data-label="Kemampuan dasar" className="rich"><b>Pencarian pengetahuan</b></td>
+              <td data-label="Isi" className="rich"><div>Server membaca Profil Bisnis dan mencari di Pengetahuan usaha sebelum pegawai AI menjawab.</div></td>
               <td className="st-col" data-label="Status"><CapChip cap="ok" label="Berfungsi" /></td>
             </tr>
           </tbody>

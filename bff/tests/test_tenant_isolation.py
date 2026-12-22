@@ -1,8 +1,8 @@
-"""Workspace isolation: the Colorbox example (builtin employees, bundle, catalog, CS v2.1, WhatsApp CS) belongs only
+"""Workspace isolation: the Colorbox example (builtin employees, WhatsApp CS) belongs only
 to its own tenant, and an archived employee/group is kept but never works or counts."""
 import pytest
 
-from bff import bots, db, engine, groups, knowledge, packages, settings, tenancy, whatsapp
+from bff import bots, db, engine, groups, packages, tenancy, whatsapp
 from bff.errors import ApiError
 
 
@@ -144,31 +144,6 @@ async def test_start_run_refuses_an_archived_employee(monkeypatch):
     assert e.message == engine.ARCHIVED_BOT
 
 
-# ---------- run context ----------
-
-@pytest.mark.anyio
-async def test_marketing_run_context_uses_own_profile_and_never_the_catalog(monkeypatch):
-    async def boom(*_a, **_k):
-        raise AssertionError("the Colorbox catalog must not be searched for another workspace")
-
-    async def profile(_uid):
-        return {"values": {"brand_name": "Suzuran's Foods", "industry": "Kuliner"}}
-
-    monkeypatch.setattr(engine.catalog, "search_products", boom)
-    monkeypatch.setattr(packages, "business_profile", profile)
-    ins, ctx = await engine.workflow_context({"team": "marketing", "user_id": "user_x"}, "marketing", None,
-                                             False, "promo kopi", "Tulis caption", "user_x")
-    assert "Suzuran's Foods" in ins and "Colorbox" not in ins and "Tulis caption" in ins
-    assert ctx["workflow"] == "marketing" and ctx["context_refs"] == []
-
-
-@pytest.mark.anyio
-async def test_cs_run_context_is_refused_outside_colorbox(monkeypatch):
-    e = await _raises(400, engine.workflow_context, {"team": "customer_support", "user_id": "user_x"},
-                      "cs", None, False, "ada promo?", None, "user_x")
-    assert "Colorbox" in e.message
-
-
 # ---------- groups ----------
 
 @pytest.mark.anyio
@@ -222,12 +197,7 @@ async def test_group_list_and_capacity_exclude_archived(monkeypatch):
     assert "archived_at is null" in seen[0]
 
 
-# ---------- settings overview and WhatsApp ----------
-
-def test_builtin_material_docs_only_for_colorbox():
-    assert [d["id"] for d in settings.knowledge_docs("default")] == ["colorbox-hub", "cs-v2.1"]
-    assert settings.knowledge_docs("user_x") == []
-
+# ---------- WhatsApp ----------
 
 @pytest.mark.anyio
 async def test_whatsapp_cs_replies_are_colorbox_only(monkeypatch):

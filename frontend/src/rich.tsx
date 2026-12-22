@@ -11,7 +11,7 @@ import './markdown.css'
 //  - fenced code and box-drawing wireframes (monospace block, scrolls inside, copy button),
 //  - @handle mentions of the group's members (agent chips),
 //  - Bimo's "[DISPATCH TASK-02] -> @agent" and "[BIMO REJECTION - ...]" lines (compact callout),
-//  - product references (`products_referenced`, or /products/search rows) in a json block (product cards).
+//  - product references (`products_referenced`, or a list of catalog rows) in a json block (product cards).
 // Nothing here knows an agent by name: members are matched by name, id or role words.
 
 export const MentionsCtx = createContext<Bot[]>([])
@@ -61,10 +61,8 @@ export interface ProductRef { name: string; price?: number; original?: number; d
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : typeof x === 'string' && /\d/.test(x) ? Number(x.replace(/\D/g, '')) : undefined)
 const web = (x: unknown) => (typeof x === 'string' && /^https?:\/\//i.test(x.trim()) ? x.trim() : '')
-// Bundled BFF photos come as /api/product-images/<file>; the browser reaches the BFF under /bff.
-const photo = (x: unknown) => (typeof x === 'string' && /^\/api\/product-images\/[\w.-]+$/.test(x.trim()) ? `/bff${x.trim()}` : web(x))
 
-// Accepts the handoff contract (price, original_price, discount_percent, color, url) and our /products/search rows (price_original, colors[]).
+// Accepts the handoff contract (price, original_price, discount_percent, color, url) and catalog rows (price_original, colors[]).
 export function toProducts(x: unknown): ProductRef[] {
   const list = Array.isArray(x) ? x : []
   return list.filter(isObj).flatMap((o) => {
@@ -75,7 +73,7 @@ export function toProducts(x: unknown): ProductRef[] {
     const discount = num(o.discount_percent) ?? (price && original && original > price ? Math.round((1 - price / original) * 100) : undefined)
     const color = typeof o.color === 'string' ? o.color : Array.isArray(o.colors) ? o.colors.filter((c) => typeof c === 'string').join(', ') : ''
     // Images only from a URL the data carries; nothing is fetched or guessed.
-    return [{ name, price, original: original && price && original > price ? original : undefined, discount: discount && discount > 0 ? discount : undefined, color, url: web(o.url), image: photo(o.image_url ?? o.image) }]
+    return [{ name, price, original: original && price && original > price ? original : undefined, discount: discount && discount > 0 ? discount : undefined, color, url: web(o.url), image: web(o.image_url ?? o.image) }]
   })
 }
 

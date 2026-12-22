@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from . import artifacts, catalog, config, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, tenancy, versions
+from . import artifacts, config, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, versions
 from .errors import ApiError
 from .redact import redact
 
@@ -225,38 +225,32 @@ def infer_origin(group_id: str | None, workflow: str | None) -> dict:
     return {"type": "group" if group_id else workflow or "chat"}
 
 
-async def workflow_context(bot: dict, workflow: str, stage: str | None, test_mode: bool, text: str,
+async def workflow_context(bot: dict, workflow: str, stage: str | None, test_mode: bool,
                            ins: str | None, tenant_id: str) -> tuple[str, dict]:
-    """The BFF retrieves before the run. The Colorbox workspace gets its bundle plus up to 5 catalog products; every
-    other workspace gets no Colorbox material: Buat konten is grounded on its own Profil Bisnis, and the knowledge
-    base is appended by chat_turn. Returns (instructions, context for start_run)."""
-    products: list[dict] = []
-    profile = None
-    if tenancy.is_colorbox(tenant_id):
-        products = await catalog.search_products(text, limit=5)
-    elif workflow == "marketing":
-        from . import packages  # local: packages imports workspace, which loads this module lazily
-        profile = (await packages.business_profile(tenant_id))["values"]
-    ins, refs, meta = knowledge.build_context(bot["team"], workflow, ins, products,
-                                              test_mode and workflow == "cs", tenant_id=tenant_id, profile=profile)
-    return ins, {**meta, "stage": stage.strip() if stage else None, "test_mode": test_mode, "context_refs": refs}
+    """The BFF retrieves before the run: the workspace's own Profil Bisnis here, its knowledge base in chat_turn.
+    Returns (instructions, context for start_run)."""
+    from . import packages  # local: packages imports workspace, which loads this module lazily
+    profile = (await packages.business_profile(tenant_id))["values"]
+    ins, meta = knowledge.build_context(bot["team"], workflow, ins, profile)
+    return ins, {**meta, "stage": stage.strip() if stage else None, "test_mode": test_mode, "context_refs": []}
 
 
 async def chat_turn(user_id: str, bot: dict, session_id: str, text: str, *, instructions: str | None = None,
                     workflow: str | None = None, stage: str | None = None, test_mode: bool = False,
                     kb_ids: list[str] | None = None, origin: dict | None = None) -> tuple[dict, list[dict]]:
     """One chat turn, shared by the web chat routes and the chat bridges (Telegram): workflow instructions, the
-    user's own KB grounding (never for CS, which sees only the authorized CS evidence), then the run.
+    user's own KB grounding (for CS only the documents fit for customers), then the run.
     `start_run`/`finalize` record tokens and cost, so bridged turns appear in usage like web chat."""
     ins = instructions
     context = None
     if workflow:
-        ins, context = await workflow_context(bot, workflow, stage, test_mode, text, ins, user_id)
+        ins, context = await workflow_context(bot, workflow, stage, test_mode, ins, user_id)
     saved: list[dict] = []
-    if workflow != "cs":
+    if workflow != "cs":  # a customer's link never enters the business's knowledge base
         saved = await kb.save_links(user_id, text)
-        if block := await kb.retrieve(user_id, text, kb_ids or [], saved, bot_id=bot["id"]):
-            ins = f"{ins}\n\n{block}" if ins else block
+    if block := await kb.retrieve(user_id, text, kb_ids or [], saved, bot_id=bot["id"],
+                                  only=kb.CUSTOMER_CATEGORIES if workflow == "cs" else None):
+        ins = f"{ins}\n\n{block}" if ins else block
     run = await start_run(user_id, bot["id"], session_id, text, "chat", instructions=ins, context=context, origin=origin)
     return run, saved
 

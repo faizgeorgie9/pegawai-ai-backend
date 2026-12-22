@@ -340,6 +340,8 @@ AGENT_KB_PERMISSIONS: dict[str, set[str]] = {
     "owner": {"finance", "cs", "marketing", "catalog", "general", "hr", "legal"},
     "default": {"general"},
 }
+# What a reply to a customer may be grounded on: never finance, hr, legal or marketing plans.
+CUSTOMER_CATEGORIES = {"cs", "catalog", "general"}
 
 
 def detect_category(name: str, text: str = "") -> str:
@@ -608,15 +610,15 @@ async def recover() -> None:
 # ---------- retrieval ----------
 
 
-async def search(user_id: str, text: str, limit: int = CONTEXT_CHUNKS, bot_id: str | None = None) -> list[dict]:
-    """Best matching chunks of the user's ready items for a message.
+async def search(user_id: str, text: str, limit: int = CONTEXT_CHUNKS, bot_id: str | None = None, only: set[str] | None = None) -> list[dict]:
+    """Best matching chunks of the user's ready items for a message, limited to the categories `only`, else to those of the agent.
     shortcut: keyword search (Postgres full-text), upgrade to pgvector embeddings when an embedding provider is chosen."""
     q = tsquery(text)
     if not q:
         return []
-    if bot_id:
-        allowed = list(get_agent_allowed_categories(bot_id))
-        if bot_id.lower() in ("siti", "diana") and "finance" in allowed:
+    if only or bot_id:
+        allowed = list(only or get_agent_allowed_categories(bot_id))
+        if not only and bot_id.lower() in ("siti", "diana") and "finance" in allowed:
             allowed.remove("finance")
         return await db.q(
             "select i.id as item_id, i.name, i.source, i.category, c.pos, c.text, ts_rank(c.tsv, query) as rank "
@@ -700,13 +702,17 @@ async def save_links(user_id: str, text: str) -> list[dict]:
     return list(await asyncio.gather(*(_save_link(user_id, u) for u in urls_in(text)[:MAX_URLS_PER_MESSAGE])))
 
 
-async def retrieve(user_id: str, text: str, attached_ids: list[str], saved: list[dict], bot_id: str | None = None) -> str | None:
-    """The instruction block for a run: first chunks of attached and just-saved items, then the best keyword matches, scoped to bot_id if provided."""
+async def retrieve(user_id: str, text: str, attached_ids: list[str], saved: list[dict], bot_id: str | None = None,
+                   only: set[str] | None = None) -> str | None:
+    """The instruction block for a run: first chunks of attached and just-saved items, then the best keyword matches, scoped to the
+    categories `only`, else to bot_id if provided."""
     first = await attached(user_id, list(attached_ids) + [s["id"] for s in saved if s["status"] == "ready"])
-    if bot_id:
+    if only:
+        first = [h for h in first if h.get("category", "general") in only]
+    elif bot_id:
         first = [h for h in first if can_agent_access_item(bot_id, h.get("category", "general"), h.get("name", ""))]
     seen = {(h["item_id"], h["pos"]) for h in first}
-    return block(saved, first + [h for h in await search(user_id, text, bot_id=bot_id) if (h["item_id"], h["pos"]) not in seen])
+    return block(saved, first + [h for h in await search(user_id, text, bot_id=bot_id, only=only) if (h["item_id"], h["pos"]) not in seen])
 
 
 def saved_note(saved: list[dict]) -> str:
