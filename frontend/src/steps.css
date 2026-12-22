@@ -23,8 +23,13 @@
 .step-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .step-note { color: var(--st-fail-ink); font-size: 12px; }
 .steps-done { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 100%; }
-.steps-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; background: none; border: 0; color: var(--faint); font: inherit; font-size: 13px; cursor: pointer; border-radius: 4px; }
-.steps-toggle:hover { color: var(--muted); }
+.steps-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 2px 0; background: none; border: 0; color: var(--muted); font: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
+.steps-toggle:hover { color: var(--text); }
+.steps-time { white-space: nowrap; }
+.steps-marks { display: flex; flex: none; }
+.steps-marks > span { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--accent); }
+.steps-marks > span + span { margin-left: -7px; }
+.steps-marks > span[data-bad] { color: var(--st-wait); }
 .steps-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .steps-toggle[aria-expanded="true"] .thinking-chev { transform: rotate(180deg); }
 

@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { ToolChip } from './bff'
 import { AiGlyph, AiTyping } from './ai-alive'
-import { toolLabel } from './steps'
+import { toolIcon, toolLabel } from './steps'
 import { useSmoothText } from './useSmoothText'
 import { I, Icon } from './ui'
 import './steps.css'
 
 // Live step list while a run works: one step per tool event, "Sedang berpikir" while nothing else is running, "Menulis jawaban" once
-// text arrives. When the run ends it folds into one quiet line ("3 langkah · 14 dtk") that expands again.
+// text arrives. When the run ends it folds into one line of icons ("Selesai dalam 3 langkah · 14 detik") that expands again;
+// `children` (the employee's reasoning) then sits inside it, so an answer has one work line instead of two.
 // `since`: run start (ms); without it the clock starts when this mounts.
-export function LiveSteps({ tools, running, writing, since, seconds }: { tools: ToolChip[]; running: boolean; writing: boolean; since?: number; seconds?: number }) {
+// `finished`: the run ended well. Not running also covers stopped, failed and waiting for the user, where the line must not say "Selesai".
+type LiveStepsProps = { tools: ToolChip[]; running: boolean; writing: boolean; finished?: boolean; since?: number; seconds?: number; defaultOpen?: boolean; children?: ReactNode }
+export function LiveSteps({ tools, running, writing, finished, since, seconds, defaultOpen = false, children }: LiveStepsProps) {
   const [t0] = useState(() => since ?? Date.now())
   const [end, setEnd] = useState<number | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
+  useEffect(() => setOpen(defaultOpen), [defaultOpen])
   const [ran] = useState(running)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -69,21 +74,39 @@ export function LiveSteps({ tools, running, writing, since, seconds }: { tools: 
   }
   if (!tools.length) return null
   const sec = seconds ?? (ran && end !== null ? Math.round((end - t0) / 1000) : undefined) // only a run watched live has a duration
-  const head = `${tools.length} langkah${sec !== undefined ? ` · ${sec} dtk` : ''}`
+  const good = tools.filter((t) => t.status !== 'bad').length
+  const head = good < tools.length ? `${good} dari ${tools.length} langkah berhasil` : finished ? `Selesai dalam ${good} langkah` : `${good} langkah dikerjakan`
+  const time = sec === undefined ? '' : sec < 60 ? `${sec} detik` : [`${Math.floor(sec / 60)} menit`, sec % 60 ? `${sec % 60} detik` : ''].filter(Boolean).join(' ')
+  // One mark per kind of work, four at most; a kind with a failed step shows the warning mark instead.
+  const marks = new Map<string, boolean>()
+  for (const t of tools) marks.set(toolIcon(t.tool), marks.get(toolIcon(t.tool)) || t.status === 'bad')
   return (
     <div className="steps-done">
       <button type="button" className="steps-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="num">{head}</span>
+        <span className="steps-marks" aria-hidden="true">
+          {[...marks].slice(0, 4).map(([d, bad]) => (
+            <span key={d} data-bad={bad || undefined}>
+              <Icon d={bad ? 'M12 8v5M12 16.5v.01M12 3 2.5 20h19z' : d} size={14} />
+            </span>
+          ))}
+        </span>
+        <span>
+          {head}
+          {time && <span className="num steps-time"> · {time}</span>}
+        </span>
         <span className="thinking-chev" aria-hidden="true">
-          <Icon d="M6 9l6 6 6-6" size={14} />
+          <Icon d={I.down} size={14} />
         </span>
       </button>
       {open && (
-        <ul className="steps" aria-label="Langkah pegawai AI">
-          {rows.map((r) => (
-            <Step key={r.id} {...r} />
-          ))}
-        </ul>
+        <>
+          <ul className="steps" aria-label="Langkah pegawai AI">
+            {rows.map((r) => (
+              <Step key={r.id} {...r} />
+            ))}
+          </ul>
+          {children}
+        </>
       )}
     </div>
   )

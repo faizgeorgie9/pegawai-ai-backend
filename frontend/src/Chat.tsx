@@ -519,7 +519,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
           {sessionFiles.length > 0 && !messages.some((m) => m.attachments?.length) && (
             <section className="att-session" aria-label="Berkas dari percakapan ini">
               <h3 style={{ fontSize: 14, fontWeight: 600, margin: 'var(--s-4) 0 0' }}>Berkas dari percakapan ini · {sessionFiles.length}</h3>
-              <AttachmentList items={sessionFiles} />
+              <AttachmentList items={sessionFiles} result />
             </section>
           )}
           {asked.map((a) => (
@@ -649,6 +649,8 @@ const Message = memo(function Message(p: {
   // The smooth position always tracks the live text, even while the plain renderer shows it: if a markdown marker
   // turns up mid-answer the Markdown path takes over at the current word, never rewinding to the start.
   const sm = useSmoothText(m.content, live && m.role === 'assistant')
+  // While working the reasoning has its own line; afterwards it folds into the steps line, when there is one.
+  const thinking = m.reasoning.trim() ? <ThinkingBlock text={m.reasoning} running={live && !m.content && !m.approval && !m.clarify} seconds={m.seconds} defaultOpen={p.showThink} /> : null
   // A task's prompt reaches the BFF with the agent's instruction appended; the owner sees only what they asked.
   const clean = m.role === 'user' ? cleanTaskText(m.content) : m.content
   if (m.role === 'user') {
@@ -686,8 +688,17 @@ const Message = memo(function Message(p: {
     <div className="msg bot" style={{ ['--bot' as string]: botColor(bot) }}>
       <BotAvatar bot={bot} size={28} />
       <div className="msg-body">
-        <LiveSteps tools={m.tools} running={live && !m.approval && !m.clarify} writing={!!m.content} seconds={m.seconds} />
-        {m.reasoning.trim() ? <ThinkingBlock text={m.reasoning} running={live && !m.content && !m.approval && !m.clarify} seconds={m.seconds} defaultOpen={p.showThink} /> : null}
+        <LiveSteps
+          tools={m.tools}
+          running={live && !m.approval && !m.clarify}
+          writing={!!m.content}
+          finished={!live && !m.error && !m.stopped}
+          seconds={m.seconds}
+          defaultOpen={p.showThink}
+        >
+          {thinking}
+        </LiveSteps>
+        {live || !m.tools.length ? thinking : null}
         {cs ? (
           <div className="cs-msg">
             <p className="quiet small">Draf balasan pelanggan · draf internal, perlu tinjauan manusia</p>
@@ -712,7 +723,7 @@ const Message = memo(function Message(p: {
             </div>
           )
         ) : null}
-        {!live && m.attachments?.length ? <AttachmentList items={m.attachments} /> : null}
+        {!live && m.attachments?.length ? <AttachmentList items={m.attachments} result /> : null}
         {!live && m.to_bots?.length ? <ForwardedTo to={m.to_bots} bots={bots} /> : null}
         {!live && (cs?.reply || m.content) && (
           <div className="msg-tools">
