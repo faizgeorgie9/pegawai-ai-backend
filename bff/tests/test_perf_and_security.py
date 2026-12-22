@@ -57,6 +57,32 @@ async def test_bot_owner_cache_hit_and_invalidation(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_fallback_owner_is_cached_until_an_account_is_deactivated(monkeypatch):
+    """A Hermes profile without a bot pings every 3 minutes; it must not query the database each time."""
+    active, calls = "admin_lama", 0
+
+    async def mock_q1(sql, *params):
+        nonlocal calls
+        calls += 1
+        return None if "from bots" in sql else {"id": active}
+
+    monkeypatch.setattr(db, "q1", mock_q1)
+    monkeypatch.setattr(auth, "_ORIG_DB_Q1", mock_q1)
+    monkeypatch.setattr(auth.config, "SERVICE_USER_ID", "")
+    auth.invalidate_bot_owner()
+    try:
+        assert await auth.service_user("tanpa-pegawai") == "admin_lama"
+        before = calls
+        assert await auth.service_user("tanpa-pegawai") == "admin_lama"
+        assert calls == before
+        active = "admin_baru"
+        auth.invalidate_bot_owner()
+        assert await auth.service_user("tanpa-pegawai") == "admin_baru"
+    finally:
+        auth.invalidate_bot_owner()
+
+
+@pytest.mark.anyio
 async def test_costs_period_pure_python_timezones_and_december_rollover(monkeypatch):
     class FixedDateTime(datetime):
         @classmethod
@@ -117,9 +143,13 @@ async def test_groups_list_groups_batches_members_and_humans(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_scheduler_tick_returns_idle_when_nothing_pending(monkeypatch):
+async def test_scheduler_sleeps_until_the_next_due_task(monkeypatch):
+    """Active schedules must not keep the database awake: a 30 s poll used up the Neon plan's monthly compute."""
+    from datetime import datetime, timedelta, timezone
+    pending = {"ready": False, "at": None}
+
     async def mock_materialize():
-        return False
+        return None
 
     async def mock_release():
         return None
@@ -128,20 +158,23 @@ async def test_scheduler_tick_returns_idle_when_nothing_pending(monkeypatch):
         return None
 
     async def mock_q1(sql, *params):
-        return {"busy": False}
+        return pending
 
     monkeypatch.setattr(scheduler, "materialize", mock_materialize)
     monkeypatch.setattr(tasks, "release_due", mock_release)
     monkeypatch.setattr(tasks, "claim", mock_claim)
     monkeypatch.setattr(db, "q1", mock_q1)
 
-    assert await scheduler.tick() is False
-
-    async def mock_q1_busy(sql, *params):
-        return {"busy": True}
-
-    monkeypatch.setattr(db, "q1", mock_q1_busy)
-    assert await scheduler.tick() is True
+    assert await scheduler.tick() == scheduler.IDLE_TICK_SECONDS
+    now = datetime.now(timezone.utc)
+    pending["at"] = now + timedelta(minutes=10)
+    assert 590 < await scheduler.tick() <= 600
+    pending["at"] = now + timedelta(days=2)
+    assert await scheduler.tick() == scheduler.IDLE_TICK_SECONDS
+    pending["at"] = now - timedelta(seconds=5)  # came due between release_due and this read
+    assert await scheduler.tick() == 1
+    pending["ready"] = True  # waits for its busy employee
+    assert await scheduler.tick() == scheduler.TICK_SECONDS
 
 
 @pytest.mark.anyio
@@ -243,7 +276,7 @@ async def test_bootstrap_returns_consolidated_shell_payload(monkeypatch, signed_
     async def mock_me():
         return {"user": {"id": "default"}, "plan": {"id": "pro", "name": "Pro"}, "limits": {}, "seats": {}, "usage": {}}
 
-    async def mock_settings(_uid):
+    async def mock_settings(_uid, _actor):
         return {"company_name": "Colorbox", "language": "id", "timezone": "Asia/Jakarta", "notify": {"done": True, "failed": True, "input": True}}
 
     async def mock_bots(_uid):
@@ -317,7 +350,7 @@ async def test_bootstrap_must_change_password_and_handover_fallback(monkeypatch)
     async def mock_me():
         return {}
 
-    async def mock_settings(_uid):
+    async def mock_settings(_uid, _actor):
         return {}
 
     async def mock_bots(_uid):

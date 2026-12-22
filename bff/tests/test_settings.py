@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from bff.bots import validate_edit
@@ -37,6 +39,33 @@ def test_run_params_only_what_the_bot_sets():
     assert merge_run_params(own) == {"model": "m-bot", "provider": "p-bot", "model_options": {"reasoning_effort": "low"}}
     assert merge_run_params({"model": None, "provider": None, "reasoning_effort": "high"}) == {"model_options": {"reasoning_effort": "high"}}
     assert merge_run_params({}) == {}
+
+
+@pytest.mark.anyio
+async def test_staff_set_their_own_notifications_but_not_the_business(monkeypatch):
+    """A staff member who muted a notification used to mute it for the owner, and could move the business timezone."""
+    store: dict[str, dict] = {"usaha": {"company_name": "Toko", "timezone": "Asia/Jakarta"}}
+
+    async def q(_sql, ids):
+        return [{"user_id": i, "data": store[i]} for i in set(ids) if i in store]
+
+    async def ex(_sql, who, data):
+        store[who] = {**store.get(who, {}), **json.loads(data)}
+
+    monkeypatch.setattr(settings.db, "q", q)
+    monkeypatch.setattr(settings.db, "ex", ex)
+    for body in ({"timezone": "Asia/Jayapura"}, {"company_name": "Lain"}, {"notify": {"input": False}, "timezone": "Asia/Jayapura"}):
+        with pytest.raises(ApiError) as e:
+            await settings.patch("usaha", body, "staf", False)
+        assert e.value.status == 403
+    assert set(store) == {"usaha"}  # a refused request saves nothing, not even its allowed part
+
+    assert (await settings.patch("usaha", {"notify": {"input": False}}, "staf", False))["notify"]["input"] is False
+    assert (await settings.get("usaha", "pemilik"))["notify"]["input"] is True
+    out = await settings.patch("usaha", {"timezone": "Asia/Makassar", "notify": {"done": False}}, "pemilik", True)
+    assert out["timezone"] == "Asia/Makassar" and out["notify"] == {"done": False, "failed": True, "input": True}
+    staff = await settings.get("usaha", "staf")
+    assert staff["timezone"] == "Asia/Makassar" and staff["notify"] == {"done": True, "failed": True, "input": False}
 
 
 def test_settings_patch_validation():

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { ApiError, api, errText } from './bff'
 import type { Attachment } from './bff'
-import { CLOSE, Icon } from './ui'
+import { CLOSE, Dialog, I, Icon } from './ui'
 import { ProgressLine } from './ui-basic'
 import './attachments.css'
 
@@ -244,8 +244,10 @@ export async function downloadAttachment(a: Attachment): Promise<void> {
 // ---- small shared pieces ----
 const DOWN = 'M12 4v10M8 11l4 4 4-4M5 19h14'
 const SOUND = 'M11 5 6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12'
+const TABLE = 'M4 5h16v14H4zM4 10h16M10 5v14'
+const PAGE = 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'
 
-function DownloadButton({ item, compact, onError }: { item: Attachment; compact?: boolean; onError?: (message: string) => void }) {
+function DownloadButton({ item, compact, look = 'soft', onError }: { item: Attachment; compact?: boolean; look?: 'soft' | 'primary' | 'outline'; onError?: (message: string) => void }) {
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
@@ -263,7 +265,7 @@ function DownloadButton({ item, compact, onError }: { item: Attachment; compact?
       <Icon d={DOWN} />
     </button>
   ) : (
-    <button type="button" className="btn soft att-dl-text" disabled={busy} onClick={go} aria-label={`Unduh ${item.name}`}>
+    <button type="button" className={`btn ${look} att-dl-text`} disabled={busy} onClick={go} aria-label={`Unduh ${item.name}`}>
       {busy ? 'Mengunduh…' : 'Unduh'}
     </button>
   )
@@ -481,8 +483,10 @@ async function pdfViewUrl(blob: Blob): Promise<string | null> {
   return URL.createObjectURL(blob.slice(0, blob.size, 'application/pdf'))
 }
 
-function Doc({ item, compact }: { item: Attachment; compact?: boolean }) {
+// `result`: the card under a chat answer. It says where the file was kept and has full-width buttons; a CSV opens in a dialog.
+function Doc({ item, compact, result }: { item: Attachment; compact?: boolean; result?: boolean }) {
   const [busy, setBusy] = useState(false)
+  const [viewing, setViewing] = useState(false)
   const [err, setErr] = useState('')
   const [notPdf, setNotPdf] = useState(false)
   const mime = item.mime.toLowerCase()
@@ -521,53 +525,78 @@ function Doc({ item, compact }: { item: Attachment; compact?: boolean }) {
     }
   }
 
+  const isCsv = kind === 'table' && extOf(item.name) !== 'xlsx'
   return (
-    <figure className={`att-card${compact ? ' att-compact' : ''}`}>
-      <div className="att-doc">
-        <span className="att-ext" aria-hidden="true">
-          {extLabel(item.name)}
-        </span>
-        <span className="att-foot-text">
-          <span className="att-name att-name-doc clamp2">{item.name}</span>
-          <span className="att-meta num">
-            {KIND_LABEL[kind]} · {extLabel(item.name)} · {sizeText(item.bytes)}
+    <>
+      <figure className={`att-card${compact ? ' att-compact' : ''}${result ? ' att-result' : ''}`}>
+        <div className="att-doc">
+          <span className="att-ext" aria-hidden="true">
+            {result ? <Icon d={kind === 'table' ? TABLE : PAGE} size={20} /> : extLabel(item.name)}
           </span>
-        </span>
-        <span className="att-act">
-          {probe.state === 'gone' ? null : compact ? (
-            <DownloadButton item={item} compact onError={setErr} />
-          ) : (
-            <>
-              {canOpen && (
-                <button type="button" className="btn soft" disabled={busy} onClick={open}>
-                  {busy ? 'Membuka…' : 'Buka'}
-                </button>
-              )}
-              <DownloadButton item={item} onError={setErr} />
-            </>
-          )}
-        </span>
-      </div>
-      {probe.state === 'gone' ? (
-        <p className="small muted att-note">Berkas ini sudah tidak tersedia.</p>
-      ) : probe.state === 'error' ? (
-        <p className="small err att-note" role="alert">
-          {KIND_LABEL[kind]} tidak bisa dimuat.{' '}
-          <button type="button" className="btn link" onClick={probe.retry}>
-            Coba lagi
-          </button>
-        </p>
-      ) : probe.state === 'loading' ? (
-        <p className="small muted att-note" role="status">
-          Memuat {KIND_LABEL[kind].toLowerCase()}…
-        </p>
-      ) : null}
-      {err ? (
-        <p className="small err att-err" role="alert">
-          {err}
-        </p>
-      ) : null}
-    </figure>
+          <span className="att-foot-text">
+            <span className="att-name att-name-doc clamp2">{item.name}</span>
+            {result && probe.state !== 'gone' ? (
+              <a className="att-saved" href="#/output">
+                <Icon d={I.check} size={13} /> Tersimpan di Hasil kerja
+              </a>
+            ) : (
+              <span className="att-meta num">
+                {KIND_LABEL[kind]} · {extLabel(item.name)} · {sizeText(item.bytes)}
+              </span>
+            )}
+          </span>
+          <span className="att-act">
+            {probe.state === 'gone' ? null : compact ? (
+              <DownloadButton item={item} compact onError={setErr} />
+            ) : result ? (
+              <>
+                {(isCsv || canOpen) && (
+                  <button type="button" className="btn primary" disabled={busy} onClick={isCsv ? () => setViewing(true) : open}>
+                    {busy ? 'Membuka…' : isCsv ? 'Buka tabel' : 'Buka dokumen'}
+                  </button>
+                )}
+                <DownloadButton item={item} look={isCsv || canOpen ? 'outline' : 'primary'} onError={setErr} />
+              </>
+            ) : (
+              <>
+                {canOpen && (
+                  <button type="button" className="btn soft" disabled={busy} onClick={open}>
+                    {busy ? 'Membuka…' : 'Buka'}
+                  </button>
+                )}
+                <DownloadButton item={item} onError={setErr} />
+              </>
+            )}
+          </span>
+        </div>
+        {probe.state === 'gone' ? (
+          <p className="small muted att-note">Berkas ini sudah tidak tersedia.</p>
+        ) : probe.state === 'error' ? (
+          <p className="small err att-note" role="alert">
+            {KIND_LABEL[kind]} tidak bisa dimuat.{' '}
+            <button type="button" className="btn link" onClick={probe.retry}>
+              Coba lagi
+            </button>
+          </p>
+        ) : probe.state === 'loading' ? (
+          <p className="small muted att-note" role="status">
+            Memuat {KIND_LABEL[kind].toLowerCase()}…
+          </p>
+        ) : null}
+        {err ? (
+          <p className="small err att-err" role="alert">
+            {err}
+          </p>
+        ) : null}
+      </figure>
+      {viewing && (
+        <Dialog title={item.name} wide onClose={() => setViewing(false)}>
+          <div className="dlg-body">
+            <Table item={item} full />
+          </div>
+        </Dialog>
+      )}
+    </>
   )
 }
 
@@ -605,7 +634,11 @@ function parseCsv(text: string, delim: string): string[][] {
   return rows.filter((r) => r.some((x) => x.trim() !== ''))
 }
 
-function Table({ item, compact }: { item: Attachment; compact?: boolean }) {
+// Reads the first READ bytes; a card shows 6 rows, `full` (the dialog) up to FULL_ROWS without the card's own header.
+const READ = 262_144
+const FULL_ROWS = 500
+
+function Table({ item, compact, full }: { item: Attachment; compact?: boolean; full?: boolean }) {
   const [rows, setRows] = useState<string[][] | null>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'error' | 'gone'>('loading')
   const [nonce, setNonce] = useState(0)
@@ -616,7 +649,7 @@ function Table({ item, compact }: { item: Attachment; compact?: boolean }) {
     let dead = false
     setState('loading')
     blobEntry(item.id, false).p
-      .then((blob) => blob.slice(0, 262_144).text())
+      .then((blob) => blob.slice(0, READ).text())
       .then((text) => {
         if (dead) return
         const head = text.split(/\r?\n/, 1)[0] ?? ''
@@ -633,12 +666,12 @@ function Table({ item, compact }: { item: Attachment; compact?: boolean }) {
   }, [item.id, item.name, compact, nonce])
 
   const preview = !compact && extOf(item.name) !== 'xlsx'
-  const shown = rows?.slice(0, 7) ?? []
-  const width = Math.min(8, Math.max(0, ...shown.map((r) => r.length)))
+  const shown = rows?.slice(0, (full ? FULL_ROWS : 6) + 1) ?? []
+  const width = Math.min(full ? 40 : 8, Math.max(0, ...shown.map((r) => r.length)))
   const total = rows?.length ?? 0
   return (
     <figure className={`att-card att-table-card${compact ? ' att-compact' : ''}`}>
-      <div className="att-doc">
+      <div className="att-doc" hidden={full}>
         <span className="att-ext" aria-hidden="true">
           {extLabel(item.name)}
         </span>
@@ -694,11 +727,13 @@ function Table({ item, compact }: { item: Attachment; compact?: boolean }) {
                   ))}
                 </tbody>
               </table>
-              {total > 7 && (
-                <p className="small muted att-table-note">
-                  Menampilkan 6 dari {total - 1} baris. Unduh untuk melihat semuanya.
-                </p>
-              )}
+              {full
+                ? (total > shown.length || item.bytes > READ) && <p className="small muted att-table-note">Hanya bagian awal yang ditampilkan. Unduh untuk melihat semuanya.</p>
+                : total > shown.length && (
+                    <p className="small muted att-table-note">
+                      Menampilkan 6 dari {total - 1} baris. Unduh untuk melihat semuanya.
+                    </p>
+                  )}
             </>
           )}
         </div>
@@ -717,7 +752,7 @@ export function AttachmentCard({ item, onOpenImage, compact }: { item: Attachmen
   return <Doc item={item} compact={compact} />
 }
 
-export function AttachmentList({ items, compact }: { items: Attachment[]; compact?: boolean }): ReactElement | null {
+export function AttachmentList({ items, compact, result }: { items: Attachment[]; compact?: boolean; result?: boolean }): ReactElement | null {
   const [open, setOpen] = useState<number | null>(null)
   if (!items.length) return null
   const images = items.filter((a) => attachmentKind(a) === 'image')
@@ -733,9 +768,9 @@ export function AttachmentList({ items, compact }: { items: Attachment[]; compac
           ))}
         </div>
       ) : null}
-      {rest.map((a) => (
-        <AttachmentCard key={a.id} item={a} compact={compact} />
-      ))}
+      {rest.map((a) =>
+        result && ['table', 'document'].includes(attachmentKind(a)) ? <Doc key={a.id} item={a} result /> : <AttachmentCard key={a.id} item={a} compact={compact} />,
+      )}
       {open !== null && images.length > 0 && <Lightbox items={images} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </div>
   )

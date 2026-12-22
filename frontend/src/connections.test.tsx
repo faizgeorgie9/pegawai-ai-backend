@@ -69,6 +69,29 @@ beforeEach(() => {
   h.connectStart.mockResolvedValue({ url: '#/aplikasi?connect=ok&app=instagram' })
 })
 
+// The live Hermes catalog started listing googledrive, and both cards disappeared: Pengetahuan's "Pilih dari Google
+// Drive" sent owners to a page without Google Drive.
+describe('Google Drive offered by us and by the Hermes catalog', () => {
+  const hermesDrive: AppsCatalog = {
+    categories: [{ id: 'docs', name: 'Dokumen & catatan' }],
+    apps: [{ id: 'googledrive', name: 'Google Drive', category: 'docs', category_name: 'Dokumen & catatan', description: '', status: 'not_connected', accounts: [], technical: false }],
+  }
+  const driveCards = async () => (await screen.findAllByRole('heading', { level: 3, name: 'Google Drive' })).map((el) => el.closest('li')?.dataset.app)
+
+  it('offers our own connection once', async () => {
+    h.appsCatalog.mockResolvedValue(hermesDrive)
+    render(<AppsPage />)
+    expect(await driveCards()).toEqual(['gdrive'])
+  })
+
+  it('offers the Hermes connector once while ours is not set up', async () => {
+    h.connections.mockResolvedValue([{ ...connection('gdrive', 'Google Drive'), status: 'not_configured' }])
+    h.appsCatalog.mockResolvedValue(hermesDrive)
+    render(<AppsPage />)
+    expect(await driveCards()).toEqual(['googledrive'])
+  })
+})
+
 describe('Aplikasi OAuth return', () => {
   it('shows the banner and clears the busy button when only the hash changes', async () => {
     history.replaceState(null, '', '#/aplikasi')

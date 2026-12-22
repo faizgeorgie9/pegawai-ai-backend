@@ -66,8 +66,22 @@ const LABELS: [RegExp, string][] = [
   [/^kanban/, 'Mengelola tugas'],
   [/^(drive|gdrive|gmail|notion|connection)/, 'Memakai aplikasi tersambung'],
 ]
+const bareName = (tool: string) => tool.replace(/^mcp__[a-z0-9]+__/i, '') // mcp__pegawai__kb_add_note → kb_add_note
+
+// One picture per family of steps for the folded line in chat; anything else is a generic "work" mark.
+const ICONS: [RegExp, string][] = [
+  [/^(kb_|knowledge|skills?_|tool_describe|memory)/, 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],
+  [/^gmail/, 'M3 6h18v12H3zM3 7l9 6 9-6'],
+  [/^(web|browser|navigate|session_search|tool_search)/, 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5'],
+  [/^(drive|gdrive|read_file|file_read|search_files|list_files|write_file|patch|edit_file|file_write)/, 'M6 3h8l4 4v14H6zM14 3v4h4'],
+  [/^(vision|image_gen)/, 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01'],
+  [/^(task_|todo|kanban|cron|schedule|delegat)/, 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'],
+]
+const WORK_ICON = 'M13 3 5 14h6l-1 7 8-11h-6z'
+export const toolIcon = (tool: string): string => ICONS.find(([re]) => re.test(bareName(tool)))?.[1] ?? WORK_ICON
+
 export const toolLabel = (tool: string): string => {
-  const t = tool.replace(/^mcp__[a-z0-9]+__/i, '') // mcp__pegawai__kb_add_note → kb_add_note
+  const t = bareName(tool)
   const hit = LABELS.find(([re]) => re.test(t))?.[1]
   if (hit) return hit
   const words = t.replace(/[_.-]+/g, ' ').trim()

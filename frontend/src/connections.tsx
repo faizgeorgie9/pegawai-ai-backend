@@ -196,10 +196,9 @@ const PLATFORMS: ConnProvider[] = ['instagram', 'canva', 'youtube', 'tiktok']
 const isPlatform = (id: ConnProvider) => PLATFORMS.includes(id)
 const IG_TYPE: Record<NonNullable<Connection['account_type']>, string> = { BUSINESS: 'Bisnis', CREATOR: 'Kreator', PERSONAL: 'Pribadi' }
 
-// One-card rule: an app that exists both as our own connection and as a Hermes connector gets ONE card. The Hermes connector
-// wins (it is always connectable); our connection stays reachable through its extra action (e.g. "Pilih dari Drive") when
-// it is connected too. Our connection alone is shown when the catalog has no matching connector. Add a line per known overlap
-// (our provider -> Hermes ids); the live catalog has no overlaps today.
+// One-card rule: an app that can be connected both through our own connection and through a Hermes connector is offered ONCE.
+// Our connection wins: Pengetahuan's file picker and the drive_*/gmail_* tools only work through it. The Hermes connector is
+// offered only while ours is not set up by the administrator. Add a line per known overlap (our provider -> Hermes ids).
 const OWN_AS_HERMES: Record<ConnProvider, string[]> = { gdrive: ['google_drive', 'googledrive'], gmail: ['gmail'], instagram: [], canva: [], youtube: [], tiktok: [] } // Canva is handled separately (slice R2): the old Hermes connector is switched off.
 
 // The CLI names accounts like canva_mcp_batty-rory: users only see a label that looks like an email address; admins see everything.
@@ -656,7 +655,6 @@ export function AppsPage() {
   function appCard(a: HermesApp, mode: 'row' | 'mini') {
     const on = a.status === 'connected'
     const accounts = shownAccounts(a.accounts, admin).join(', ')
-    const ownDrive = merged.get('gdrive') === a && ['connected', 'needs_scope'].includes(by.get('gdrive')?.status ?? '') // our Drive connection folded into this card
     return (
       <li key={a.id} className={`app-card lift ${mode === 'row' ? 'app-row' : 'app-mini'}`} data-app={a.id} data-s={on ? 'connected' : 'disconnected'}>
         <div className="app-card-head">
@@ -685,19 +683,14 @@ export function AppsPage() {
                 Batal
               </button>
             </span>
+          ) : on ? (
+            <button type="button" className="btn link danger-link" disabled={busy === a.id} onClick={() => setAsking(a.id)}>
+              Hapus sambungan
+            </button>
           ) : (
-            <>
-              {on ? (
-                <button type="button" className="btn link danger-link" disabled={busy === a.id} onClick={() => setAsking(a.id)}>
-                  Hapus sambungan
-                </button>
-              ) : (
-                <button type="button" className="btn soft" disabled={busy === a.id} onClick={() => setConnecting(a)}>
-                  Hubungkan
-                </button>
-              )}
-              {ownDrive && pickDrive}
-            </>
+            <button type="button" className="btn soft" disabled={busy === a.id} onClick={() => setConnecting(a)}>
+              Hubungkan
+            </button>
           )}
         </div>
       </li>
@@ -711,24 +704,18 @@ export function AppsPage() {
     .filter((a) => !(by.has('canva') && ['canva', 'canva_mcp'].includes(a.id)))
     .filter((a) => social === 'on' || !['canva', 'canva_mcp', 'instagram'].includes(a.id))
   const cats = (cat.data?.categories ?? []).filter((c) => admin || c.id !== 'dev')
-  const merged = new Map<ConnProvider, HermesApp>()
-  for (const id of Object.keys(OWN_AS_HERMES) as ConnProvider[]) {
-    const h = apps.find((a) => OWN_AS_HERMES[id].includes(a.id))
-    if (h) merged.set(id, h)
-  }
   const ownIds = OAUTH_IDS.filter((id) => !isPlatform(id) || social === 'on')
-  const oauthIds = ownIds.filter((id) => !isPlatform(id) && by.has(id) && !merged.has(id))
-  // One card per service: while our own connection for a provider exists, the Hermes catalog row with the same
-  // name is the same service seen twice (Gmail appeared as "Perlu disambungkan ulang" and "Belum diatur admin").
-  const ownRepresented = new Set((Object.keys(OWN_AS_HERMES) as ConnProvider[]).flatMap((id) => (by.has(id) ? OWN_AS_HERMES[id] : [])))
+  // Exactly one of the two cards is offered per service (see OWN_AS_HERMES): never both, never neither.
+  const ownUsable = (id: ConnProvider) => by.has(id) && by.get(id)?.status !== 'not_configured'
+  const oauthIds = ownIds.filter((id) => !isPlatform(id) && by.has(id) && (ownUsable(id) || !apps.some((a) => OWN_AS_HERMES[id].includes(a.id))))
+  const ownRepresented = new Set((Object.keys(OWN_AS_HERMES) as ConnProvider[]).flatMap((id) => (ownUsable(id) ? OWN_AS_HERMES[id] : [])))
   const linkedHermes = apps.filter((a) => a.status === 'connected')
   // "Tersambung" only counts apps that really work; every problem gets its own group below.
-  // A connection already represented by a connected Hermes card is not repeated as its own card.
   const connectedOauth: ConnProvider[] = []
   const problemOauth: ConnProvider[] = []
   for (const id of ownIds) {
     const c = by.get(id)
-    if (!c || merged.get(id)?.status === 'connected') continue
+    if (!c) continue
     if (c.status === 'connected') connectedOauth.push(id)
     else if (['needs_scope', 'reconnect', 'broken'].includes(c.status)) problemOauth.push(id)
   }

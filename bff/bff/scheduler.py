@@ -17,7 +17,7 @@ from . import bots, db, engine, groups, plan_schema, settings, tasks
 from .errors import ApiError
 
 TICK_SECONDS = 30
-IDLE_TICK_SECONDS = 360  # > Neon 5-min auto-suspend threshold when no schedules/tasks are pending
+IDLE_TICK_SECONDS = 3600  # longest sleep between ticks: tops up recurring tasks (HORIZON_DAYS ahead) and lets a serverless database suspend
 HORIZON_DAYS = 3  # recurring schedules get their tasks created this far ahead (each is a card in Antre: a short horizon keeps the board calm)
 MAX_SCHEDULES = 30
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -186,7 +186,7 @@ def _slot_key(t: datetime) -> str:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # migration 018 writes the same format
 
 
-async def materialize() -> bool:
+async def materialize() -> None:
     """Create the next HORIZON_DAYS of tasks of every active recurring schedule (no backfill of past times). A time is created
     once: the slot is part of the task's identity, so a cancelled or started-early one does not come back."""
     now = datetime.now(timezone.utc)
@@ -198,7 +198,6 @@ async def materialize() -> bool:
                         "on conflict (schedule_id, (source_ref->>'slot')) where source = 'recurring' do nothing",
                         s["user_id"], s["title"], s["prompt"], s["bot_id"], s["group_id"], t,
                         Jsonb({"schedule_id": str(s["id"]), "slot": _slot_key(t)}), s["id"])
-    return bool(scheds)
 
 
 async def run_task(t: dict) -> None:
@@ -274,31 +273,38 @@ async def run_task(t: dict) -> None:
     await tasks.finish(t, res["status"], res["reason"], result)
 
 
-async def tick() -> bool:
-    has_scheds = await materialize()
+async def tick() -> float:
+    """One round. Returns the seconds until the next one is needed: soon while work runs or waits for a busy employee, else at the
+    next scheduled time. New work inside that sleep sets tasks.WAKE."""
+    await materialize()
     await tasks.release_due()
     claimed = False
     while (t := await tasks.claim()):
         claimed = True
         TASKS[str(t["id"])] = asyncio.create_task(run_task(t))
-    if has_scheds or claimed or TASKS:
-        return True
-    pending = await db.q1("select exists(select 1 from tasks where status in ('scheduled', 'ready')) as busy")
-    return bool((pending or {}).get("busy"))
+    if claimed or TASKS:
+        return TICK_SECONDS
+    nxt = await db.q1("select coalesce(bool_or(status = 'ready'), false) as ready, min(scheduled_at) filter (where status = 'scheduled') as at "
+                      "from tasks where kind = 'task' and status in ('scheduled', 'ready')")
+    if nxt["ready"]:
+        return TICK_SECONDS
+    if nxt["at"] is None:
+        return IDLE_TICK_SECONDS
+    return min(max((nxt["at"] - datetime.now(timezone.utc)).total_seconds(), 1), IDLE_TICK_SECONDS)
 
 
 async def loop() -> None:
     while True:
         tasks.WAKE.clear()
-        busy = True
+        wait = TICK_SECONDS
         try:
-            busy = await tick()
+            wait = await tick()
         except asyncio.CancelledError:
             raise
         except Exception:
             pass  # a database hiccup must not end the scheduler; the next tick retries
         try:
-            await asyncio.wait_for(tasks.WAKE.wait(), TICK_SECONDS if busy else IDLE_TICK_SECONDS)
+            await asyncio.wait_for(tasks.WAKE.wait(), wait)
         except asyncio.TimeoutError:
             pass
 
