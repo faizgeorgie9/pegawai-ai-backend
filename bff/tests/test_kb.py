@@ -346,6 +346,34 @@ async def test_file_endpoint_sends_safe_headers(db):
 
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize("row, allowed", [
+    ({"template_code": "CS-01", "team": "Layanan Pelanggan"}, {"cs", "catalog", "general"}),
+    ({"template_code": "MKT-01", "team": "Pemasaran & Penjualan"}, {"cs", "catalog", "general", "marketing"}),
+    ({"template_code": "FIN-01", "team": "Keuangan"}, {"cs", "catalog", "general", "marketing", "finance"}),
+    ({"template_code": "HR-01", "team": "SDM & Rekrutmen"}, {"cs", "catalog", "general", "marketing", "hr"}),
+    ({"template_code": None, "team": "customer_support"}, {"cs", "catalog", "general"}),
+    (None, {"general"}),
+])
+async def test_an_employee_reads_the_documents_of_its_role(monkeypatch, row, allowed):
+    """Employees of other businesses (siti5, nadia3) could only read "general": their FAQ, product and promo files were invisible."""
+    async def q1(_sql, _bot):
+        return row
+
+    monkeypatch.setattr(kb.db, "q1", q1)
+    assert await kb.agent_categories("siti5") == allowed
+
+
+@pytest.mark.anyio
+async def test_a_package_employee_does_not_inherit_access_from_its_name(monkeypatch):
+    """The example's "bimo" may read finance; a video editor hired elsewhere under that name may not."""
+    async def q1(_sql, _bot):
+        return {"template_code": "CRE-04", "team": "Konten & Kreatif"}
+
+    monkeypatch.setattr(kb.db, "q1", q1)
+    assert "finance" not in await kb.agent_categories("bimo")
+
+
 @with_db
 async def test_finance_item_attached_to_a_marketing_agent_is_not_sent(db):
     """Attaching a file obeys the same category matrix as search: rian (marketing) must not receive a finance document."""

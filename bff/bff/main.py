@@ -1288,7 +1288,7 @@ async def kb_access_check(bot_id: str, item_id: str | None = None, category: str
         item_name = item.get("name", "")
     
     cat = cat or "general"
-    allowed = kb.can_agent_access_item(bot_id, cat, item_name)
+    allowed = kb.can_agent_access_item(bot_id, cat, item_name, await kb.agent_categories(bot_id))
     reason = (
         f"Agen '{bot_id}' diizinkan mengakses dokumen kategori '{cat}'."
         if allowed else
