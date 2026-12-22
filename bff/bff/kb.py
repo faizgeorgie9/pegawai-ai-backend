@@ -321,7 +321,7 @@ CS_PATTERNS = ("cs", "customer support", "sop cs", "faq", "pelayanan", "panduan 
 MARKETING_PATTERNS = ("marketing", "campaign", "copywriting", "social media", "promo", "konten")
 CATALOG_PATTERNS = ("katalog", "catalog", "produk", "product", "liunic", "denim", "size chart", "fitting")
 
-# Agent bot_id / role -> Allowed document categories
+# The Colorbox example's own employees, by bot id -> allowed document categories. Every other employee: agent_categories().
 AGENT_KB_PERMISSIONS: dict[str, set[str]] = {
     # CS Agents (Diana, Siti) can NEVER access finance
     "siti": {"cs", "catalog", "general"},
@@ -340,6 +340,27 @@ AGENT_KB_PERMISSIONS: dict[str, set[str]] = {
     "owner": {"finance", "cs", "marketing", "catalog", "general", "hr", "legal"},
     "default": {"general"},
 }
+# What a reply to a customer may be grounded on: never finance, hr, legal or marketing plans.
+CUSTOMER_CATEGORIES = {"cs", "catalog", "general"}
+_STAFF_CATEGORIES = CUSTOMER_CATEGORIES | {"marketing"}
+# Package role prefix (FIN-01) -> categories, following the packages' own allowed_kb/denied_kb: money only for Finance, people
+# only for HR, contracts for nobody, and customer service never reads internal marketing plans.
+_ROLE_CATEGORIES = {"CS": CUSTOMER_CATEGORIES, "FIN": _STAFF_CATEGORIES | {"finance"}, "HR": _STAFF_CATEGORIES | {"hr"}}
+_CS_TEAMS = {"customer_support", "cs", "layanan pelanggan"}
+
+
+async def agent_categories(bot_id: str | None) -> set[str]:
+    """The document categories an employee may read. The package role decides first: ids are only slugs of the display name, so
+    another business's "Bimo" must not inherit what the example's Bimo may read."""
+    if not bot_id:
+        return get_agent_allowed_categories(None)
+    bot = bot_id.lower().strip()
+    row = await db.q1("select template_code, team from bots where id = %s and deleted_at is null", bot)
+    if row and row.get("template_code"):
+        return _ROLE_CATEGORIES.get(row["template_code"].split("-")[0], _STAFF_CATEGORIES)
+    if not row or bot in AGENT_KB_PERMISSIONS:
+        return get_agent_allowed_categories(bot)
+    return CUSTOMER_CATEGORIES if (row.get("team") or "").lower() in _CS_TEAMS else _STAFF_CATEGORIES
 
 
 def detect_category(name: str, text: str = "") -> str:
@@ -363,8 +384,8 @@ def get_agent_allowed_categories(bot_id: str | None) -> set[str]:
     return AGENT_KB_PERMISSIONS.get(bot, {"general"})
 
 
-def can_agent_access_item(bot_id: str | None, item: dict | str, item_name: str = "") -> bool:
-    """Returns True if the agent is allowed to access the KB item, False otherwise."""
+def can_agent_access_item(bot_id: str | None, item: dict | str, item_name: str = "", allowed: set[str] | None = None) -> bool:
+    """Returns True if the agent is allowed to access the KB item, False otherwise. `allowed`: the result of agent_categories()."""
     if not bot_id:
         return True
     bot = bot_id.lower().strip()
@@ -385,14 +406,13 @@ def can_agent_access_item(bot_id: str | None, item: dict | str, item_name: str =
         if cat == "finance" or any(k in name_low for k in FINANCE_PATTERNS):
             return False
 
-    allowed = get_agent_allowed_categories(bot)
-    if cat not in allowed:
+    if cat not in (get_agent_allowed_categories(bot) if allowed is None else allowed):
         return False
     return True
 
 
-def assert_agent_access(bot_id: str | None, item: dict | str, item_name: str = "") -> None:
-    if not can_agent_access_item(bot_id, item, item_name):
+def assert_agent_access(bot_id: str | None, item: dict | str, item_name: str = "", allowed: set[str] | None = None) -> None:
+    if not can_agent_access_item(bot_id, item, item_name, allowed):
         cat = item.get("category") if isinstance(item, dict) else str(item)
         name = item.get("name") if isinstance(item, dict) else item_name
         raise ApiError(
@@ -576,7 +596,7 @@ async def get_file(user_id: str, item_id: str, bot_id: str | None = None) -> tup
     if not r:
         raise ApiError(404, "Berkas asli tidak tersimpan. Unggah ulang bila perlu.")
     if bot_id:
-        assert_agent_access(bot_id, r)
+        assert_agent_access(bot_id, r, allowed=await agent_categories(bot_id))
     return r["name"], r["mime"], bytes(r["data"])
 
 
@@ -586,7 +606,7 @@ async def get_text(user_id: str, item_id: str, bot_id: str | None = None) -> dic
     if not item:
         raise ApiError(404, "Item tidak ditemukan")
     if bot_id:
-        assert_agent_access(bot_id, item)
+        assert_agent_access(bot_id, item, allowed=await agent_categories(bot_id))
     rows = await db.q("select text from kb_chunks where item_id = %s order by pos", item["id"])
     text = (chr(10) * 2).join(r["text"] for r in rows)
     return {"text": text[:MAX_VIEW_CHARS], "truncated": len(text) > MAX_VIEW_CHARS, "category": item.get("category", "general")}
@@ -608,16 +628,14 @@ async def recover() -> None:
 # ---------- retrieval ----------
 
 
-async def search(user_id: str, text: str, limit: int = CONTEXT_CHUNKS, bot_id: str | None = None) -> list[dict]:
-    """Best matching chunks of the user's ready items for a message.
+async def search(user_id: str, text: str, limit: int = CONTEXT_CHUNKS, bot_id: str | None = None, only: set[str] | None = None) -> list[dict]:
+    """Best matching chunks of the user's ready items for a message, limited to the categories `only`, else to those of the agent.
     shortcut: keyword search (Postgres full-text), upgrade to pgvector embeddings when an embedding provider is chosen."""
     q = tsquery(text)
     if not q:
         return []
-    if bot_id:
-        allowed = list(get_agent_allowed_categories(bot_id))
-        if bot_id.lower() in ("siti", "diana") and "finance" in allowed:
-            allowed.remove("finance")
+    if only or bot_id:
+        allowed = list(only or await agent_categories(bot_id))
         return await db.q(
             "select i.id as item_id, i.name, i.source, i.category, c.pos, c.text, ts_rank(c.tsv, query) as rank "
             "from kb_chunks c join kb_items i on i.id = c.item_id, to_tsquery('simple', %s) query "
@@ -700,13 +718,17 @@ async def save_links(user_id: str, text: str) -> list[dict]:
     return list(await asyncio.gather(*(_save_link(user_id, u) for u in urls_in(text)[:MAX_URLS_PER_MESSAGE])))
 
 
-async def retrieve(user_id: str, text: str, attached_ids: list[str], saved: list[dict], bot_id: str | None = None) -> str | None:
-    """The instruction block for a run: first chunks of attached and just-saved items, then the best keyword matches, scoped to bot_id if provided."""
+async def retrieve(user_id: str, text: str, attached_ids: list[str], saved: list[dict], bot_id: str | None = None,
+                   only: set[str] | None = None) -> str | None:
+    """The instruction block for a run: first chunks of attached and just-saved items, then the best keyword matches, scoped to the
+    categories `only`, else to bot_id if provided."""
     first = await attached(user_id, list(attached_ids) + [s["id"] for s in saved if s["status"] == "ready"])
-    if bot_id:
-        first = [h for h in first if can_agent_access_item(bot_id, h.get("category", "general"), h.get("name", ""))]
+    if bot_id and only is None:
+        only = await agent_categories(bot_id)
+    if only is not None:
+        first = [h for h in first if can_agent_access_item(bot_id, h.get("category", "general"), h.get("name", ""), only)]
     seen = {(h["item_id"], h["pos"]) for h in first}
-    return block(saved, first + [h for h in await search(user_id, text, bot_id=bot_id) if (h["item_id"], h["pos"]) not in seen])
+    return block(saved, first + [h for h in await search(user_id, text, bot_id=bot_id, only=only) if (h["item_id"], h["pos"]) not in seen])
 
 
 def saved_note(saved: list[dict]) -> str:

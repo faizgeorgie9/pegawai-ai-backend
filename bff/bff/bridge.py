@@ -118,8 +118,8 @@ async def drive_read(file_id: str, ctx: Context = None) -> str:  # type: ignore[
         return _drive_error(e)
     
     bot = _bot_from_ctx(ctx)
-    if not kb.can_agent_access_item(bot, "finance" if any(k in name.lower() for k in kb.FINANCE_PATTERNS) else "general", name):
-        return f"Error 403: Forbidden - Agen CS ('{bot}') tidak diizinkan membaca berkas Finance/Keuangan ('{name}')."
+    if any(k in name.lower() for k in kb.FINANCE_PATTERNS) and "finance" not in await kb.agent_categories(bot):
+        return f"Error 403: Forbidden - Agen ('{bot}') tidak diizinkan membaca berkas Finance/Keuangan ('{name}')."
 
     if len(text) > DRIVE_MAX_CHARS:
         text = text[:DRIVE_MAX_CHARS] + f"\n[dipotong: hanya {DRIVE_MAX_CHARS} karakter pertama]"

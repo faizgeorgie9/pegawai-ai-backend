@@ -37,8 +37,7 @@ HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (Path(os.environ.get("LOCALA
 HERMES_BIN = os.environ.get("HERMES_BIN") or shutil.which("hermes") or "hermes"
 # Persona files for the five template bots (repo: bots/souls).
 SOULS_DIR = Path(os.environ.get("SOULS_DIR") or ROOT.parent.parent / "bots" / "souls")
-# The one workspace that owns the Colorbox demo material: the marketing bundle, the product catalog, the CS v2.1
-# data, the five builtin employees and the WhatsApp CS replies. Every other workspace starts clean (see tenancy.py).
+# The one workspace that owns the Colorbox demo material: the five builtin employees and the WhatsApp CS replies. Every other workspace starts clean (see tenancy.py).
 COLORBOX_TENANT = os.environ.get("COLORBOX_TENANT", "").strip() or "default"
 # Karyawan-AI employee packages (SOUL/AGENTS/USER/config.yaml/skills). Shipped with the release;
 # a deployment may point elsewhere with BFF_PACKAGES_DIR.

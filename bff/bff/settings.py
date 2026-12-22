@@ -8,7 +8,7 @@ import time
 
 from ruamel.yaml import YAML
 
-from . import db, hermes, knowledge, tenancy
+from . import db, hermes
 from .errors import ApiError
 
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
@@ -244,22 +244,6 @@ def _approval_mode(slug: str) -> str | None:
         return mode if isinstance(mode, str) else None
     except Exception:
         return None
-
-
-def knowledge_docs(tenant_id: str) -> list[dict]:
-    """The documents knowledge.py loads into Colorbox runs, with version and date (read only for now). Every other
-    workspace has no builtin material: it shows only its own documents (see Pengetahuan)."""
-    if not tenancy.is_colorbox(tenant_id):
-        return []
-    dates = [r.get("accessed_date") for r in knowledge.cs_register().values() if r.get("accessed_date")]
-    hub = knowledge.marketing_bundle()
-    return [
-        {"id": "colorbox-hub", "title": "Colorbox Hub", "workflow": "marketing", "version": None, "date": knowledge.HUB_ACCESSED,
-         "files": [{"name": f["id"], "title": f["title"]} for f in hub]},
-        {"id": "cs-v2.1", "title": "CS v2.1", "workflow": "cs", "version": f"{knowledge.INSTRUCTIONS_VERSION} (data {knowledge.knowledge_version()})",
-         "date": max(dates) if dates else None,
-         "files": [{"name": p.name, "title": p.name} for p in (knowledge.CS_INSTRUCTIONS, knowledge.CS_KNOWLEDGE, knowledge.CS_REGISTER)]},
-    ]
 
 
 async def export_history(user_id: str) -> dict:

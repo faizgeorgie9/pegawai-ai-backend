@@ -93,7 +93,7 @@ async def create(uid: str, bot_id: str, body: dict) -> dict:
     bot = await bots.get_bot(uid, bot_id)
     v = clean(body)
     if v["workflow"]:  # same team/workflow rule as the run endpoint (raises 400 on a mismatch)
-        knowledge.build_context(bot["team"], v["workflow"], None, [], False, tenant_id=uid)
+        knowledge.check_workflow(bot["team"], v["workflow"])
     await engine.check_quota(uid)  # fail now (402) instead of inside the background task
     sid, seq_id = f"web-{uuid.uuid4().hex[:12]}", str(uuid.uuid4())
     await db.ex("insert into chat_sessions (session_id, user_id, bot_id) values (%s, %s, %s)", sid, uid, bot_id)

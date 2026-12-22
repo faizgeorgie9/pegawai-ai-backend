@@ -1,7 +1,7 @@
 """Which workspace owns the Colorbox demo material.
 
-One business (the Colorbox example, tenant `config.COLORBOX_TENANT`) ships with a marketing knowledge bundle, a
-product catalog, the CS v2.1 simulator data, five builtin employees and the WhatsApp CS replies. Every other
+One business (the Colorbox example, tenant `config.COLORBOX_TENANT`) ships with five builtin employees and the
+WhatsApp CS replies. Every other
 workspace is its own business: it starts clean and is grounded only on its own Profil Bisnis and knowledge base.
 Keeping the rule here means no caller has to spell the tenant id.
 """

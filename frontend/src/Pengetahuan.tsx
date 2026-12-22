@@ -255,46 +255,11 @@ export function MySources() {
               </li>
             ))}
           </ul>
-          {admin && <BuiltinDocs />}
         </div>
         {viewing && <KbPreview item={viewing} onClose={() => setViewing(null)} />}
         {picker && <SourcePicker provider={picker} onClose={() => setPicker(null)} onDone={() => setN((x) => x + 1)} />}
       </div>
     </>
-  )
-}
-
-// Built-in documents of the Colorbox example workflows: admin mode only. Another workspace has no builtin material,
-// so the section (and its heading) is not shown at all — only its own documents are listed above.
-function BuiltinDocs() {
-  const fn = useCallback(() => api.knowledge(), [])
-  const k = useLoad(fn)
-  const docs = k.data?.docs ?? []
-  if (k.state === 'loading') return null
-  if (k.state === 'ok' && docs.length === 0) return null
-  return (
-    <div className="set-sec">
-      <h2>Materi bawaan</h2>
-      <p className="quiet">Sudah tersedia untuk tugas membuat konten dan melayani pelanggan.</p>
-      {k.state === 'error' && <ErrorLine text={k.error} onRetry={k.retry} />}
-      {k.state === 'ok' &&
-        docs.map((d) => (
-          <div key={d.id} className="set-doc">
-            <div className="set-doc-head">
-              <b>{d.title}</b>
-              <span className="pill">{d.workflow === 'cs' ? 'CS' : 'Marketing'}</span>
-            </div>
-            <p className="quiet small">
-              {d.version ? `Versi ${d.version}` : 'Tanpa nomor versi'} · {d.date ? `data per ${d.date}` : 'tanggal tidak diketahui'}
-            </p>
-            <ul className="set-files">
-              {d.files.map((f) => (
-                <li key={f.name}>{f.title}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-    </div>
   )
 }
 

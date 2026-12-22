@@ -13,10 +13,10 @@ from urllib.parse import quote
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, catalog, config, connections, costs, db, engine, evaluations, group_sync, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, product_images, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, config, connections, costs, db, engine, evaluations, group_sync, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -46,7 +46,6 @@ async def lifespan(app: FastAPI):
     bridge.ensure_key()
     await asyncio.to_thread(bridge.ensure_registered)
     await db.open_pool()
-    await catalog.sync()
     hermes.start_client()
     await engine.recover()
     await groups.recover()
@@ -949,28 +948,6 @@ async def create_run(bot_id: str, request: Request):
     return {"run": engine.run_view(run), "session_id": sid, "kb": saved}
 
 
-@api.get("/products/search")
-async def products_search(q: str | None = None, category: str | None = None, max_price: int | None = None,
-                          color: str | None = None, size: str | None = None, limit: int = 5):
-    """Catalog search: Postgres text search on q plus structured filters. At least one of them is required."""
-    tenancy.require_colorbox(current_user())  # the product catalog is Colorbox's own material
-    if not any((q and q.strip(), category, max_price is not None, color, size)):
-        raise ApiError(400, "Isi q atau salah satu filter (category, max_price, color, size)")
-    if any(v is not None and len(v) > 200 for v in (q, category, color, size)):
-        raise ApiError(400, "Parameter pencarian terlalu panjang")
-    rows = await catalog.search_products(q, category, max_price, color, size, limit)
-    return {"data": rows, "count": len(rows)}
-
-
-@public.get("/product-images/{name}")
-async def product_image(name: str):
-    """Bundled product photos. Only plain *.jpg names that exist in the assets folder are served (no path traversal)."""
-    p = product_images.safe_image_path(name)
-    if not p:
-        raise ApiError(404, "Foto produk tidak ditemukan")
-    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
-
-
 @api.get("/runs")
 async def list_runs(status: str = "recent", limit: int = 30, bot: str | None = None):
     limit = max(1, min(limit, 100))
@@ -1242,7 +1219,7 @@ async def patch_settings(request: Request):
 
 @api.get("/settings/knowledge")
 async def settings_knowledge():
-    return {"retention_days": settings.RETENTION_DAYS, "docs": settings.knowledge_docs(current_user())}
+    return {"retention_days": settings.RETENTION_DAYS}
 
 
 # ---------- knowledge base (the user's own files and links) ----------
@@ -1311,7 +1288,7 @@ async def kb_access_check(bot_id: str, item_id: str | None = None, category: str
         item_name = item.get("name", "")
     
     cat = cat or "general"
-    allowed = kb.can_agent_access_item(bot_id, cat, item_name)
+    allowed = kb.can_agent_access_item(bot_id, cat, item_name, await kb.agent_categories(bot_id))
     reason = (
         f"Agen '{bot_id}' diizinkan mengakses dokumen kategori '{cat}'."
         if allowed else
