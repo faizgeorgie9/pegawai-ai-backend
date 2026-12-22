@@ -137,8 +137,8 @@ function General({ admin }: { admin?: boolean }) {
           <option value="id">Bahasa Indonesia</option>
         </select>
       </Row>
-      <Row title="Zona waktu" hint="Dipakai untuk jadwal.">
-        <select value={settings.timezone} aria-label="Zona waktu" onChange={(e) => void save({ timezone: e.target.value })}>
+      <Row title="Zona waktu" hint={admin ? 'Dipakai untuk jadwal.' : 'Dipakai untuk jadwal. Diatur oleh pemilik atau admin usaha.'}>
+        <select value={settings.timezone} disabled={!admin} aria-label="Zona waktu" onChange={(e) => void save({ timezone: e.target.value })}>
           {ZONES.map(([v, l]) => (
             <option key={v} value={v}>
               {l}
@@ -182,6 +182,7 @@ function Notifications() {
   return (
     <div className="set-sec">
       <h2 className="set-h">Notifikasi</h2>
+      <p className="quiet small">Pilihan ini hanya untuk akun Anda.</p>
       <Row title="Notifikasi di peramban" hint={browserHint}>
         {perm === 'default' && (
           <button className="btn outline" onClick={() => void Notification.requestPermission().then(setPerm)}>

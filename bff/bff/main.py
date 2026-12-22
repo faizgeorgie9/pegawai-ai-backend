@@ -377,7 +377,7 @@ async def bootstrap():
 
     me_data, settings_data, bots_data, groups_data, runs_data, actions_data, handover_data = await asyncio.gather(
         me(),
-        settings.get(uid),
+        settings.get(uid, current_actor()),
         bots.list_bots(uid),
         groups.list_groups(uid, current_actor(), is_admin()),
         list_runs(status="active", limit=30),
@@ -1209,12 +1209,12 @@ async def ai_accounts_delete(provider: str):
 
 @api.get("/settings")
 async def get_settings():
-    return await settings.get(current_user())
+    return await settings.get(current_user(), current_actor())
 
 
 @api.patch("/settings")
 async def patch_settings(request: Request):
-    return await settings.patch(current_user(), await body_of(request))
+    return await settings.patch(current_user(), await body_of(request), current_actor(), is_admin())
 
 
 @api.get("/settings/knowledge")

@@ -276,7 +276,7 @@ async def test_bootstrap_returns_consolidated_shell_payload(monkeypatch, signed_
     async def mock_me():
         return {"user": {"id": "default"}, "plan": {"id": "pro", "name": "Pro"}, "limits": {}, "seats": {}, "usage": {}}
 
-    async def mock_settings(_uid):
+    async def mock_settings(_uid, _actor):
         return {"company_name": "Colorbox", "language": "id", "timezone": "Asia/Jakarta", "notify": {"done": True, "failed": True, "input": True}}
 
     async def mock_bots(_uid):
@@ -350,7 +350,7 @@ async def test_bootstrap_must_change_password_and_handover_fallback(monkeypatch)
     async def mock_me():
         return {}
 
-    async def mock_settings(_uid):
+    async def mock_settings(_uid, _actor):
         return {}
 
     async def mock_bots(_uid):

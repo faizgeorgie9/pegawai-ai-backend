@@ -84,11 +84,13 @@ def clean_settings(body: dict) -> dict:
     return out
 
 
-async def get(user_id: str) -> dict:
-    row = await db.q1("select data from settings where user_id = %s", user_id)
-    data = (row or {}).get("data") or {}
+async def get(user_id: str, actor: str | None = None) -> dict:
+    """The business settings of tenant `user_id`, with the notification choices of the signed-in person `actor`."""
+    actor = actor or user_id
+    rows = {r["user_id"]: r["data"] or {} for r in await db.q("select user_id, data from settings where user_id = any(%s)", [user_id, actor])}
+    data = rows.get(user_id, {})
     out = {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS},
-           "notify": {**DEFAULTS["notify"], **(data.get("notify") or {})}}
+           "notify": {**DEFAULTS["notify"], **(rows.get(actor, {}).get("notify") or {})}}
     if "company_name" not in data:
         # No stored name yet: the business is whoever signed up (its workspace / account name), never "Colorbox"
         # for a business that is not Colorbox. The first save stores it like any other setting.
@@ -100,13 +102,20 @@ async def get(user_id: str) -> dict:
     return out
 
 
-async def patch(user_id: str, body: dict) -> dict:
+async def patch(user_id: str, body: dict, actor: str, admin: bool) -> dict:
+    """Notification choices belong to the person who sets them; everything else belongs to the business (owner and admins)."""
     ch = clean_settings(body)
+    if set(ch) - {"notify"} and not admin:
+        raise ApiError(403, "Hanya pemilik atau admin usaha yang dapat mengubah pengaturan ini.")
+    saves = []
     if "notify" in ch:
-        ch["notify"] = {**(await get(user_id))["notify"], **ch["notify"]}
-    await db.ex("insert into settings (user_id, data) values (%s, %s) on conflict (user_id) do update "
-                "set data = settings.data || excluded.data, updated_at = now()", user_id, json.dumps(ch))
-    return await get(user_id)
+        saves.append((actor, {"notify": {**(await get(user_id, actor))["notify"], **ch.pop("notify")}}))
+    if ch:
+        saves.append((user_id, ch))
+    for who, data in saves:
+        await db.ex("insert into settings (user_id, data) values (%s, %s) on conflict (user_id) do update "
+                    "set data = settings.data || excluded.data, updated_at = now()", who, json.dumps(data))
+    return await get(user_id, actor)
 
 
 async def run_params(bot_id: str) -> dict:
