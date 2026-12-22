@@ -818,30 +818,53 @@ def _passthrough(r) -> JSONResponse:
 
 
 @api.get("/bots/{bot_id}/sessions")
-async def bot_sessions(bot_id: str):
+async def bot_sessions(bot_id: str, limit: int = 200, offset: int = 0, sid: Optional[str] = None):
+    """Conversations, newest first. `next` is the offset of the following page (null at the end). `sid`: the conversation on
+    screen, added when it is older than this page. Hermes pages before we drop what this person may not see (other people's
+    and group sessions), so a thin page is topped up from the next ones."""
     await bots.get_bot(current_user(), bot_id)
-    r = await hermes.call(bot_id, "GET", "/api/sessions?limit=200")
-    if r.status_code != 200:
-        raise ApiError(502, "Gagal mengambil riwayat chat")
-    data = r.json().get("data", [])
-    if is_admin():  # only the owner's browsing claims not-yet-registered Hermes sessions for the workspace
-        await bots.adopt_bot_sessions(current_user(), bot_id, data)
-    if is_admin():  # the owner reads the whole workspace's history
-        owned = {r["session_id"] for r in await db.q(
-            "select session_id from chat_sessions where user_id = %s and bot_id = %s", current_user(), bot_id)}
-    else:  # each person sees their own conversations
-        owned = {r["session_id"] for r in await db.q(
-            "select session_id from chat_sessions where user_id = %s and bot_id = %s and created_by = %s",
-            current_user(), bot_id, current_actor())}
-    rows = [s for s in data if s.get("id") in owned and not str(s.get("id") or "").startswith("grup-")]
-    rows.sort(key=lambda s: s.get("last_active") or s.get("started_at") or 0, reverse=True)
-    return {"object": "list", "data": rows}
+    limit, at = min(max(limit, 1), 200), max(offset, 0)
+    rows: dict[str, dict] = {}
+
+    async def keep(data: list[dict]) -> None:
+        if is_admin():  # only the owner's browsing claims not-yet-registered Hermes sessions for the workspace
+            await bots.adopt_bot_sessions(current_user(), bot_id, data)
+        ids = [s["id"] for s in data if isinstance(s.get("id"), str) and not s["id"].startswith("grup-")]
+        if not ids:
+            return
+        if is_admin():  # the owner reads the whole workspace's history
+            found = await db.q("select session_id from chat_sessions where user_id = %s and bot_id = %s and session_id = any(%s)",
+                               current_user(), bot_id, ids)
+        else:  # each person sees their own conversations
+            found = await db.q("select session_id from chat_sessions where user_id = %s and bot_id = %s and created_by = %s "
+                               "and session_id = any(%s)", current_user(), bot_id, current_actor(), ids)
+        owned = {r["session_id"] for r in found} & set(ids)
+        rows.update({s["id"]: s for s in data if s.get("id") in owned})
+
+    for _ in range(10):  # a bound, not a target: `next` lets the reader go on
+        r = await hermes.call(bot_id, "GET", f"/api/sessions?limit={limit}&offset={at}")
+        if r.status_code != 200:
+            raise ApiError(502, "Gagal mengambil riwayat chat")
+        page = r.json()
+        await keep(page.get("data", []))
+        at = at + limit if page.get("has_more") else None
+        if at is None or len(rows) * 2 >= limit:
+            break
+    if sid and sid not in rows and at is not None:
+        r = await hermes.call(bot_id, "GET", f"/api/sessions/{quote(sid, safe='')}")
+        if r.status_code == 200 and isinstance(r.json().get("session"), dict):
+            await keep([r.json()["session"]])
+    data = sorted(rows.values(), key=lambda s: s.get("last_active") or s.get("started_at") or 0, reverse=True)
+    return {"object": "list", "data": data, "next": at}
 
 
 @api.get("/bots/{bot_id}/sessions/{sid}/messages")
-async def session_messages(bot_id: str, sid: str):
+async def session_messages(bot_id: str, sid: str, limit: int = 60, before: Optional[str] = None):
+    """The newest stored rows, or the ones before cursor `before` (`pagination.next_cursor` of the previous answer). Tool results
+    are cut short: the chat only shows which tool ran."""
     await _owned_session(bot_id, sid)
-    return _passthrough(await hermes.call(bot_id, "GET", f"/api/sessions/{sid}/messages"))
+    path = f"/api/sessions/{sid}/messages?order=latest&limit={min(max(limit, 1), 500)}&tool_preview_chars=200"
+    return _passthrough(await hermes.call(bot_id, "GET", path + (f"&before_cursor={quote(before, safe='')}" if before else "")))
 
 
 @api.patch("/bots/{bot_id}/sessions/{sid}")

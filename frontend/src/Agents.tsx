@@ -244,7 +244,7 @@ export function AgentDetail({ id }: { id: string }) {
   const extraFn = useCallback(
     () =>
       Promise.all([
-        api.sessions(id),
+        api.sessions(id).then((r) => r.items),
         api.runs('recent', 8, id),
         api.usageBots('month'),
         api.usageBots('all'),

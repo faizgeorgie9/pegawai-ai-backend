@@ -113,8 +113,8 @@ def tg_env(tmp_path, monkeypatch):
         if "select id, user_id from bots where deleted_at is null" in s:
             return [{"id": b["id"], "user_id": b["user_id"]} for b in state["bots"].values()]
         if "select session_id from chat_sessions where user_id = %s and bot_id = %s" in s:
-            uid, bid = params
-            return [{"session_id": sid} for sid, v in state["chat_sessions"].items() if v["user_id"] == uid and v["bot_id"] == bid]
+            uid, bid, ids = params
+            return [{"session_id": sid} for sid, v in state["chat_sessions"].items() if v["user_id"] == uid and v["bot_id"] == bid and sid in ids]
         if "from telegram_pairings p" in s and "status = 'pending'" in s:
             now = datetime.now(timezone.utc)
             out = []
@@ -193,9 +193,10 @@ def tg_env(tmp_path, monkeypatch):
             if r and r["user_id"] == uid:
                 state["bot_channels"].pop((bid, "telegram"), None)
         elif "insert into chat_sessions" in s:
-            sid, uid, bid, created_by = params
-            state["chat_sessions"].setdefault(sid, {"session_id": sid, "user_id": uid, "bot_id": bid,
-                                                    "created_by": created_by})
+            sids, uid, bid, created_by = params
+            for sid in sids:
+                state["chat_sessions"].setdefault(sid, {"session_id": sid, "user_id": uid, "bot_id": bid,
+                                                        "created_by": created_by})
         return None
 
     monkeypatch.setattr(db, "q1", fake_q1)

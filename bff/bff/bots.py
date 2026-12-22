@@ -511,17 +511,11 @@ async def adopt_bot_sessions(user_id: str, bot_id: str, session_rows: list[dict]
     """Ensure Hermes sessions belonging to web chat (`api_server`) or this bot's Telegram adapter (`telegram`)
     are recorded in `chat_sessions` for `user_id` so they appear in web Riwayat. Group sessions stay excluded.
     `created_by` is the person who started the conversation (the workspace owner when unknown)."""
-    adopted: list[str] = []
-    for s in session_rows:
-        sid = s.get("id") if isinstance(s, dict) else None
-        src = s.get("source") if isinstance(s, dict) else None
-        if isinstance(sid, str) and sid and src in _ADOPT_SOURCES and not sid.startswith("grup-"):
-            await db.ex(
-                "insert into chat_sessions (session_id, user_id, bot_id, created_by) values (%s, %s, %s, %s) "
-                "on conflict do nothing",
-                sid, user_id, bot_id, created_by or user_id,
-            )
-            adopted.append(sid)
+    adopted = [s["id"] for s in session_rows if isinstance(s, dict) and isinstance(s.get("id"), str) and s["id"]
+               and s.get("source") in _ADOPT_SOURCES and not s["id"].startswith("grup-")]
+    if adopted:  # one statement: this runs on every opening of the history, and a round trip per conversation took seconds
+        await db.ex("insert into chat_sessions (session_id, user_id, bot_id, created_by) "
+                    "select unnest(%s::text[]), %s, %s, %s on conflict do nothing", adopted, user_id, bot_id, created_by or user_id)
     return adopted
 
 

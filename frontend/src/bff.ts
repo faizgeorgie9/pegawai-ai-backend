@@ -1694,7 +1694,7 @@ const toActivity = (r: Raw): ActivityRow => {
 }
 
 // Folds stored Hermes rows into chat turns: every assistant/tool row after a user row belongs to one assistant turn.
-function foldMessages(rows: Raw[]): ChatMessage[] {
+export function foldMessages(rows: Raw[]): ChatMessage[] {
   const out: ChatMessage[] = []
   let turn: ChatMessage | null = null
   for (const m of rows) {
@@ -1906,12 +1906,17 @@ export const api = {
     }
   },
   deleteBot: (id: string) => call<void>('DELETE', `/bots/${enc(id)}`),
-  sessions: async (botId: string, signal?: AbortSignal) =>
-    list(await call('GET', `/bots/${enc(botId)}/sessions`, undefined, signal))
-      .map(toSession)
-      .sort((a, b) => b.lastActive - a.lastActive),
-  messages: async (botId: string, sid: string, signal?: AbortSignal) =>
-    foldMessages(list(await call('GET', `/bots/${enc(botId)}/sessions/${enc(sid)}/messages`, undefined, signal))),
+  // `next`: offset of the following page, null at the end. `sid` keeps the open conversation in the first page.
+  sessions: async (botId: string, p: { limit?: number; offset?: number; sid?: string } = {}, signal?: AbortSignal) => {
+    const r = await call<Raw>('GET', `/bots/${enc(botId)}/sessions${q(p)}`, undefined, signal)
+    return { items: list(r).map(toSession).sort((a, b) => b.lastActive - a.lastActive), next: typeof r?.next === 'number' ? r.next : null }
+  },
+  // Stored rows, oldest first; `foldMessages` turns them into turns. Rows, not turns, because a page may start halfway a turn.
+  messages: async (botId: string, sid: string, before?: string) => {
+    const r = await call<Raw>('GET', `/bots/${enc(botId)}/sessions/${enc(sid)}/messages${q({ before })}`)
+    const p = r?.pagination as Raw | undefined
+    return { rows: list(r), next: p?.has_more ? asStr(p.next_cursor) : '' }
+  },
   renameSession: (botId: string, sid: string, title: string) => call<void>('PATCH', `/bots/${enc(botId)}/sessions/${enc(sid)}`, { title }),
   deleteSession: (botId: string, sid: string) => call<void>('DELETE', `/bots/${enc(botId)}/sessions/${enc(sid)}`),
   memory: async (botId: string, signal?: AbortSignal) => toMemory(await call<Raw>('GET', `/bots/${enc(botId)}/memory`, undefined, signal)),

@@ -29,9 +29,19 @@ const isLead = (b: Bot) => /project manager/i.test(b.role)
 
 const titleOf = (s: Session) => s.title || s.preview.replace(/\.{3}$/, '') || 'Obrolan tanpa judul'
 
-// The session list of the open bot: both the rail and the chat use it.
-function useSessions(botId?: string) {
+const PAGE = 30
+const merge = (fresh: Session[], old: Session[]) => {
+  const have = new Set(fresh.map((s) => s.id))
+  return [...fresh, ...old.filter((s) => !have.has(s.id))].sort((a, b) => b.lastActive - a.lastActive)
+}
+
+// The session list of the open bot: both the rail and the chat use it. The newest page first; "Muat lebih banyak" adds older ones.
+function useSessions(botId?: string, sid?: string) {
   const [sessions, setSessions] = useState<Session[]>([])
+  const [next, setNext] = useState<number | null>(null)
+  const paged = useRef(false) // older pages are on screen: a refresh of the first page must not move `next` back
+  const sidNow = useRef(sid)
+  sidNow.current = sid
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [error, setError] = useState('')
   const ctl = useRef<AbortController | null>(null)
@@ -40,9 +50,13 @@ function useSessions(botId?: string) {
       if (!botId) return
       ctl.current?.abort()
       const c = (ctl.current = new AbortController())
-      api.sessions(botId, c.signal).then(
-        (l) => {
-          setSessions(l)
+      api.sessions(botId, { limit: PAGE, sid: sidNow.current }, c.signal).then(
+        (r) => {
+          if (paged.current) setSessions((cur) => merge(r.items, cur))
+          else {
+            setSessions(r.items)
+            setNext(r.next)
+          }
           setState('ok')
         },
         (e) => {
@@ -56,13 +70,25 @@ function useSessions(botId?: string) {
     },
     [botId],
   )
+  const bot = useRef(botId)
+  const loadMore = useCallback(async () => {
+    if (!botId || next === null) return
+    const r = await api.sessions(botId, { limit: PAGE, offset: next })
+    if (bot.current !== botId) return
+    paged.current = true
+    setSessions((cur) => merge(cur, r.items))
+    setNext(r.next)
+  }, [botId, next])
   useEffect(() => {
+    bot.current = botId
+    paged.current = false
     setSessions([])
+    setNext(null)
     setState('loading')
     refresh()
     return () => ctl.current?.abort()
-  }, [refresh])
-  return { sessions, state, error, refresh, setSessions }
+  }, [refresh, botId])
+  return { sessions, state, error, refresh, setSessions, more: next !== null, loadMore }
 }
 type Hist = ReturnType<typeof useSessions>
 
@@ -99,7 +125,7 @@ function Intro({ title, text, children }: { title: string; text: string; childre
 export function ChatLayout({ botId, sid }: { botId?: string; sid?: string }) {
   const { bots, loadState, error, reload, setDialog } = useData()
   const canCreate = useIsAdmin()
-  const hist = useSessions(botId)
+  const hist = useSessions(botId, sid)
   const bot = bots.find((b) => b.id === botId)
   const [open, setOpen] = useState(false)
   const [whoOpen, setWhoOpen] = useState(false)
@@ -387,7 +413,14 @@ export function GroupLayout({ groupId }: { groupId?: string }) {
 function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
   const { sessions, state, error, refresh, setSessions } = hist
   const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
 
+  async function more() {
+    setBusy(true)
+    setProblem('')
+    await hist.loadMore().catch((e) => setProblem(errText(e)))
+    setBusy(false)
+  }
   async function rename(s: Session, title: string) {
     const t = title.trim()
     if (!t || t === s.title) return
@@ -415,7 +448,7 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
       <div className="sec-head">
         <h3>
           Riwayat
-          {sessions.length > 0 && <span className="pill neutral count-pill num">{sessions.length}</span>}
+          {sessions.length > 0 && !hist.more && <span className="pill neutral count-pill num">{sessions.length}</span>}
         </h3>
         <button className="btn soft sm" title="Mulai percakapan baru, riwayat lama tetap ada" onClick={() => go(botPath(bot.id))}>
           <Icon d={PLUS} />
@@ -442,6 +475,13 @@ function History({ bot, hist, sid }: { bot: Bot; hist: Hist; sid?: string }) {
         {sessions.map((s) => (
           <SessionRow key={s.id} botId={bot.id} botName={bot.name} s={s} current={s.id === sid} onRename={(t) => void rename(s, t)} onDelete={() => void remove(s)} />
         ))}
+        {hist.more && (
+          <li className="sess-more">
+            <button type="button" className="btn soft sm" disabled={busy} onClick={() => void more()}>
+              {busy ? 'Memuat…' : 'Muat lebih banyak'}
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   )
