@@ -10,15 +10,12 @@ _CUR = Path(__file__).resolve().parent
 
 def _find_knowledge_subdir(subdir: str) -> Path | None:
     for base in [
-        _CUR / "colorbox" / "colorbox-knowledge",
-        _CUR / "backend" / "colorbox" / "colorbox-knowledge",
-        _CUR.parent / "colorbox-knowledge",
-        _CUR.parent / "colorbox" / "colorbox-knowledge",
-        _CUR.parent / "backend" / "colorbox" / "colorbox-knowledge",
-        _CUR.parent.parent / "colorbox" / "colorbox-knowledge",
-        _CUR.parent.parent / "backend" / "colorbox" / "colorbox-knowledge",
-        Path("colorbox/colorbox-knowledge").resolve(),
-        Path("backend/colorbox/colorbox-knowledge").resolve(),
+        _CUR / "marketing" / "design-system",
+        _CUR / "backend" / "marketing" / "design-system",
+        _CUR.parent / "marketing" / "design-system",
+        _CUR / "bff" / "knowledge" / "marketing",
+        Path("marketing/design-system").resolve(),
+        Path("backend/marketing/design-system").resolve(),
     ]:
         cand = base / subdir
         if cand.exists():

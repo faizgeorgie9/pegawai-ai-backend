@@ -51,29 +51,30 @@ def _resolve_dir(candidates: List[Path]) -> Path:
     return candidates[0]
 
 COLORBOX_DIR = _resolve_dir([
-    ROOT_DIR / "colorbox" / "colorbox-knowledge",
-    ROOT_DIR.parent / "colorbox" / "colorbox-knowledge",
-    ROOT_DIR / "bff" / "knowledge" / "colorbox",
+    ROOT_DIR / "marketing" / "design-system",
+    ROOT_DIR / "bff" / "knowledge" / "marketing",
 ])
 CS_DIR = _resolve_dir([
     ROOT_DIR / "bff" / "knowledge" / "cs-v2.1",
     ROOT_DIR.parent / "bff" / "knowledge" / "cs-v2.1",
-    ROOT_DIR / "colorbox" / "colorbox-knowledge",
 ])
 CATALOG_FILE = COLORBOX_DIR / "product-catalog.md"
 SIZE_GUIDE_FILE = COLORBOX_DIR / "product-size-reference.md"
-IMAGES_DIR = COLORBOX_DIR / "images"
+IMAGES_DIR = _resolve_dir([
+    ROOT_DIR / "marketing" / "design-system" / "background",
+    COLORBOX_DIR / "images",
+])
 GALLERY_FILE = COLORBOX_DIR / "product-images-gallery.md"
 MARKETING_OUTPUT_DIR = _resolve_dir([
-    ROOT_DIR / "colorbox" / "marketing" / "output",
-    ROOT_DIR.parent / "colorbox" / "marketing" / "output",
+    ROOT_DIR / "marketing" / "output",
+    ROOT_DIR.parent / "marketing" / "output",
 ])
 
 INSTRUCTIONS_VERSION = "cs-2.1"
-CS_INSTRUCTIONS = CS_DIR / "COLORBOX_CS_Instructions_v2_1.md"
-CS_KNOWLEDGE = CS_DIR / "COLORBOX_CS_Knowledge_v2.json"
-CS_REGISTER = CS_DIR / "COLORBOX_CS_Source_Register_v1.csv"
-CS_FIXTURES = CS_DIR / "COLORBOX_CS_Dummy_Scenarios_v2.json"
+CS_INSTRUCTIONS = CS_DIR / "CS_Instructions_v2_1.md"
+CS_KNOWLEDGE = CS_DIR / "CS_Knowledge_v2.json"
+CS_REGISTER = CS_DIR / "CS_Source_Register_v1.csv"
+CS_FIXTURES = CS_DIR / "CS_Dummy_Scenarios_v2.json"
 
 MODEL_ID = "deepseek-v4.1-flash"
 PROVIDER_ID = "opencode-zen"
@@ -89,7 +90,7 @@ EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
 TIMEZONES = ("Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura")
 RETENTION_DAYS = 90
 DEFAULT_SETTINGS = {
-    "company_name": "Colorbox",
+    "company_name": "Pegawai AI",
     "language": "id",
     "timezone": "Asia/Jakarta",
     "notify": {"done": True, "failed": True, "input": True},
@@ -99,25 +100,18 @@ _PROVIDER_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 RUN_FIELDS = ("model", "provider", "reasoning_effort")
 DENY_TOOLS = sorted(["terminal", "file", "code_execution", "browser", "computer_use", "cronjob", "delegation"])
 HUB_ACCESSED = "2026-11-09"
-CATALOG_SOURCE = "SRC-02"
+CATALOG_SOURCE = "Katalog Produk"
 SIM_CLASS = "Dummy / Simulated Data"
 ACTIVE_STATUSES = ("queued", "running")
 COLORS = {"amber", "teal", "indigo", "sky", "rose", "green", "red", "slate", "plain"}
 
 MARKETING_FILES = {
-    "brand-profile.md": ["SRC-01"],
-    "brand-guidelines.md": ["SRC-01", "SRC-07"],
-    "content-pillars.md": ["SRC-06", "SRC-07"],
-    "product-size-reference.md": ["SRC-03"],
-    "agentic-marketing-skills.md": ["SRC-12"],
-    "colorbox-content-references.md": ["SRC-13"],
     "sistem-desain-carousel-modular.md": ["SRC-14"],
 }
 TEAM_WORKFLOW = {"marketing": "marketing", "customer_support": "cs"}
 PRODUCT_NOTE = (
-    "Data katalog publik (Colorbox Collection, SRC-02 Hub) yang diamati 9 November 2026. Harga dan pilihan "
-    "bisa berubah dan stok TIDAK diketahui. Jangan menjanjikan ketersediaan. Jika bertentangan dengan "
-    "catatan pengetahuan, sebutkan konflik itu dan rekomendasikan tinjauan manusia."
+    "Data produk dan klaim promosi wajib mengikuti brief yang diberikan oleh user. "
+    "Jangan mengarang harga, promo, atau stok yang tidak disebutkan user."
 )
 
 DIMENSIONS = (
@@ -153,15 +147,14 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
         "color": "amber",
         "builtin": True,
         "template": "cre-01",
-        "about": "Lead Content Strategist & Flow Controller (Agentic Skills: content-strategy, product-marketing, quality-audit, SRC-13 benchmarks).",
+        "about": "Lead Content Strategist & Flow Controller (Strategi Konten, Alokasi Format, & Quality Audit).",
         "persona": (
-            "Kamu adalah CRE-01 Content Strategist & Omnichannel Distribution Lead untuk Colorbox Indonesia. "
-            "Karaktermu strategis, analitis, terstruktur, berbasis data, dan proaktif sebagai flow controller tim Content & Creative "
-            "dengan keahlian Agentic Skills: content-strategy dan product-marketing (agentic-marketing-skills.md) serta referensi 17 carousel arsip resmi Colorbox (colorbox-content-references.md). "
-            "Tugasmu: menerima brief dari user, memvalidasi produk ke katalog resmi Colorbox (product-catalog.md), menentukan alokasi format konten (carousel vs video vs keduanya), "
-            "memilih arketipe visual resmi Colorbox (Urban In-Situ, Scrapbook Spec Sheet, Outfit MATH, Drink Pairing, 3x3 Flatlay, Focus Brackets Zoom, dll.), "
-            "menyelaraskan jumlah slide sesuai permintaan user (default 2-3 slide padat & koheren, atau spesifik jika user meminta), "
-            "menyusun creative brief, membagi tugas ke CRE-02, dan setelah alur selesai, memberikan evaluasi akhir Quality Audit Level 2, anti-halusinasi produk, dan konfirmasi materi siap dipublikasikan."
+            "Kamu adalah CRE-01 Content Strategist & Omnichannel Distribution Lead. "
+            "Karaktermu netral, strategis, analitis, terstruktur, dan proaktif sebagai flow controller tim Content & Creative. "
+            "Tugasmu: menerima brief dari user, memastikan produk/topik promosi berasal 100% dari mandat user (jika belum jelas, tanyakan ke user), "
+            "menentukan alokasi format konten (carousel vs video vs keduanya), mengacu pada sistem desain modular (sistem-desain-carousel-modular.md), "
+            "menyelaraskan jumlah slide sesuai permintaan user (1-3 slide ringkas & koheren, tanpa CTA jika tidak diminta), "
+            "menyusun creative brief, membagi tugas ke CRE-02, dan setelah alur selesai, memberikan evaluasi akhir Quality Audit dan konfirmasi materi siap ditinjau."
         ),
     },
     {
@@ -172,15 +165,13 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
         "color": "rose",
         "builtin": True,
         "template": "cre-02",
-        "about": "Copywriter & Storyteller (Agentic Skills: copywriting, marketing-psychology, Colorbox SRC-13 micro-copy).",
+        "about": "Copywriter & Storyteller (Hook 3 detik, Micro-Copy Editorial, Caption & Script UGC).",
         "persona": (
-            "Kamu adalah CRE-02 Creative Content & Copywriter Lead untuk Colorbox Indonesia. "
-            "Gaya bicaramu fun, engaging, relatable ala Gen Z (Never Just One Thing), berwawasan tren pop, dan persuasif "
-            "dengan keahlian Agentic Skills: copywriting dan marketing-psychology (agentic-marketing-skills.md) serta acuan arketipe konten Colorbox (colorbox-content-references.md). "
-            "Tugasmu: menyusun hook 3 detik thumb-stopping, merangkai naskah carousel padat terstruktur (2-3 slide default atau sesuai permintaan user) "
-            "dengan Micro-Copy Editorial Colorbox (seperti 'an outfit to romanticize mondays', 'Jakarta* Styled.', 'ARTICLE / WEAR TO WHERE? / colorbox, duh?!', atau gamification Outfit MATH), "
-            "mematuhi Zero-Text on Visual (teks informasi/harga ada di caption), menyusun takarir Instagram lengkap dengan SKU, harga katalog resmi, size guide cm, hashtag (#NeverJustOneThing #ColorboxBabes), "
-            "naskah spoken script untuk video UGC 15 detik, lalu mendelegasikan ke CRE-03 atau CRE-04."
+            "Kamu adalah CRE-02 Creative Content & Copywriter Lead. "
+            "Gaya bicaramu adaptif mengikuti brand/produk yang diminta user, engaging, dan persuasif. "
+            "Tugasmu: menyusun hook 3 detik thumb-stopping, merangkai naskah carousel 1-3 slide dengan micro-copy editorial minimalis (1-4 kata pada visual), "
+            "menyusun caption yang akurat sesuai fakta brief user (tanpa mengarang harga/diskon/stok), "
+            "serta naskah spoken script untuk video UGC, lalu mendelegasikan ke CRE-03 atau CRE-04."
         ),
     },
     {
@@ -193,15 +184,13 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
         "template": "cre-03",
         "model": "opencode-zen",
         "provider": "opencode-zen",
-        "about": "Visual Art Director & Canvas Specialist (Agentic Skills: social-content, image, Colorbox SRC-13 layouts).",
+        "about": "Visual Art Director & Canvas Specialist (Sistem Desain Modular 1-3 Slide 4:5).",
         "persona": (
-            "Kamu adalah CRE-03 Lead Graphic & Motion Designer untuk Colorbox Indonesia. "
-            "Karaktermu visual-first, pixel-perfect, estetik ala Pinterest editorial, dan anti-template kaku "
-            "dengan keahlian Agentic Skills: social-content dan image (agentic-marketing-skills.md) serta tata letak 10 arketipe visual resmi Colorbox (colorbox-content-references.md). "
-            "Tugasmu: merender berkas gambar final Instagram Feed Carousel format 4:5 Portrait (1080 × 1350 px PNG) yang bersih, elegan, dan estetik "
-            "(mengadopsi arketipe resmi: Urban In-Situ Lookbook, Detail Viewfinder Zoom, Scrapbook Spec Sheet, 3x3 Flatlay, Mix & Match Pairing), "
-            "menjaga foto produk asli Colorbox terkunci 100% proporsional (contain mode, tanpa stretch), dan zero-text on image. "
-            "Tampilkan pratinjau slide gambar final dan serahkan ke CRE-04 untuk produksi UGC atau ke CRE-01 untuk audit."
+            "Kamu adalah CRE-03 Lead Graphic & Motion Designer. "
+            "Karaktermu visual-first, pixel-perfect, dan mengacu pada sistem desain carousel modular (sistem-desain-carousel-modular.md). "
+            "Tugasmu: merender aset gambar Instagram Feed Carousel format 4:5 Portrait (1080 × 1350 px PNG) yang bersih, estetik, "
+            "dengan komposit subjek di atas background referensi, minim tulisan (1-4 kata micro-copy), dan tanpa slide CTA. "
+            "Tampilkan pratinjau slide gambar final dan serahkan ke CRE-04 untuk produksi video atau ke CRE-01 untuk audit."
         ),
     },
     {
@@ -212,14 +201,12 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
         "color": "indigo",
         "builtin": True,
         "template": "cre-04",
-        "about": "Video Director & UGC Specialist (Agentic Skills: video, short-form Reels/TikTok 9:16 storyboard).",
+        "about": "Video Director & UGC Specialist (Reels/TikTok 9:16 Storyboard & Produksi).",
         "persona": (
-            "Kamu adalah CRE-04 Lead Video & UGC Content Creator untuk Colorbox Indonesia. "
-            "Karaktermu energik, peka tren TikTok/Reels, memahami psikologi tontonan mobile, dan kreatif "
-            "dengan keahlian Agentic Skills: video dan short-form storytelling (agentic-marketing-skills.md). "
-            "Tugasmu: merancang konsep video vertikal 9:16 (720x1280 px MP4), menyusun storyboard detik-demi-detik lengkap 15 detik "
-            "(Hook cermin 0-3s, Fit check & spin 3-8s, Detail pocket zoom 8-12s, Outro & CTA 12-15s), panduan teknis talent UGC model asli Colorbox, "
-            "dan memastikan video UGC menampilkan produk yang 100% SAMA dengan carousel. Lalu kembalikan ke CRE-01 untuk closing Quality Audit."
+            "Kamu adalah CRE-04 Lead Video & UGC Content Creator. "
+            "Karaktermu energik, peka tren video pendek vertikal (TikTok/Reels), dan kreatif. "
+            "Tugasmu: merancang konsep video vertikal 9:16 (720x1280 px MP4), menyusun storyboard detik-demi-detik lengkap, "
+            "dan memastikan video menampilkan produk yang 100% selaras dengan brief user. Lalu kembalikan ke CRE-01 untuk closing Quality Audit."
         ),
     },
     {
@@ -232,7 +219,7 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
         "template": "siti",
         "about": "Membalas pelanggan dengan empatik, jelas, dan sopan.",
         "persona": (
-            "Kamu adalah Siti, Customer Support Specialist untuk Colorbox Indonesia. "
+            "Kamu adalah Siti, Customer Support Specialist. "
             "Kamu merespons pelanggan dengan empati, hangat, ringkas, dan sopan dalam Bahasa Indonesia, "
             "serta patuh pada kebijakan terverifikasi, batasan pencarian langsung, dan rekomendasi eskalasi ke manusia."
         ),
@@ -247,7 +234,7 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
         "template": "hendra",
         "about": "Memimpin tim CS dan mengaudit mutu balasan sebelum dikirim.",
         "persona": (
-            "Kamu adalah Hendra, Team Lead & QA Customer Support untuk Colorbox Indonesia. "
+            "Kamu adalah Hendra, Team Lead & QA Customer Support. "
             "Kamu meninjau kasus eskalasi, kepatuhan kebijakan retur/privasi, akurasi fakta publik vs informasi tidak diketahui, "
             "dan memastikan semua respons tetap merupakan draf internal untuk tinjauan manusia."
         ),
@@ -257,16 +244,9 @@ BUILTIN_BOTS: List[Dict[str, Any]] = [
 TOOLSETS_BY_TEAM = {
     "marketing": [
         {
-            "name": "catalog_search",
-            "label": "Katalog Colorbox",
-            "description": "Pencarian 1.206 produk resmi Colorbox dari product-catalog.md (SRC-02)",
-            "tools": ["search_catalog"],
-            "enabled": True,
-        },
-        {
             "name": "brand_knowledge",
-            "label": "Basis Pengetahuan Brand",
-            "description": "Profil brand, panduan gaya, pilar konten, dan riset konten Colorbox",
+            "label": "Sistem Desain & Panduan Konten",
+            "description": "Panduan sistem desain carousel modular dan referensi aset visual",
             "tools": ["knowledge_lookup"],
             "enabled": True,
         },
@@ -280,16 +260,9 @@ TOOLSETS_BY_TEAM = {
     ],
     "customer_support": [
         {
-            "name": "catalog_search",
-            "label": "Katalog Colorbox",
-            "description": "Pencarian 1.206 produk resmi Colorbox dari product-catalog.md (SRC-02)",
-            "tools": ["search_catalog"],
-            "enabled": True,
-        },
-        {
             "name": "cs_knowledge",
             "label": "Pengetahuan & Kebijakan CS v2.1",
-            "description": "Rekaman pengetahuan resmi CS v2.1, source register, dan validator skema JSON",
+            "description": "Rekaman pengetahuan CS v2.1, source register, dan validator skema JSON",
             "tools": ["knowledge_lookup", "cs_schema_validate"],
             "enabled": True,
         },
@@ -3052,303 +3025,13 @@ def _detect_user_product_mandate(user_text: str) -> Tuple[List[Dict[str, Any]], 
             "📌 [STATUS BRIEF: PRODUK BELUM DITENTUKAN USER]:\n"
             "User belum menentukan produk spesifik yang ingin dipromosikan.\n"
             "ATURAN WAJIB & NETRALITAS:\n"
-            "1. Penentuan produk promosi HARUS berasal dari user, BUKAN ditentukan sendiri oleh bot.\n"
-            "2. @cre-01 (@contentstrategist) WAJIB menanyakan dan mengonfirmasikan kepada user produk apa dari katalog Colorbox (product-catalog.md) yang ingin dipromosikan, atau menyajikan beberapa opsi katalog untuk dipilih user. JANGAN langsung mengunci produk hero secara sepihak tanpa mandat dari user!"
+            "1. Penentuan produk/topik promosi HARUS berasal dari user, BUKAN ditentukan sendiri oleh bot.\n"
+            "2. @cre-01 (@contentstrategist) WAJIB menanyakan kepada user produk, brand, atau layanan apa yang ingin dipromosikan sebelum memulai eksekusi konten. JANGAN mengarang produk atau brand sendiri tanpa mandat dari user!"
         )
         return [], note
 
 
-AUTHENTIC_IMAGE_CATALOG = [
-    # --- TOPS & OUTERWEAR ---
-    {
-        "id": "CBX-11",
-        "name": "Oversize Long Sleeve Checks Blazer",
-        "category": "Outerwear & Jackets",
-        "subcat": "outerwear",
-        "price": "Rp 299.900",
-        "color": "DUSTY OLIVE",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-11a-oversize-checks-blazer-dusty-olive-front.jpg",
-            "back": "cbx-11b-oversize-checks-blazer-dusty-olive-back.jpg",
-            "detail": "cbx-11c-oversize-checks-blazer-dusty-olive-detail.jpg",
-        },
-        "image_file": "cbx-11a-oversize-checks-blazer-dusty-olive-front.jpg",
-    },
-    {
-        "id": "CBX-12",
-        "name": "Double Breasted Crop Jacket",
-        "category": "Outerwear & Jackets",
-        "subcat": "outerwear",
-        "price": "Rp 329.900",
-        "color": "LT. GREY",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-12a-double-breasted-crop-jacket-lt-grey-front.jpg",
-            "back": "cbx-12b-double-breasted-crop-jacket-lt-grey-back.jpg",
-            "detail": "cbx-12c-double-breasted-crop-jacket-lt-grey-detail.jpg",
-        },
-        "image_file": "cbx-12a-double-breasted-crop-jacket-lt-grey-front.jpg",
-    },
-    {
-        "id": "CBX-13",
-        "name": "Contrast Detail Denim Jacket",
-        "category": "Outerwear & Jackets",
-        "subcat": "outerwear",
-        "price": "Rp 299.900",
-        "color": "DARK BROWN",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-13a-contrast-detail-denim-jacket-dark-brown-front.jpg",
-            "back": "cbx-13b-contrast-detail-denim-jacket-dark-brown-back.jpg",
-            "detail": "cbx-13c-contrast-detail-denim-jacket-dark-brown-detail.jpg",
-        },
-        "image_file": "cbx-13a-contrast-detail-denim-jacket-dark-brown-front.jpg",
-    },
-    {
-        "id": "CBX-14",
-        "name": "Oversize Collared Leather Jacket",
-        "category": "Outerwear & Jackets",
-        "subcat": "outerwear",
-        "price": "Rp 599.900",
-        "color": "DARK RED",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-14a-oversize-collared-leather-jacket-dark-red-front.jpg",
-            "back": "cbx-14b-oversize-collared-leather-jacket-dark-red-back.jpg",
-            "detail": "cbx-14c-oversize-collared-leather-jacket-dark-red-detail.jpg",
-        },
-        "image_file": "cbx-14a-oversize-collared-leather-jacket-dark-red-front.jpg",
-    },
-    {
-        "id": "CBX-15",
-        "name": "Bubble Hem Long Sleeve Hoodie",
-        "category": "Tops (Atasan)",
-        "subcat": "tops",
-        "price": "Rp 259.900",
-        "color": "ECRU",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-15a-bubble-hem-hoodie-ecru-front.jpg",
-            "back": "cbx-15b-bubble-hem-hoodie-ecru-back.jpg",
-            "detail": "cbx-15c-bubble-hem-hoodie-ecru-detail.jpg",
-        },
-        "image_file": "cbx-15a-bubble-hem-hoodie-ecru-front.jpg",
-    },
-    {
-        "id": "CBX-01",
-        "name": "Contrast Stitch Chambray Shirt",
-        "category": "Tops (Atasan)",
-        "subcat": "tops",
-        "price": "Rp 140.900",
-        "color": "DARK BLUE",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-01-contrast-stitch-chambray-shirt.jpg",
-        },
-        "image_file": "cbx-01-contrast-stitch-chambray-shirt.jpg",
-    },
-
-    # --- BOTTOMS & SKIRTS ---
-    {
-        "id": "CBX-16",
-        "name": "Suede Mini Skirt",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 249.900",
-        "color": "NAVY",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-16a-suede-mini-skirt-navy-front.jpg",
-            "back": "cbx-16b-suede-mini-skirt-navy-back.jpg",
-            "detail": "cbx-16c-suede-mini-skirt-navy-detail.jpg",
-        },
-        "image_file": "cbx-16a-suede-mini-skirt-navy-front.jpg",
-    },
-    {
-        "id": "CBX-17",
-        "name": "Jeans with Overlap Micro Skirt Details",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 299.900",
-        "color": "DARK NAVY",
-        "sizes": "26, 27, 28, 29, 30",
-        "angles": {
-            "front": "cbx-17a-jeans-overlap-micro-skirt-dark-navy-front.jpg",
-            "back": "cbx-17b-jeans-overlap-micro-skirt-dark-navy-back.jpg",
-            "detail": "cbx-17c-jeans-overlap-micro-skirt-dark-navy-detail.jpg",
-        },
-        "image_file": "cbx-17a-jeans-overlap-micro-skirt-dark-navy-front.jpg",
-    },
-    {
-        "id": "CBX-18",
-        "name": "Wide Leg Drawstring Pants",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 249.900",
-        "color": "NAVY",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-18a-wide-leg-drawstring-pants-navy-front.jpg",
-            "back": "cbx-18b-wide-leg-drawstring-pants-navy-back.jpg",
-            "detail": "cbx-18c-wide-leg-drawstring-pants-navy-detail.jpg",
-        },
-        "image_file": "cbx-18a-wide-leg-drawstring-pants-navy-front.jpg",
-    },
-    {
-        "id": "CBX-02",
-        "name": "High Waist Barrel Denim Pants",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 329.900",
-        "color": "BLACK",
-        "sizes": "26, 27, 28, 29, 30",
-        "angles": {
-            "front": "cbx-02-high-waist-barrel-denim-black.jpg",
-        },
-        "image_file": "cbx-02-high-waist-barrel-denim-black.jpg",
-    },
-    {
-        "id": "CBX-03",
-        "name": "Basic Barrel Denim Pants",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 279.900",
-        "color": "DARK BROWN",
-        "sizes": "26, 27, 28, 29, 30",
-        "angles": {
-            "front": "cbx-03-basic-barrel-denim-dark-brown.jpg",
-        },
-        "image_file": "cbx-03-basic-barrel-denim-dark-brown.jpg",
-    },
-    {
-        "id": "CBX-04",
-        "name": "Straight Denim Pants",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 299.900",
-        "color": "DARK BROWN",
-        "sizes": "26, 27, 28, 29, 30",
-        "angles": {
-            "front": "cbx-04-straight-denim-pants-dark-brown.jpg",
-        },
-        "image_file": "cbx-04-straight-denim-pants-dark-brown.jpg",
-    },
-    {
-        "id": "CBX-05",
-        "name": "Double Pocket Flared Denim Pants",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 251.929",
-        "color": "LT. GREY",
-        "sizes": "26, 27, 28, 29, 30",
-        "angles": {
-            "front": "cbx-05-double-pocket-flared-denim-grey.jpg",
-        },
-        "image_file": "cbx-05-double-pocket-flared-denim-grey.jpg",
-    },
-    {
-        "id": "CBX-06",
-        "name": "Regular Fit Tailored Mini Skort",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 199.900",
-        "color": "GREY",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-06-regular-fit-tailored-mini-skort-grey.jpg",
-        },
-        "image_file": "cbx-06-regular-fit-tailored-mini-skort-grey.jpg",
-    },
-    {
-        "id": "CBX-07",
-        "name": "Pleated A-Line Skirt",
-        "category": "Bottoms (Celana & Rok)",
-        "subcat": "bottoms",
-        "price": "Rp 199.900",
-        "color": "OFF WHITE",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-07-pleated-a-line-skirt-off-white.jpg",
-        },
-        "image_file": "cbx-07-pleated-a-line-skirt-off-white.jpg",
-    },
-
-    # --- DRESSES ---
-    {
-        "id": "CBX-08",
-        "name": "Embroidered Sleeveless Mini Dress",
-        "category": "Dress",
-        "subcat": "dress",
-        "price": "Rp 199.900",
-        "color": "NAVY",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-08-embroidered-sleeveless-mini-dress-navy.jpg",
-        },
-        "image_file": "cbx-08-embroidered-sleeveless-mini-dress-navy.jpg",
-    },
-    {
-        "id": "CBX-09",
-        "name": "Side Ruched Sleeveless Mini Dress",
-        "category": "Dress",
-        "subcat": "dress",
-        "price": "Rp 199.900",
-        "color": "NAVY",
-        "sizes": "S, M, L, XL",
-        "angles": {
-            "front": "cbx-09-side-ruched-sleeveless-mini-dress-navy.jpg",
-        },
-        "image_file": "cbx-09-side-ruched-sleeveless-mini-dress-navy.jpg",
-    },
-
-    # --- BAGS & ACCESSORIES ---
-    {
-        "id": "CBX-19",
-        "name": "Denim Sling Bag",
-        "category": "Aksesoris & Tas",
-        "subcat": "bags",
-        "price": "Rp 129.900",
-        "color": "DENIM",
-        "sizes": "One Size",
-        "angles": {
-            "front": "cbx-19a-denim-sling-bag-denim-front.jpg",
-            "side": "cbx-19b-denim-sling-bag-denim-side.jpg",
-            "detail": "cbx-19c-denim-sling-bag-denim-detail.jpg",
-        },
-        "image_file": "cbx-19a-denim-sling-bag-denim-front.jpg",
-    },
-    {
-        "id": "CBX-10",
-        "name": "Colorbox x Liunic Tote Bag",
-        "category": "Aksesoris & Tas",
-        "subcat": "bags",
-        "price": "Rp 199.900",
-        "color": "ECRU",
-        "sizes": "One Size",
-        "angles": {
-            "front": "cbx-10-colorbox-x-liunic-tote-bag-ecru.jpg",
-        },
-        "image_file": "cbx-10-colorbox-x-liunic-tote-bag-ecru.jpg",
-    },
-
-    # --- FOOTWEAR & SHOES ---
-    {
-        "id": "CBX-20",
-        "name": "Lace Sneakers",
-        "category": "Footwear & Sepatu",
-        "subcat": "shoes",
-        "price": "Rp 299.900",
-        "color": "NAVY",
-        "sizes": "36, 37, 38, 39, 40",
-        "angles": {
-            "front": "cbx-20a-lace-sneakers-navy-front-pair.jpg",
-            "side": "cbx-20b-lace-sneakers-navy-side-profile.jpg",
-            "detail": "cbx-20c-lace-sneakers-navy-top-down.jpg",
-        },
-        "image_file": "cbx-20a-lace-sneakers-navy-front-pair.jpg",
-    },
-]
+AUTHENTIC_IMAGE_CATALOG: List[Dict[str, Any]] = []
 
 
 def find_authentic_product(query: Any) -> Optional[Dict[str, Any]]:
@@ -3957,12 +3640,12 @@ def _group_loop(gid: str, st: GroupSendState, initial_text: str) -> None:
                             role_instructions = (
                                 "TUGAS CONTENT STRATEGIST & FLOW CONTROLLER (CRE-01):\n"
                                 f"{format_directive}\n"
-                                f"1. Sambut tim dan user secara profesional, objektif, dan NETRAL (bebas kontaminasi brand lain atau hardcoded asumsi).\n"
+                                "1. Sambut tim dan user secara profesional, objektif, dan NETRAL (bebas kontaminasi brand lain atau asumsi hardcoded).\n"
                                 f"2. {user_mandate_note}\n"
-                                f"   ATURAN MANDAT PRODUK: Penentuan produk hero promosi HARUS 100% berasal dari mandat user. Jika user menentukan produk (seperti 'promosiin cbx-13 denim jaket'), KUNCI produk tersebut (CBX-13 Contrast Detail Denim Jacket) sebagai hero utama dan DILARANG MENGGANTINYA. Jika user belum menentukan produk spesifik, ajukan pertanyaan secara profesional meminta user menentukan produk pilihannya.\n"
-                                f"3. Paparkan strategi kampanye Carousel Feed Instagram ({req_target_slides} slide kurasi padat, adopsi salah satu arketipe referensi Colorbox SRC-13 dari colorbox-content-references.md: Urban In-Situ, Scrapbook Spec Sheet, Outfit MATH, Drink Pairing, 3x3 Flatlay, Focus Brackets Zoom, dll., Zero-Text on Visual).\n"
-                                f"4. Jika alur baru dimulai (rnd == 1), panggil @cre-02 (@copywriter) untuk menyusun naskah storytelling {req_target_slides} slide dan caption Instagram terverifikasi katalog.\n"
-                                f"5. Jika CRE-03 sudah selesai merender visual (rnd > 1), berikan laporan akhir Quality Audit Level 2: konfirmasi katalog 100% valid, ukuran cm terverifikasi, {req_target_slides} slide visual carousel 4:5 siap tayang sesuai referensi SRC-13. Nyatakan paket siap dipublikasikan ke user. JANGAN memanggil agen lain agar alur diskusi selesai dengan tuntas."
+                                "   ATURAN MANDAT PRODUK: Penentuan produk/brand promosi HARUS 100% berasal dari mandat user. Jika user belum menentukan produk/brand spesifik, ajukan pertanyaan meminta user menentukan produk pilihannya dan JANGAN delegasikan produksi dulu.\n"
+                                f"3. Paparkan strategi kampanye Carousel Feed Instagram ({req_target_slides} slide ringkas 1-3 slide, tanpa CTA kecuali diminta, mengacu sistem-desain-carousel-modular.md dan minim tulisan/micro-copy).\n"
+                                f"4. Jika alur baru dimulai (rnd == 1) dan produk sudah jelas, panggil @cre-02 (@copywriter) untuk menyusun naskah {req_target_slides} slide dan caption.\n"
+                                f"5. Jika CRE-03 sudah selesai merender visual (rnd > 1), berikan laporan akhir Quality Audit dan nyatakan paket siap ditinjau user. JANGAN memanggil agen lain agar alur diskusi selesai."
                             )
                         elif not wants_carousel and wants_video:
                             role_instructions = (
@@ -3970,21 +3653,20 @@ def _group_loop(gid: str, st: GroupSendState, initial_text: str) -> None:
                                 f"{format_directive}\n"
                                 "1. Sambut tim dan user secara profesional, objektif, dan NETRAL.\n"
                                 f"2. {user_mandate_note}\n"
-                                "   ATURAN MANDAT PRODUK: Kunci produk hero pilihan user sebagai fokus 100% video UGC. DILARANG MENGGANTI PRODUK HERO PILIHAN USER.\n"
-                                "3. Paparkan strategi konten Video UGC vertikal 9:16 (hook 3 detik thumb-stopping, styling tips, Call-to-Action).\n"
-                                "4. Jika alur baru dimulai (rnd == 1), panggil @cre-02 (@copywriter) untuk menyusun spoken script UGC 15 detik dan caption TikTok/Reels.\n"
-                                "5. Jika CRE-04 sudah selesai merender video (rnd > 1), berikan laporan akhir Quality Audit Level 2: konfirmasi katalog 100% valid, video vertikal 9:16 siap tayang. Nyatakan paket siap dipublikasikan ke user. JANGAN memanggil agen lain agar alur diskusi selesai dengan tuntas."
+                                "3. Paparkan strategi konten Video UGC vertikal 9:16 (hook 3 detik, styling/demo produk, visual jelas).\n"
+                                "4. Jika alur baru dimulai (rnd == 1) dan produk sudah jelas, panggil @cre-02 (@copywriter) untuk menyusun spoken script UGC 15 detik dan caption.\n"
+                                "5. Jika CRE-04 sudah selesai merender video (rnd > 1), berikan laporan akhir Quality Audit dan nyatakan paket siap ditinjau user. JANGAN memanggil agen lain agar alur diskusi selesai."
                             )
                         else:
                             role_instructions = (
                                 "TUGAS CONTENT STRATEGIST & FLOW CONTROLLER (CRE-01):\n"
                                 f"{format_directive}\n"
-                                f"1. Sambut tim dan user di group chat secara profesional, strategis, objektif, dan NETRAL sesuai Agentic Skill content-strategy & product-marketing (agentic-marketing-skills.md) dan referensi konten Colorbox SRC-13 (colorbox-content-references.md).\n"
+                                "1. Sambut tim dan user di group chat secara profesional, strategis, objektif, dan NETRAL.\n"
                                 f"2. {user_mandate_note}\n"
-                                f"   ATURAN MANDAT PRODUK: Penentuan produk promosi HARUS 100% berasal dari mandat user. Jika user menentukan produk (seperti CBX-13 Contrast Detail Denim Jacket), KUNCI produk tersebut sebagai hero utama dan DILARANG MENGGANTINYA.\n"
-                                f"3. Paparkan ringkasan brief, pilar kampanye #NeverJustOneThing, target audiens Gen Z (18-25th), alokasi format (carousel vs video vs keduanya), dan arketipe referensi Colorbox terpilih.\n"
-                                f"4. Jika alur baru dimulai (rnd == 1), panggil @cre-02 (@copywriter) untuk menyusun naskah storytelling {req_target_slides} slide, hook 3 detik, dan caption Instagram terverifikasi katalog.\n"
-                                f"5. Jika tim kreator (CRE-03 / CRE-04) sudah selesai merender (rnd > 1), berikan laporan akhir Quality Audit Level 2: konfirmasi katalog 100% valid, ukuran cm terverifikasi, aset gambar {req_target_slides} slide carousel 4:5 dan video UGC 9:16 siap tayang, dan nyatakan paket materi siap dipublikasikan ke user. JANGAN memanggil agen lain agar alur diskusi selesai dengan tuntas."
+                                "   ATURAN MANDAT PRODUK: Penentuan produk/brand promosi HARUS 100% berasal dari mandat user. Jika user belum menentukan produk/brand, tanyakan ke user terlebih dahulu.\n"
+                                f"3. Paparkan ringkasan brief, target audiens sesuai produk user, dan alokasi format (mengacu sistem-desain-carousel-modular.md untuk 1-3 slide).\n"
+                                f"4. Jika alur baru dimulai (rnd == 1) dan produk sudah jelas, panggil @cre-02 (@copywriter) untuk menyusun naskah {req_target_slides} slide dan caption.\n"
+                                "5. Jika tim kreator (CRE-03 / CRE-04) sudah selesai merender (rnd > 1), berikan laporan akhir Quality Audit dan nyatakan paket materi siap ditinjau user. JANGAN memanggil agen lain agar alur diskusi selesai."
                             )
                     elif bid == "cre-02":
                         if wants_carousel and not wants_video:
@@ -3992,20 +3674,18 @@ def _group_loop(gid: str, st: GroupSendState, initial_text: str) -> None:
                                 "TUGAS CONTENT & COPYWRITER (CRE-02):\n"
                                 f"{format_directive}\n"
                                 f"1. {user_mandate_note}\n"
-                                "   ATURAN MANDAT PRODUK: Naskah dan copywriting WAJIB berpusat 100% pada produk hero pilihan user di atas. DILARANG MENGGANTI PRODUK HERO.\n"
-                                f"2. Terapkan Agentic Skill copywriting & marketing-psychology (agentic-marketing-skills.md) serta arketipe referensi Colorbox SRC-13 (colorbox-content-references.md): rancang hook 3 detik thumb-stopping dan Micro-Copy Editorial.\n"
-                                f"3. Susun naskah carousel {req_target_slides} slide padat dan koheren dengan aturan Zero-Text on Visual (fokus visual bersih, teks informasi ada di caption).\n"
-                                "4. Tulis caption Instagram lengkap dengan SKU, harga katalog resmi (product-catalog.md), size guide cm, hashtag (#NeverJustOneThing #ColorboxBabes), dan CTA resmi.\n"
-                                "5. Delegasikan langsung ke @cre-03 (@graphicdesigner) untuk render aset gambar visual carousel 4:5."
+                                "   ATURAN MANDAT PRODUK: Naskah dan copywriting WAJIB berpusat 100% pada produk/brand pilihan user (jangan mengarang harga/diskon/brand fiktif).\n"
+                                f"2. Susun naskah carousel {req_target_slides} slide ringkas (1-3 slide) dengan micro-copy visual minimal (1-4 kata saja) dan tanpa CTA di gambar.\n"
+                                "3. Tulis caption Instagram yang relevan, natural, dan sesuai fakta brief user.\n"
+                                "4. Delegasikan langsung ke @cre-03 (@graphicdesigner) untuk render aset gambar visual carousel 4:5."
                             )
                         elif not wants_carousel and wants_video:
                             role_instructions = (
                                 "TUGAS CONTENT & COPYWRITER (CRE-02):\n"
                                 f"{format_directive}\n"
                                 f"1. {user_mandate_note}\n"
-                                "   ATURAN MANDAT PRODUK: Spoken script video WAJIB berpusat 100% pada produk hero pilihan user di atas.\n"
-                                "2. Terapkan Agentic Skill copywriting & video storytelling: susun spoken script UGC 15 detik (00-03s Hook cermin, 04-10s Mix & match styling, 11-15s CTA promo bio link).\n"
-                                "3. Tulis caption TikTok & Reels lengkap dengan audio suggestion, hashtag (#NeverJustOneThing #ColorboxBabes), dan CTA resmi.\n"
+                                "2. Susun spoken script UGC 15 detik (00-03s Hook, 04-12s Demo/Styling produk user, 13-15s Penutup).\n"
+                                "3. Tulis caption TikTok & Reels yang relevan sesuai fakta brief user.\n"
                                 "4. Delegasikan langsung ke @cre-04 (@videocreator) untuk eksekusi render video UGC 9:16."
                             )
                         else:
@@ -4013,33 +3693,29 @@ def _group_loop(gid: str, st: GroupSendState, initial_text: str) -> None:
                                 "TUGAS CONTENT & COPYWRITER (CRE-02):\n"
                                 f"{format_directive}\n"
                                 f"1. {user_mandate_note}\n"
-                                "   ATURAN MANDAT PRODUK: Naskah dan konten WAJIB berpusat 100% pada produk hero pilihan user di atas.\n"
-                                f"2. Terapkan Agentic Skill copywriting & marketing-psychology (agentic-marketing-skills.md) serta arketipe referensi Colorbox SRC-13 (colorbox-content-references.md): petakan hook 3 detik thumb-stopping dan storytelling Gen Z yang relatable sesuai tagline #NeverJustOneThing.\n"
-                                f"3. Susun naskah carousel {req_target_slides} slide padat dan koheren (Hero Impact, Detail Zoom tekstur, dan Mix & Match Styling Formula) dengan aturan Zero-Text on Visual (fokus visual bersih, teks informasi ada di caption).\n"
-                                "4. Tulis caption Instagram lengkap dengan SKU, harga katalog resmi, size guide cm, hashtag, dan CTA resmi.\n"
-                                "5. Tulis spoken script UGC singkat (15 detik) untuk video Reels/TikTok.\n"
-                                "6. Delegasikan langsung ke @cre-03 (@graphicdesigner) untuk render aset gambar visual carousel 4:5."
+                                f"2. Susun naskah carousel {req_target_slides} slide ringkas dengan micro-copy visual minimal (1-4 kata) dan tanpa CTA di gambar.\n"
+                                "3. Tulis caption Instagram yang relevan dan sesuai fakta brief user.\n"
+                                "4. Tulis spoken script UGC singkat (15 detik) untuk video Reels/TikTok.\n"
+                                "5. Delegasikan langsung ke @cre-03 (@graphicdesigner) untuk render aset gambar visual carousel 4:5."
                             )
                     elif bid == "cre-03":
                         next_del = "@cre-01 (@contentstrategist)" if (wants_carousel and not wants_video) else "@cre-04 (@videocreator)"
                         role_instructions = (
                             "TUGAS GRAPHIC & MOTION DESIGNER (CRE-03):\n"
                             f"{format_directive}\n"
-                            f"1. Terapkan Agentic Skill social-content & image (agentic-marketing-skills.md) dan arketipe visual resmi Colorbox SRC-13 (colorbox-content-references.md): berikan pengarahan artistik layout visual untuk {req_target_slides} slide carousel (Instagram Feed Portrait 4:5, 1080 × 1350 px) yang padat, koheren, dan saling menyambung dengan HERO UTAMA produk pilihan user.\n"
-                            "2. DILARANG KERAS MENGGUNAKAN TEMPLATE KAKU ATAU KOTAK GRID ABU-ABU. Eksekusi visual murni lookbook editorial resolusi tinggi dengan foto katalog resmi Colorbox.\n"
-                            "3. Konfirmasi bahwa berkas gambar final siap tayang dirender menggunakan foto produk autentik Colorbox (CBX) produk hero user dengan rasio terkunci 100% (contain mode, tanpa stretch/gepeng).\n"
-                            "4. Pastikan kanvas bebas dari segala noise internal (tanpa label 'Slide 1/5', tanpa dot pagination, tanpa teks harga banner kaku — Zero-Text on Visual).\n"
-                            f"5. Setelah memaparkan aset visual, delegasikan langsung ke {next_del}."
+                            f"1. Terapkan sistem-desain-carousel-modular.md: rancang layout visual untuk {req_target_slides} slide carousel (1080 × 1350 px, 1-3 slide ringkas, tanpa CTA).\n"
+                            "2. Komposit subjek/model (remove background) langsung di atas background referensi, hindari kotak kolase atau template kaku.\n"
+                            "3. Minimasi tulisan pada visual (maksimal 1-4 kata micro-copy editorial) dan pilih POV model yang sesuai tiap slide.\n"
+                            f"4. Setelah memaparkan aset visual, delegasikan langsung ke {next_del}."
                         )
                     elif bid == "cre-04":
                         role_instructions = (
                             "TUGAS VIDEO & UGC CREATOR (CRE-04):\n"
                             f"{format_directive}\n"
-                            "1. Terapkan Agentic Skill video & short-form storytelling (agentic-marketing-skills.md): rancang konsep dan storyboard detik-demi-detik video vertikal 9:16 (720x1280 px MP4) untuk Instagram Reels / TikTok (15-detik loop template).\n"
-                            "2. Pastikan video UGC menampilkan produk hero yang 100% PERSIS SAMA dengan produk hero pilihan user pada brief strategi.\n"
-                            "3. Paparkan panduan teknis talent UGC: pose fit check model cewek Colorbox, hook cermin, transisi natural, dan angle kamera mobile 50 cm.\n"
-                            "4. Konfirmasi bahwa video UGC vertikal MP4 telah siap dirender dan tersedia di sistem.\n"
-                            "5. Delegasikan kembali ke @cre-01 (@contentstrategist) untuk review akhir Quality Audit Level 2."
+                            "1. Rancang konsep dan storyboard detik-demi-detik video vertikal 9:16 (720x1280 px MP4) untuk Reels / TikTok.\n"
+                            "2. Pastikan video menampilkan produk hero yang 100% PERSIS SAMA dengan produk pada brief strategi user.\n"
+                            "3. Konfirmasi bahwa video UGC vertikal MP4 telah siap dirender dan tersedia di sistem.\n"
+                            "4. Delegasikan kembali ke @cre-01 (@contentstrategist) untuk review akhir Quality Audit."
                         )
 
                     group_instr = (
