@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, api, asStr, errText, isAbort, newKey, subscribe, toAttachments, toClarify, usageOf } from './bff'
-import type { Attachment, Bot, ChatMessage, Session, SseState } from './bff'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ApiError, api, asStr, errText, foldMessages, isAbort, newKey, subscribe, toAttachments, toClarify, usageOf } from './bff'
+import type { Attachment, Bot, ChatMessage, Raw, Session, SseState } from './bff'
 import { AttachmentList } from './attachments'
 import { ActionCard } from './ActionCard'
 import { useVisibleActions } from './actions'
@@ -47,6 +47,9 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
   const { setDialog, askNotify, refreshMe, viewing, runs } = useData()
   const attached = useRef('') // last run this view followed, so a run is never attached twice
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const stored = useRef<{ rows: Raw[]; turns: number }>({ rows: [], turns: 0 }) // loaded history: the first `turns` messages come from `rows`
+  const [older, setOlder] = useState({ next: '', busy: false }) // cursor of the messages before the ones on screen, '' when there are none
+  const fromBottom = useRef<number | null>(null) // scroll position to restore after older messages are put on top
   const [sessionFiles, setSessionFiles] = useState<Attachment[]>([]) // files of a stored conversation whose messages carry none (contract gap G1)
   const [loading, setLoading] = useState(false)
   const [run, setRun] = useState<{ id: string } | null>(null) // id '' while the POST is in flight
@@ -102,6 +105,56 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
       () => {}, // optional: the block falls back to "Tampilkan langkah kerja"
     )
   }
+
+  // Newest page of a stored conversation; returns its turns.
+  async function loadLatest(forSid: string, mine: number) {
+    const p = await api.messages(bot.id, forSid)
+    const turns = foldMessages(p.rows)
+    if (mine === epoch.current) {
+      stored.current = { rows: p.rows, turns: turns.length }
+      setOlder({ next: p.next, busy: false })
+    }
+    return turns
+  }
+
+  // Shows a run that is still going under the stored messages (its question too, when Hermes has not stored it yet).
+  function follow(runId: string, input: string, msgs: ChatMessage[]) {
+    const lastUser = [...msgs].reverse().find((m) => m.role === 'user')
+    const a: ChatMessage = { key: newKey('a'), role: 'assistant', content: '', reasoning: '', tools: [] }
+    const extra: ChatMessage[] = []
+    if (input && lastUser?.content.trim() !== input.trim()) extra.push({ key: newKey('u'), role: 'user', content: input, reasoning: '', tools: [] })
+    setMessages([...msgs, ...extra, a])
+    setRun({ id: runId })
+    attach(runId, a.key)
+  }
+  async function loadOlder() {
+    if (!sid) return
+    const mine = epoch.current
+    setOlder((o) => ({ ...o, busy: true }))
+    try {
+      const p = await api.messages(bot.id, sid, older.next)
+      if (mine !== epoch.current) return
+      const { rows, turns } = stored.current
+      const all = [...p.rows, ...rows] // folded again as a whole: the oldest turn on screen may have started on the older page
+      const history = foldMessages(all)
+      stored.current = { rows: all, turns: history.length }
+      const el = scroller.current
+      stick.current = false
+      fromBottom.current = el ? el.scrollHeight - el.scrollTop : null
+      setMessages((cur) => [...history, ...cur.slice(turns)])
+      setOlder({ next: p.next, busy: false })
+      loadTimes(sid)
+    } catch (e) {
+      if (mine !== epoch.current) return
+      setOlder((o) => ({ ...o, busy: false }))
+      setProblem({ text: errText(e) })
+    }
+  }
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el && fromBottom.current !== null) el.scrollTop = el.scrollHeight - fromBottom.current
+    fromBottom.current = null
+  }, [messages])
 
   function attach(runId: string, key: string) {
     attached.current = runId
@@ -204,6 +257,8 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     setConn('open')
     setQueue([])
     setMessages([])
+    stored.current = { rows: [], turns: 0 }
+    setOlder({ next: '', busy: false })
     setSessionFiles([])
     setProblem(null)
     setLoading(!!sid)
@@ -211,7 +266,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     if (!sid) return
     void (async () => {
       try {
-        const msgs = await api.messages(bot.id, sid)
+        const msgs = await loadLatest(sid, mine)
         if (mine !== epoch.current) return
         // Contract gap G1: stored messages may not carry the run's files, so read them per session instead.
         // When they do carry files, that is the better source and this section stays hidden. The read is skipped
@@ -227,15 +282,8 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
         const active = await api.runs('active').catch(() => [])
         if (mine !== epoch.current) return
         const r = active.find((x) => x.bot_id === bot.id && x.session_id === sid && x.kind !== 'group')
-        if (r) {
-          const lastUser = [...msgs].reverse().find((m) => m.role === 'user')
-          const a: ChatMessage = { key: newKey('a'), role: 'assistant', content: '', reasoning: '', tools: [] }
-          const extra: ChatMessage[] = []
-          if (r.input && lastUser?.content.trim() !== r.input.trim()) extra.push({ key: newKey('u'), role: 'user', content: r.input, reasoning: '', tools: [] })
-          setMessages([...msgs, ...extra, a])
-          setRun({ id: r.id })
-          attach(r.id, a.key)
-        } else setMessages(msgs)
+        if (r) follow(r.id, r.input, msgs)
+        else setMessages(msgs)
         loadTimes(sid)
       } catch (e) {
         if (mine === epoch.current && !isAbort(e)) setProblem({ text: errText(e) })
@@ -256,16 +304,10 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     if (!r || r.id === attached.current) return
     const mine = epoch.current
     void (async () => {
-      const msgs = await api.messages(bot.id, sid).catch(() => null)
+      const msgs = await loadLatest(sid, mine).catch(() => null)
       if (!msgs || mine !== epoch.current || attached.current === r.id) return
-      const lastUser = [...msgs].reverse().find((m) => m.role === 'user')
-      const a: ChatMessage = { key: newKey('a'), role: 'assistant', content: '', reasoning: '', tools: [] }
-      const extra: ChatMessage[] = []
-      if (r.input && lastUser?.content.trim() !== r.input.trim()) extra.push({ key: newKey('u'), role: 'user', content: r.input, reasoning: '', tools: [] })
-      setMessages([...msgs, ...extra, a])
-      setRun({ id: r.id })
       stick.current = true
-      attach(r.id, a.key)
+      follow(r.id, r.input, msgs)
     })()
     // attach is stable enough here; this must re-run only when the active runs or this view's state change
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -484,7 +526,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
               </p>
               {sessions.length > 0 && (
                 <p className="quiet small">
-                  Ada {sessions.length} percakapan lain dengan {bot.name}.{' '}
+                  Ada percakapan lain dengan {bot.name}.{' '}
                   <button type="button" className="btn link" onClick={onHistory}>
                     Buka riwayat
                   </button>
@@ -501,6 +543,11 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
                 </a>
               )}
             </div>
+          )}
+          {older.next && !loading && (
+            <button type="button" className="btn soft sm older" disabled={older.busy} onClick={() => void loadOlder()}>
+              {older.busy ? 'Memuat…' : 'Muat pesan sebelumnya'}
+            </button>
           )}
           {!loading && active?.peer && <PeerBanner peer={active.peer} />}
           {messages.map((m, i) => (

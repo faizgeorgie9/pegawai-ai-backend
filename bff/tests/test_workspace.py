@@ -115,7 +115,7 @@ class Store:
             rows = [r for r in self.sessions.values() if r["user_id"] == params[0] and r["bot_id"] == params[1]]
             if "created_by = %s" in s:
                 rows = [r for r in rows if r["created_by"] == params[2]]
-            return [{"session_id": r["session_id"]} for r in rows]
+            return [{"session_id": r["session_id"]} for r in rows if r["session_id"] in params[-1]]
         if s.startswith("select count(*)::int as n from bots"):
             return [{"n": sum(1 for b in self.bots.values() if b["user_id"] == params[0])}]
         if s.startswith("select count(*)::int as n from users where workspace_id = %s"):
@@ -214,9 +214,10 @@ class Store:
             u["salt"], u["password_hash"], u["must_change_password"] = params[0], params[1], False
             return
         if s.startswith("insert into chat_sessions"):
-            sid, uid, bot_id, created_by = params
-            self.sessions.setdefault(sid, {"session_id": sid, "user_id": uid, "bot_id": bot_id,
-                                           "created_by": created_by})
+            sids, uid, bot_id, created_by = params
+            for sid in sids if isinstance(sids, list) else [sids]:
+                self.sessions.setdefault(sid, {"session_id": sid, "user_id": uid, "bot_id": bot_id,
+                                               "created_by": created_by})
             return
         if s.startswith("update groups set name"):
             return
@@ -390,6 +391,40 @@ async def test_chat_privacy_employee_own_only_and_admin_reads_all(store, monkeyp
 
         listing = await c.get("/api/bots/rian/sessions", headers=hdr(EMP_A))
         assert listing.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_history_pages_hide_other_peoples_chats_and_top_up_thin_pages(store, monkeypatch):
+    """Hermes pages before the privacy filter, so a page full of the owner's chats must not look like the end to staff."""
+    listed = [{"id": f"web-x{i}", "source": "api_server", "last_active": 100 - i} for i in range(6)]
+    listed[4]["id"] = "web-a"
+    tenant = store.sessions["web-a"]["user_id"]
+    for s in listed:
+        store.sessions.setdefault(s["id"], {"session_id": s["id"], "user_id": tenant, "bot_id": "rian", "created_by": OWNER})
+    paths: list[str] = []
+
+    async def hermes_api(_bot, _method, path, **_k):
+        paths.append(path)
+        url = httpx.URL(path)
+        if url.path != "/api/sessions":
+            sid = url.path.rsplit("/", 1)[1]
+            return httpx.Response(200, json={"session": next(s for s in listed if s["id"] == sid)})
+        at, n = int(url.params["offset"]), int(url.params["limit"])
+        return httpx.Response(200, json={"data": listed[at:at + n], "has_more": at + n < len(listed)})
+
+    monkeypatch.setattr(hermes, "call", hermes_api)
+    async with client() as c:
+        staff = (await c.get("/api/bots/rian/sessions?limit=2", headers=hdr(EMP_A))).json()
+        assert [s["id"] for s in staff["data"]] == ["web-a"] and staff["next"] is None
+        assert len(paths) == 3  # two pages of other people's chats, then the one with their own
+
+        first = (await c.get("/api/bots/rian/sessions?limit=2", headers=hdr(OWNER))).json()
+        assert [s["id"] for s in first["data"]] == ["web-x0", "web-x1"] and first["next"] == 2
+        second = (await c.get("/api/bots/rian/sessions?limit=2&offset=2", headers=hdr(OWNER))).json()
+        assert [s["id"] for s in second["data"]] == ["web-x2", "web-x3"] and second["next"] == 4
+
+        opened = (await c.get("/api/bots/rian/sessions?limit=2&sid=web-x5", headers=hdr(OWNER))).json()
+        assert [s["id"] for s in opened["data"]] == ["web-x0", "web-x1", "web-x5"] and opened["next"] == 2
 
 
 # ---------- members, forced change ----------
