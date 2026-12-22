@@ -18,7 +18,7 @@ them again is allowed whenever the package has room.
 import json
 from datetime import datetime
 
-from . import config, costs, db, subscription, workspace
+from . import auth, config, costs, db, subscription, workspace
 from .errors import ApiError
 
 PENDING = "pending"
@@ -365,6 +365,7 @@ async def decide(request_id: str, actor_id: str, approve: bool, note) -> dict:
         await db.ex("update users set is_active = false, token_version = token_version + 1 "
                     "where workspace_id = %s and id = any(%s) and is_active and id <> %s",
                     ws_id, present["members"], owner or "")
+        auth.invalidate_bot_owner()
     await db.ex("update workspaces set plan_id = %s where id = %s", target["id"], ws_id)
     await db.ex("update users set plan_id = %s where workspace_id = %s", target["id"], ws_id)
     done = await db.q1(

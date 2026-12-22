@@ -192,11 +192,12 @@ async def revoke_session(authorization: str | None) -> bool:
 
 _ORIG_DB_Q1 = db.q1
 _BOT_OWNER_TTL = 3600.0
+_FALLBACK = ""  # cache key of the owner used for profiles without a bot row (never a bot id)
 _bot_owner_cache: dict[str, tuple[float, str | None]] = {}
 
 
 def invalidate_bot_owner(bot_id: str | None = None) -> None:
-    """Clear cached bot -> owner mapping (one bot or all)."""
+    """Clear cached bot -> owner mapping (one bot, or all plus the fallback owner: needed when an account is deactivated)."""
     if bot_id is None:
         _bot_owner_cache.clear()
     else:
@@ -227,6 +228,17 @@ async def service_user(bot_id: str | None = None) -> str:
     owner = await bot_owner(bot_id)
     if owner:
         return owner
+    # Hermes pings the MCP bridge every 3 minutes for each profile, also those without a bot: uncached, that alone keeps the database awake.
+    hit = _bot_owner_cache.get(_FALLBACK)
+    if db.q1 is _ORIG_DB_Q1 and hit and time.monotonic() - hit[0] < _BOT_OWNER_TTL:
+        return hit[1]
+    owner = await _fallback_owner()
+    if db.q1 is _ORIG_DB_Q1:
+        _bot_owner_cache[_FALLBACK] = (time.monotonic(), owner)
+    return owner
+
+
+async def _fallback_owner() -> str:
     if config.SERVICE_USER_ID:
         row = await db.q1("select id from users where id = %s and is_active", config.SERVICE_USER_ID)
         if row:

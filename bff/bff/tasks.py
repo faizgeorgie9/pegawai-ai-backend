@@ -46,7 +46,7 @@ MAX_ATTEMPTS = 2  # automatic tries of one task before it waits for the user (Pe
 LATE = timedelta(hours=2)  # a scheduled recurring/plan task this far past its time is archived, not run (server was down)
 LATE_REASON = "Terlewat: waktunya sudah lewat saat jadwal tidak berjalan"
 STOPS: set[str] = set()  # ids of tasks the user asked to stop: the running coroutine checks it between steps
-WAKE = asyncio.Event()  # set when a task becomes ready, so the scheduler loop dispatches it now instead of at the next tick
+WAKE = asyncio.Event()  # set when a task becomes ready or gets a time: the scheduler sleeps until the next time it knows (up to an hour)
 MONTH = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 DAY = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 
@@ -682,6 +682,7 @@ async def _approve_plan(uid: str, t: dict) -> dict:
         await db.ex("insert into tasks (user_id, title, body, assignee_group, status, scheduled_at, source, source_ref, parent_id) "
                     "values (%s, %s, %s, %s, 'scheduled', %s, 'plan', %s, %s)",
                     uid, title[:TITLE_MAX], brief, gid, at, Jsonb({**t["source_ref"], "targets": targets}), t["id"])
+    WAKE.set()
     await groups.post(gid, "system", f"Rencana disetujui: {len(rows)} hari terjadwal.")
     return row
 
