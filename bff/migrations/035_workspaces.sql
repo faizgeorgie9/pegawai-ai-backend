@@ -84,9 +84,9 @@ begin
         where id = any(colorbox) and (workspace_id is null or workspace_id = 'ws_colorbox');
 
         foreach tbl in array tenant_tables loop
-            if to_regclass('public.' || tbl) is not null
+            if to_regclass(tbl) is not null
                and exists (select 1 from information_schema.columns
-                           where table_schema = 'public' and table_name = tbl and column_name = 'user_id') then
+                           where table_schema = current_schema() and table_name = tbl and column_name = 'user_id') then
                 execute format('update %I set user_id = %L where user_id = any(%L) and user_id <> %L',
                                tbl, 'default', moved, 'default');
             end if;
