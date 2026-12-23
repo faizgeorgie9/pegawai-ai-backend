@@ -12,7 +12,7 @@ CREATE INDEX IF NOT EXISTS idx_kb_items_category ON kb_items (user_id, category)
 DO $$ 
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'kb_items_category_check'
+        SELECT 1 FROM pg_constraint WHERE conname = 'kb_items_category_check' AND conrelid = 'kb_items'::regclass
     ) THEN
         ALTER TABLE kb_items ADD CONSTRAINT kb_items_category_check 
         CHECK (category IN ('general', 'finance', 'cs', 'marketing', 'catalog', 'hr', 'legal'));

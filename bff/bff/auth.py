@@ -6,6 +6,7 @@ token issued before the logout stops working without keeping a denylist.
 """
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import time
@@ -16,6 +17,7 @@ import jwt
 from . import config, db
 from .errors import ApiError
 
+log = logging.getLogger(__name__)
 ALGORITHM = "HS256"
 TOKEN_EXPIRY_SECONDS = 7 * 86400  # 7 days
 MIN_SECRET_CHARS = 32
@@ -287,6 +289,24 @@ async def authenticate(email: str, password: str) -> dict:
         "must_change_password": bool(user.get("must_change_password")),
     }
     return {"token": token, "user": user_data}
+
+
+async def ensure_admin_password() -> None:
+    """Give the account of a new installation its first password, from ADMIN_PASSWORD.
+
+    An account that already has a password is never touched, so the setting cannot reset a live admin. The value sits
+    in a file on the server, so the admin must replace it at the first sign-in.
+    """
+    if not await db.q1("SELECT id FROM users WHERE id = 'default' AND password_hash IS NULL"):
+        return
+    if not config.ADMIN_PASSWORD:
+        log.warning("The admin account has no password: set ADMIN_PASSWORD and restart to be able to sign in.")
+        return
+    if len(config.ADMIN_PASSWORD) < 12:
+        raise RuntimeError("ADMIN_PASSWORD must be at least 12 characters")
+    pw_hash, salt = hash_password(config.ADMIN_PASSWORD)
+    await db.ex("UPDATE users SET salt = %s, password_hash = %s, must_change_password = true "
+                "WHERE id = 'default' AND password_hash IS NULL", salt, pw_hash)
 
 
 async def change_password(user_id: str, current: str, new: str) -> dict:

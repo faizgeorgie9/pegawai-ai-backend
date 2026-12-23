@@ -12,6 +12,8 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 BFF_API_KEY = os.environ.get("BFF_API_KEY", "")
 # Signs the login token. Must be its own random value (32+ chars), never reused from BFF_API_KEY.
 JWT_SECRET = os.environ.get("JWT_SECRET", "").strip()
+# First password of the account a new installation starts with. Read only while that account has none.
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 # Registration is closed unless an operator explicitly opens it.
 ALLOW_REGISTER = os.environ.get("ALLOW_REGISTER", "").strip().lower() in {"1", "true", "yes", "on"}
 # One place for "hubungi tim Pegawai AI": shown when a plan's seats (members or AI employees) are full.

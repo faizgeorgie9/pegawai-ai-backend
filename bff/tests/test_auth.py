@@ -1,13 +1,46 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from bff import auth, db
+from bff import auth, config, db
+from bff.errors import ApiError
 from bff.main import app
+from test_scheduler import with_db
 
 
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+@with_db
+async def test_new_install_has_no_known_password(db):
+    """A fresh database must not be open to anyone who read the repository; ADMIN_PASSWORD opens it once."""
+    seeded = await db.q("select id from users where id in ('user_owner', 'user_cs', 'user_marketing', 'user_demo')")
+    assert seeded == []
+    await db.ex("update users set password_hash = null, salt = null, must_change_password = false where id = 'default'")
+    before = config.ADMIN_PASSWORD
+    try:
+        config.ADMIN_PASSWORD = ""
+        await auth.ensure_admin_password()
+        with pytest.raises(ApiError) as refused:
+            await auth.authenticate("admin@pegawai.ai", "Admin1234!")
+        assert refused.value.status == 401
+
+        config.ADMIN_PASSWORD = "pendek"
+        with pytest.raises(RuntimeError):
+            await auth.ensure_admin_password()
+
+        config.ADMIN_PASSWORD = "kata-sandi-server-baru"
+        await auth.ensure_admin_password()
+        session = await auth.authenticate("admin@pegawai.ai", "kata-sandi-server-baru")
+        assert session["user"]["must_change_password"] is True
+
+        config.ADMIN_PASSWORD = "tidak-boleh-menimpa"  # an account that has a password is never reset
+        await auth.ensure_admin_password()
+        with pytest.raises(ApiError):
+            await auth.authenticate("admin@pegawai.ai", "tidak-boleh-menimpa")
+    finally:
+        config.ADMIN_PASSWORD = before
 
 
 def test_hash_and_verify_password():

@@ -73,7 +73,7 @@ begin
     -- The merge depends on the ids this installation really has: a missing account is skipped, never invented.
     if exists (select 1 from users where id = 'default') then
         insert into workspaces (id, name, owner_user_id, tenant_user_id, plan_id)
-        values ('ws_colorbox', 'Colorbox',
+        values ('ws_colorbox', coalesce((select nullif(btrim(company), '') from users where id = 'default'), 'Colorbox'),
                 case when exists (select 1 from users where id = 'user_owner') then 'user_owner' else 'default' end,
                 'default',
                 coalesce((select id from plans where id = 'bisnis'), (select plan_id from users where id = 'default')))
@@ -84,9 +84,9 @@ begin
         where id = any(colorbox) and (workspace_id is null or workspace_id = 'ws_colorbox');
 
         foreach tbl in array tenant_tables loop
-            if to_regclass('public.' || tbl) is not null
+            if to_regclass(tbl) is not null
                and exists (select 1 from information_schema.columns
-                           where table_schema = 'public' and table_name = tbl and column_name = 'user_id') then
+                           where table_schema = current_schema() and table_name = tbl and column_name = 'user_id') then
                 execute format('update %I set user_id = %L where user_id = any(%L) and user_id <> %L',
                                tbl, 'default', moved, 'default');
             end if;
