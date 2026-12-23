@@ -46,6 +46,7 @@ async def lifespan(app: FastAPI):
     bridge.ensure_key()
     await asyncio.to_thread(bridge.ensure_registered)
     await db.open_pool()
+    await auth.ensure_admin_password()
     hermes.start_client()
     await engine.recover()
     await groups.recover()

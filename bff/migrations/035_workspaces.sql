@@ -73,7 +73,7 @@ begin
     -- The merge depends on the ids this installation really has: a missing account is skipped, never invented.
     if exists (select 1 from users where id = 'default') then
         insert into workspaces (id, name, owner_user_id, tenant_user_id, plan_id)
-        values ('ws_colorbox', 'Colorbox',
+        values ('ws_colorbox', coalesce((select nullif(btrim(company), '') from users where id = 'default'), 'Colorbox'),
                 case when exists (select 1 from users where id = 'user_owner') then 'user_owner' else 'default' end,
                 'default',
                 coalesce((select id from plans where id = 'bisnis'), (select plan_id from users where id = 'default')))
