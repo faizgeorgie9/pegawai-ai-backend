@@ -14,6 +14,7 @@ import httpx
 import pytest
 import respx
 from cryptography.fernet import Fernet
+from test_kb import xlsx_bytes
 from test_scheduler import with_db
 
 from bff import config, connections, integrations, kb
@@ -394,6 +395,7 @@ def test_drive_type_mapping():
     assert integrations.drive_kind("application/vnd.google-apps.spreadsheet") == "Google Sheets"
     assert integrations.drive_kind("application/pdf") == "PDF"
     assert integrations.drive_kind(integrations.DOCX) == "Word"
+    assert integrations.drive_kind(kb.XLSX) == "Excel"
     assert integrations.drive_kind("application/vnd.google-apps.folder") is None
     assert integrations.drive_kind("image/png") is None
     assert integrations.drive_file_id("https://docs.google.com/document/d/AbC_123-x/edit") == "AbC_123-x"
@@ -426,10 +428,12 @@ async def test_drive_import_exports_google_files_and_replaces_on_reimport(db):
                                                       "webViewLink": "https://docs.google.com/document/d/doc11/edit"})
         respx.get(f"{base}/files/sheet1").respond(json={"id": "sheet1", "name": "Harga", "mimeType": "application/vnd.google-apps.spreadsheet"})
         doc = respx.get(f"{base}/files/doc11/export").respond(text="﻿Kaos polos tersedia ukuran S M L.")
-        sheet = respx.get(f"{base}/files/sheet1/export").respond(text="produk,harga\nKaos,75000")
+        sheet = respx.get(f"{base}/files/sheet1/export").respond(content=xlsx_bytes({"Harga": [["produk", "harga"], ["Kaos", 75000]], "Stok": [["produk", "sisa"], ["Kaos", 12]]}))
         res = await integrations.drive_import(u, ["doc11", "sheet1"])
         assert qs(str(doc.calls[0].request.url))["mimeType"] == "text/plain"
-        assert qs(str(sheet.calls[0].request.url))["mimeType"] == "text/csv"
+        assert qs(str(sheet.calls[0].request.url))["mimeType"] == kb.XLSX
+        sheet_text = (await kb.get_text(u, res[1]["id"]))["text"]
+        assert "Kaos | 75000" in sheet_text and "Lembar: Stok" in sheet_text and "Kaos | 12" in sheet_text  # every sheet
         assert [r["status"] for r in res] == ["ready", "ready"] and res[0]["kind"] == "gdrive" and res[0]["refreshable"]
         assert res[0]["source"] == "https://docs.google.com/document/d/doc11/edit"
         again = await integrations.refresh_item(u, res[0]["id"])  # "Perbarui" replaces, never duplicates
@@ -449,13 +453,17 @@ async def test_drive_import_limits_and_types(db):
         respx.get(f"{base}/files/img11").respond(json={"id": "img11", "name": "foto.png", "mimeType": "image/png"})
         respx.get(f"{base}/files/txt11").respond(json={"id": "txt11", "name": "catatan", "mimeType": "text/plain", "size": "20"})
         respx.get(f"{base}/files/txt11", params={"alt": "media"}).respond(content="Catatan rapat hari ini".encode())
+        respx.get(f"{base}/files/xls11").respond(json={"id": "xls11", "name": "kas.xls", "mimeType": "application/vnd.ms-excel"})
+        respx.get(f"{base}/files/xlx11", params={"alt": "media"}).respond(content=xlsx_bytes({"Kas": [["Hari", "Masuk"], ["Senin", 250000]]}))  # before the metadata route, which matches any params
+        respx.get(f"{base}/files/xlx11").respond(json={"id": "xlx11", "name": "Kas Toko", "mimeType": kb.XLSX, "size": "9000"})
         respx.get(f"{base}/files/hug11").respond(json={"id": "hug11", "name": "Dokumen", "mimeType": "application/vnd.google-apps.document"})
         respx.get(f"{base}/files/hug11/export").respond(content=b"x" * (kb.MAX_PAGE_BYTES + 1))
-        res = await integrations.drive_import(u, ["big11", "img11", "txt11", "hug11"])
+        res = await integrations.drive_import(u, ["big11", "img11", "txt11", "hug11", "xls11", "xlx11"])
     assert not media.called  # rejected from the metadata, never downloaded
     by = {r["name"]: r for r in res}
     assert "terlalu besar" in by["big11"]["error"] and "belum didukung" in by["img11"]["error"] and "terlalu besar" in by["hug11"]["error"]
     assert by["catatan"]["status"] == "ready"  # name got the .txt extension for the shared extractor
+    assert by["Kas Toko"]["status"] == "ready" and ".xlsx" in by["xls11"]["error"]
     assert not await db.q1("select 1 from kb_items where user_id = %s and name in ('besar.pdf', 'foto.png')", u)
 
 

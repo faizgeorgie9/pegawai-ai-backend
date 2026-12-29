@@ -2,8 +2,10 @@
 The tests marked with_db need TEST_DATABASE_URL (see test_scheduler.py)."""
 import asyncio
 import io
+import re
 import uuid
 import zipfile
+from datetime import datetime
 
 import httpx
 import pytest
@@ -143,6 +145,61 @@ def test_extract_text_md_csv_docx_and_bad_files():
         kb.extract("a.txt", b"  \n ")
 
 
+def xlsx_bytes(sheets: dict[str, list[list]], edit=None) -> bytes:
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.remove(wb.active)
+    for title, rows in sheets.items():
+        ws = wb.create_sheet(title)
+        for r in rows:
+            ws.append(r)
+    if edit:
+        edit(wb)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_excel_reads_every_sheet_dates_percent_and_uncalculated_formulas():
+    def edit(wb):
+        wb["Ringkasan"]["B2"].number_format = "0%"
+        wb["Gaji"].sheet_state = "hidden"
+    t = kb.extract("Laporan.XLSX", xlsx_bytes({
+        "Kas": [["Buku Kas Desember"], [], ["Tanggal", "Keterangan", "Jumlah"], [datetime(2026, 12, 1), "Sewa | kios", 1500000], [datetime(2026, 12, 2), None, 0.1 + 0.2],
+                [None, "Total", "=SUM(C4:C5)"]],
+        "Ringkasan": [["Pos", "Porsi"], ["Margin", 0.11]], "Gaji": [["Nama", "Gaji"], ["Ani", 5000000]], "Kosong": []}, edit))
+    assert "Lembar: Kas (baris 1-6)" in t and "2026-12-01 | Sewa / kios | 1500000" in t and "2026-12-02 |  | 0.3" in t
+    assert " | Total | =SUM(C4:C5) (rumus belum dihitung)" in t
+    assert "Margin | 11%" in t and "Lembar: Gaji, tersembunyi" in t and "Ani | 5000000" in t and "Kosong" not in t
+
+
+def test_excel_blocks_keep_rows_whole_and_repeat_the_headings():
+    t = kb.extract("a.xlsx", xlsx_bytes({"Penjualan": [["Produk", "Jumlah", "Total"]] + [[f"Barang {i}", i, i * 1000] for i in range(500)]}))
+    pieces = kb.chunk(t)
+    assert len(pieces) > 5 and all(len(p) <= kb.CHUNK_CHARS and p.startswith("Lembar: Penjualan (baris ") and "Produk | Jumlah | Total" in p for p in pieces)
+    assert re.findall(r"^Barang (\d+) \| \1 \| \d+$", "\n\n".join(pieces), re.M) == [str(i) for i in range(500)]
+
+
+def test_excel_problems_have_a_plain_reason(monkeypatch):
+    with pytest.raises(ValueError, match="tidak bisa dibaca"):
+        kb.extract("a.xlsx", b"bukan excel")
+    with pytest.raises(ValueError, match="tidak bisa dibaca"):
+        kb.extract("a.xlsx", docx_bytes(["Word yang diganti namanya"]))
+    with pytest.raises(ValueError, match="kata sandi"):
+        kb.extract("a.xlsx", b"\xd0\xcf\x11\xe0" + b"\0" * 600)
+    with pytest.raises(ValueError, match="kosong"):
+        kb.extract("a.xlsx", xlsx_bytes({"Lembar1": []}))
+    with pytest.raises(ApiError, match="simpan ulang sebagai .xlsx"):
+        kb.check_file("Kas.XLS", 100)
+    big = xlsx_bytes({"A": [["Nama", "Nilai"]] + [["x" * 50, i] for i in range(200)]})
+    monkeypatch.setattr(kb, "MAX_TEXT_CHARS", 3000)
+    cut = kb.extract("a.xlsx", big)
+    assert len(cut) <= 3000 and cut.endswith("tidak tersimpan]")  # a cut is announced, never silent
+    monkeypatch.setattr(kb.excel, "MAX_XML_BYTES", 100)
+    with pytest.raises(ValueError, match="terlalu besar"):
+        kb.extract("a.xlsx", big)
+
+
 def test_html_to_text_drops_scripts_and_nav():
     html = ("<html><head><title>Judul  Situs</title><style>x{}</style></head><body><nav>menu</nav><script>var a=1</script>"
             "<h1>Halo</h1><p>Paragraf satu.</p><p>Dua &amp; tiga</p><footer>kaki</footer></body></html>")
@@ -167,7 +224,7 @@ def test_tsquery_uses_content_words_only():
 
 def test_drive_targets():
     assert kb.drive_target("https://docs.google.com/document/d/AbC_1-x/edit?usp=sharing") == ("https://docs.google.com/document/d/AbC_1-x/export?format=txt", "Google Docs")
-    assert kb.drive_target("https://docs.google.com/spreadsheets/d/S1/edit#gid=77")[0].endswith("/S1/export?format=csv&gid=77")
+    assert kb.drive_target("https://docs.google.com/spreadsheets/d/S1/edit#gid=77")[0].endswith("/S1/export?format=xlsx")  # all sheets
     assert kb.drive_target("https://drive.google.com/file/d/F1/view")[0] == "https://drive.google.com/uc?export=download&id=F1"
     assert kb.drive_target("https://drive.google.com/open?id=F2")[0].endswith("id=F2")
     assert kb.drive_target("https://drive.google.com/drive/folders/xyz")[0] == "folder"
@@ -238,6 +295,22 @@ async def test_items_are_scoped_to_the_user(db):
     await kb.delete_item(a, item["id"])
     assert await kb.search(a, "rahasia pelangi") == []
     assert not await db.q1("select 1 as x from kb_chunks where item_id = %s", item["id"])  # chunks go with the item
+
+
+@with_db
+async def test_read_named_returns_the_whole_document_and_respects_categories(db):
+    a, b = uid(), uid()
+    rows = [["Tanggal", "Jumlah"]] + [[f"hari {i}", i] for i in range(800)]
+    await kb.ingest_file(a, "Buku Kas.xlsx", xlsx_bytes({"Kas": rows}))
+    await kb.ingest_file(a, "Laporan Keuangan.xlsx", xlsx_bytes({"L": [["Pos", "Nilai"], ["Laba", 9]]}))
+    await kb.ingest_file(a, "Buku Tamu.txt", b"Tamu")
+    name, text = await kb.read_named(a, "[buku kas.xlsx]")
+    assert name == "Buku Kas.xlsx" and "hari 0 | 0" in text and "hari 799 | 799" in text
+    assert (await kb.read_named(a, "keuangan"))[0] == "Laporan Keuangan.xlsx"
+    assert sorted(await kb.read_named(a, "buku")) == ["Buku Kas.xlsx", "Buku Tamu.txt"]  # ambiguous: the employee picks
+    assert len(await kb.read_named(a, "tidak ada")) == 3 and len(await kb.read_named(a, "")) == 3
+    assert await kb.read_named(b, "Buku Kas.xlsx") == []  # another workspace
+    assert "Laporan Keuangan.xlsx" not in await kb.read_named(a, "Laporan Keuangan.xlsx", "siti")  # no finance access: as if absent
 
 
 @with_db

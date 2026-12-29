@@ -13,7 +13,7 @@ from xml.etree import ElementTree
 
 import httpx
 
-from . import db
+from . import db, excel
 from .errors import ApiError
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -27,7 +27,8 @@ CHUNK_CHARS = 1000
 CONTEXT_CHUNKS = 5                   # search hits per run
 CONTEXT_CHARS = 6000                 # whole KB block per run
 ATTACHED_CHARS = 3000                # per attached item: its first chunks
-FILE_TYPES = (".txt", ".md", ".csv", ".pdf", ".docx")
+FILE_TYPES = (".txt", ".md", ".csv", ".pdf", ".docx", ".xlsx")
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 UA = "PegawaiAI-KnowledgeBase/1.0"
 
 # ---------- text extraction ----------
@@ -102,6 +103,8 @@ def extract(name: str, data: bytes) -> str:
             raise ValueError("PDF ini tidak berisi teks yang bisa dibaca (mungkin hasil pindai berupa gambar).")
     elif ext == ".docx":
         text = _docx_text(data)
+    elif ext == ".xlsx":
+        text = excel.text(data, MAX_TEXT_CHARS, CHUNK_CHARS)
     elif ext in (".txt", ".md", ".csv"):
         text = _decode(data)
     else:
@@ -302,9 +305,7 @@ def drive_target(url: str) -> tuple[str, str] | None:
             return f"https://docs.google.com/document/d/{did}/export?format=txt", "Google Docs"
         if kind == "presentation":
             return f"https://docs.google.com/presentation/d/{did}/export?format=txt", "Google Slides"
-        gid = (parse_qs(u.query).get("gid") or parse_qs(u.fragment).get("gid") or [""])[0]
-        return (f"https://docs.google.com/spreadsheets/d/{did}/export?format=csv" + (f"&gid={gid}" if gid.isdigit() else ""),
-                "Google Sheets")
+        return f"https://docs.google.com/spreadsheets/d/{did}/export?format=xlsx", "Google Sheets"  # every sheet; csv is one sheet only
     if host == "drive.google.com":
         m = re.search(r"/file/d/([\w-]+)", u.path)
         fid = m.group(1) if m else (parse_qs(u.query).get("id") or [""])[0]
@@ -471,7 +472,7 @@ async def _ready(item: dict, text: str, name: str | None = None, kind: str | Non
 # Content types an original may be served with (allowlist; the browser never sniffs, see main.py kb_file).
 FILE_MIMES = {".pdf": "application/pdf", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8",
               ".csv": "text/csv; charset=utf-8",
-              ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+              ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".xlsx": XLSX}
 MAX_VIEW_CHARS = 200_000             # stored text returned for preview
 
 
@@ -481,6 +482,8 @@ def file_mime(name: str) -> str:
 
 def check_file(name: str, size: int) -> None:
     """Server-side type and size check; rejected files never become an item."""
+    if name.lower().endswith(".xls"):
+        raise ApiError(415, "Ini format Excel lama (.xls). Buka di Excel, simpan ulang sebagai .xlsx, lalu unggah lagi.")
     if not name.lower().endswith(FILE_TYPES):
         raise ApiError(415, f"Jenis berkas tidak didukung. Pakai: {', '.join(FILE_TYPES)}.")
     if size == 0:
@@ -539,8 +542,10 @@ async def _download(url: str) -> tuple[str, str, str]:
         text = _clean(await asyncio.to_thread(_pdf_text, body))
     elif ctype == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
         text = _clean(await asyncio.to_thread(_docx_text, body))
+    elif ctype == XLSX:
+        text = await asyncio.to_thread(extract, "x.xlsx", body)
     else:
-        raise Blocked("Jenis isi link ini belum didukung (bukan halaman web, teks, PDF, atau Word).")
+        raise Blocked("Jenis isi link ini belum didukung (bukan halaman web, teks, PDF, Word, atau Excel).")
     return ("gdrive", f"{drive[1]}: {_label(url)}", text) if drive else ("url", _label(url), text)
 
 
@@ -565,7 +570,7 @@ async def ingest_url(user_id: str, url: str) -> dict:
         kind, name, text = await _download(url)
     except Blocked as e:
         return await _fail(item, str(e))
-    except ValueError as e:  # unreadable PDF / Word file
+    except ValueError as e:  # unreadable PDF / Word / Excel file
         return await _fail(item, str(e))
     except Exception:
         return await _fail(item, "Link ini tidak bisa diproses.")
@@ -610,6 +615,21 @@ async def get_text(user_id: str, item_id: str, bot_id: str | None = None) -> dic
     rows = await db.q("select text from kb_chunks where item_id = %s order by pos", item["id"])
     text = (chr(10) * 2).join(r["text"] for r in rows)
     return {"text": text[:MAX_VIEW_CHARS], "truncated": len(text) > MAX_VIEW_CHARS, "category": item.get("category", "general")}
+
+
+async def read_named(user_id: str, name: str, bot_id: str | None = None) -> tuple[str, str] | list[str]:
+    """(name, whole stored text) of the document an employee asks for by name: the same name, else the only one containing it.
+    Otherwise the names to choose from. Documents outside the employee's categories are treated as absent."""
+    rows = await db.q("select id, name, category from kb_items where user_id = %s and status = 'ready' order by created_at desc", user_id)
+    if bot_id:
+        allowed = await agent_categories(bot_id)
+        rows = [r for r in rows if can_agent_access_item(bot_id, r, allowed=allowed)]
+    want = name.strip().strip("[]").strip().lower()
+    hits = [r for r in rows if r["name"].lower() == want][:1] or [r for r in rows if want and want in r["name"].lower()]
+    if len(hits) != 1:
+        return [r["name"] for r in hits or rows]
+    parts = await db.q("select text from kb_chunks where item_id = %s order by pos", hits[0]["id"])
+    return hits[0]["name"], "\n\n".join(p["text"] for p in parts)
 
 
 async def delete_item(user_id: str, item_id: str) -> None:
@@ -692,7 +712,9 @@ def block(saved: list[dict], chunks: list[dict]) -> str | None:
                              "Jangan mengarang isinya. Katakan apa adanya kepada pengguna.")
     if chunks:
         parts.append("Kutipan dari Knowledge Base pengguna yang mungkin relevan. Gunakan hanya jika cocok dengan pertanyaan, "
-                     "dan sebutkan nama sumbernya (dalam tanda kurung siku) saat memakai fakta dari sana.")
+                     "dan sebutkan nama sumbernya (dalam tanda kurung siku) saat memakai fakta dari sana. "
+                     "Ini hanya potongan: untuk menjumlah, menghitung, atau menyebut daftar lengkap, baca dulu dokumennya sampai habis "
+                     "dengan alat kb_read (bila tersedia), jangan menghitung dari potongan ini.")
         used = 0
         for c in chunks:
             piece = f"[{c['name']}]\n{c['text']}"

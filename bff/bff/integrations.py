@@ -24,11 +24,11 @@ GMAIL_API = "https://gmail.googleapis.com/gmail/v1"
 # Google-native files are exported; uploaded files are downloaded and read like uploads (same types as the KB file picker).
 GOOGLE_EXPORT = {
     "application/vnd.google-apps.document": ("text/plain", "Google Docs"),
-    "application/vnd.google-apps.spreadsheet": ("text/csv", "Google Sheets"),  # Drive exports the first sheet only
+    "application/vnd.google-apps.spreadsheet": (kb.XLSX, "Google Sheets"),  # every sheet; a csv export holds the first one only
     "application/vnd.google-apps.presentation": ("text/plain", "Google Slides"),
 }
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-UPLOADED = {"application/pdf": (".pdf", "PDF"), DOCX: (".docx", "Word"), "text/plain": (".txt", "Teks"),
+UPLOADED = {"application/pdf": (".pdf", "PDF"), DOCX: (".docx", "Word"), kb.XLSX: (".xlsx", "Excel"), "text/plain": (".txt", "Teks"),
             "text/markdown": (".md", "Markdown"), "text/x-markdown": (".md", "Markdown"), "text/csv": (".csv", "CSV")}
 DRIVE_PAGE = 25
 MAX_IMPORT_IDS = 10
@@ -58,6 +58,8 @@ def _denied(provider: str, name: str, body: bytes) -> ApiError:
     log.warning("%s answered 403: %s", provider, ", ".join(sorted(reasons)) or "no reason given")
     if reasons & {"accessNotConfigured", "SERVICE_DISABLED"}:
         return ApiError(503, f"Layanan {name} belum diaktifkan oleh admin. Hubungi admin Anda.", needs="admin")
+    if "exportSizeLimitExceeded" in reasons:
+        return ApiError(413, "Berkas Google ini terlalu besar untuk dibaca (maksimal 10 MB). Bagi menjadi beberapa berkas.")
     if reasons & {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}:
         return ApiError(403, f"Izin {name} kurang. Sambungkan ulang dan centang semua izin.", needs="reconnect")
     return ApiError(403, f"{name} menolak permintaan ini. Periksa izin akun Anda atau hubungkan ulang.")
@@ -215,6 +217,13 @@ async def drive_list(user_id: str, query: str = "", page: str | None = None, *, 
     return {"files": files, "next": d.get("nextPageToken")}
 
 
+async def _extract(name: str, data: bytes) -> str:
+    try:
+        return await asyncio.to_thread(kb.extract, name, data)
+    except ValueError as e:
+        raise ApiError(422, str(e))
+
+
 async def drive_read(user_id: str, file_id: str) -> tuple[str, str | None, str]:
     """(name, link, text) of one Drive file. Google files are exported, uploaded files are downloaded; same size and type limits as uploads."""
     if not ID_RE.fullmatch(file_id):
@@ -225,8 +234,12 @@ async def drive_read(user_id: str, file_id: str) -> tuple[str, str | None, str]:
     if meta.get("trashed"):
         raise ApiError(404, "Berkas ini ada di tempat sampah Drive.")
     if mime in GOOGLE_EXPORT:
-        r = await _request(user_id, "gdrive", "GET", f"{DRIVE_API}/files/{file_id}/export", params={"mimeType": GOOGLE_EXPORT[mime][0]})
-        text = kb._clean(kb._decode(r.content))
+        out = GOOGLE_EXPORT[mime][0]
+        r = await _request(user_id, "gdrive", "GET", f"{DRIVE_API}/files/{file_id}/export", params={"mimeType": out})
+        if out == kb.XLSX:
+            text = await _extract("x.xlsx", r.content)
+        else:
+            text = kb._clean(kb._decode(r.content))
     elif mime in UPLOADED:
         ext = UPLOADED[mime][0]
         fname = name if name.lower().endswith(ext) else name + ext
@@ -234,12 +247,11 @@ async def drive_read(user_id: str, file_id: str) -> tuple[str, str | None, str]:
         if size > kb.MAX_FILE_BYTES:
             raise ApiError(413, f"Berkas terlalu besar (maksimal {kb.MAX_FILE_BYTES // (1024 * 1024)} MB).")
         r = await _request(user_id, "gdrive", "GET", f"{DRIVE_API}/files/{file_id}", params={"alt": "media"}, cap=kb.MAX_FILE_BYTES)
-        try:
-            text = await asyncio.to_thread(kb.extract, fname, r.content)
-        except ValueError as e:
-            raise ApiError(422, str(e))
+        text = await _extract(fname, r.content)
+    elif mime == "application/vnd.ms-excel":
+        raise ApiError(415, "Ini format Excel lama (.xls). Simpan ulang sebagai .xlsx atau Google Sheets, lalu coba lagi.")
     else:
-        raise ApiError(415, "Jenis berkas ini belum didukung (pakai Docs, Sheets, Slides, PDF, Word, TXT, MD, atau CSV).")
+        raise ApiError(415, "Jenis berkas ini belum didukung (pakai Docs, Sheets, Slides, PDF, Word, Excel, TXT, MD, atau CSV).")
     return name, meta.get("webViewLink"), text
 
 
