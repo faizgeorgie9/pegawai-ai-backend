@@ -131,6 +131,7 @@ async def set_member_active(tenant_id: str, member_id: str, is_active: bool, act
                            contact=config.CONTACT_EMAIL, plan=plan["name"], used=used, limit=limit)
         row = await db.q1("update users set is_active = true, token_version = token_version + 1 where id = %s "
                           "returning id, name, email, role, is_active, must_change_password, created_at", member_id)
+        auth.invalidate_user_cache(member_id)
         return {"member": _member_view(row, ws["owner_user_id"])}
 
     if row["id"] == ws["owner_user_id"]:
@@ -142,6 +143,7 @@ async def set_member_active(tenant_id: str, member_id: str, is_active: bool, act
     row = await db.q1("update users set is_active = false, token_version = token_version + 1 where id = %s "
                       "returning id, name, email, role, is_active, must_change_password, created_at", member_id)
     auth.invalidate_bot_owner()
+    auth.invalidate_user_cache(member_id)
     return {"member": _member_view(row, ws["owner_user_id"])}
 
 

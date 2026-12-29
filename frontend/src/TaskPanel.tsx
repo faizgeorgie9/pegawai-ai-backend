@@ -130,6 +130,9 @@ function Edit({ t, onSaved, onCancel }: { t: TaskDetail; onSaved: (d: TaskDetail
   )
 }
 
+// The event list is capped by the BFF, so its length alone stops changing on a long task.
+const taskMark = (d: TaskDetail) => [d.status, d.line, d.runs.length, d.comments.length, d.events[d.events.length - 1]?.at].join('|')
+
 export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: string; edit: boolean; ask: Ask; onChanged: () => void; onClose: () => void }) {
   const { bots } = useData()
   const rp = useRp()
@@ -152,12 +155,15 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
   const live = !editing && (t?.status === 'ready' || t?.status === 'running')
   const changed = useRef(onChanged)
   changed.current = onChanged
+  const seenMark = useRef('') // what the board shows of this task; the board reloads only when it changes
+  seenMark.current = t ? taskMark(t) : ''
   useEffect(() => {
     if (!live) return
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
       api.task(id).then((d) => {
+        if (seenMark.current !== taskMark(d)) changed.current()
         setT(d)
-        changed.current()
       }, () => undefined)
     }, 4000)
     return () => window.clearInterval(timer)

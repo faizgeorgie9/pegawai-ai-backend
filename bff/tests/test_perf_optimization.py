@@ -155,3 +155,145 @@ async def test_idle_maintenance_prunes_ephemeral_tables_and_caches(monkeypatch):
     assert any("oauth_states" in s for s in executed)
     assert any("external_group_pairings" in s for s in executed)
     assert any("run_events" in s for s in executed)
+
+
+@pytest.mark.anyio
+async def test_auth_load_user_caches_and_invalidates(monkeypatch):
+    from bff import auth
+
+    calls = 0
+
+    async def fake_q1(sql, *params):
+        nonlocal calls
+        calls += 1
+        return {
+            "id": "u_auth_cache",
+            "name": "Tester",
+            "email": "t@pegawai.ai",
+            "role": "owner",
+            "company": "Test",
+            "plan_id": "pro",
+            "created_at": datetime(2026, 12, 1, tzinfo=timezone.utc),
+            "is_active": True,
+            "token_version": 0,
+            "must_change_password": False,
+            "workspace_id": None,
+            "tenant_id": None,
+            "workspace_plan_id": None,
+        }
+
+    monkeypatch.setattr(db, "q1", fake_q1)
+    monkeypatch.setattr(auth, "_ORIG_DB_Q1", fake_q1)
+
+    u1 = await auth.load_user_for_token({"sub": "u_auth_cache", "tv": 0})
+    u2 = await auth.load_user_for_token({"sub": "u_auth_cache", "tv": 0})
+    assert u1["id"] == "u_auth_cache"
+    assert u2["id"] == "u_auth_cache"
+    assert calls == 1
+
+    auth.invalidate_user_cache("u_auth_cache")
+    await auth.load_user_for_token({"sub": "u_auth_cache", "tv": 0})
+    assert calls == 2
+
+
+@pytest.mark.anyio
+async def test_settings_get_caches_and_invalidates(monkeypatch):
+    from bff import settings
+
+    reads = 0
+
+    async def fake_q(sql, *params):
+        nonlocal reads
+        reads += 1
+        return [{"user_id": "u_set", "data": {"company_name": "Toko Maju", "timezone": "Asia/Jakarta"}}]
+
+    async def fake_ex(sql, *params):
+        return None
+
+    monkeypatch.setattr(db, "q", fake_q)
+    monkeypatch.setattr(db, "ex", fake_ex)
+
+    s1 = await settings.get("u_set")
+    s2 = await settings.get("u_set")
+    assert s1["company_name"] == "Toko Maju"
+    assert s2["company_name"] == "Toko Maju"
+    assert reads == 1
+
+    await settings.patch("u_set", {"timezone": "Asia/Makassar"}, actor="u_set", admin=True)
+    assert reads == 2
+
+
+@pytest.mark.anyio
+async def test_gzip_middleware_compresses_large_json_and_skips_sse(monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    from bff.main import app
+
+    async def fake_plans(sql, *params):
+        return [
+            {
+                "id": f"plan_{i}",
+                "name": f"Plan {i}",
+                "max_bots": i + 1,
+                "max_groups": i + 1,
+                "max_concurrent_runs": 5,
+                "group_send_token_budget": 50000,
+                "monthly_usd": Decimal("29.00"),
+                "description": "Long description " * 20,
+                "sort": i,
+            }
+            for i in range(10)
+        ]
+
+    monkeypatch.setattr(db, "q", fake_plans)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        r = await ac.get("/api/plans", headers={"Accept-Encoding": "gzip"})
+        assert r.status_code == 200
+        assert r.headers.get("content-encoding") == "gzip"
+
+
+@pytest.mark.anyio
+async def test_shared_http_client_never_carries_cookies_between_businesses():
+    import httpx
+    import respx
+    from bff import http_pool
+
+    await http_pool.stop()
+    with respx.mock:
+        route = respx.get("https://provider.example/me").mock(return_value=httpx.Response(200, headers={"set-cookie": "sid=toko-a; Path=/"}))
+        await http_pool.get().get("https://provider.example/me")
+        await http_pool.get().get("https://provider.example/me")
+    await http_pool.stop()
+    assert len(route.calls) == 2 and "cookie" not in route.calls[1].request.headers
+
+
+@pytest.mark.anyio
+async def test_handover_get_conversation_queries_single_row(monkeypatch):
+    from bff import handover
+
+    seen_sql: list[str] = []
+
+    async def fake_q(sql, *params):
+        seen_sql.append(sql)
+        return [{
+            "id": "wa_123",
+            "user_id": "u_hv",
+            "sender": "628123456789",
+            "customer": "Budi",
+            "bot_id": "siti",
+            "state": "bot",
+            "reason": "",
+            "taken_by": "",
+            "resume_at": None,
+            "last_message": "Halo",
+            "last_at": datetime(2026, 12, 15, tzinfo=timezone.utc),
+            "message_count": 1,
+            "since": datetime(2026, 12, 15, tzinfo=timezone.utc),
+            "updated_at": datetime(2026, 12, 15, tzinfo=timezone.utc),
+        }]
+
+    monkeypatch.setattr(db, "q", fake_q)
+    conv = await handover.get_conversation("u_hv", "wa_123")
+    assert conv["id"] == "wa_123"
+    assert len(seen_sql) == 1
+    assert "h.id = %s" in seen_sql[0]

@@ -4,6 +4,7 @@ The signing secret is JWT_SECRET, never BFF_API_KEY: rotating the dev proxy key 
 a session. Each token carries `tv` (the user's token_version); /auth/logout bumps that column, so every
 token issued before the logout stops working without keeping a denylist.
 """
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -14,7 +15,7 @@ import uuid
 
 import jwt
 
-from . import config, db
+from . import cache, config, db
 from .errors import ApiError
 
 log = logging.getLogger(__name__)
@@ -122,8 +123,26 @@ def _public_user(row: dict) -> dict:
     return d
 
 
+_USER_TOKEN_CACHE = cache.TTLCache(max_entries=512, default_ttl=30.0)
+_USER_PROFILE_CACHE = cache.TTLCache(max_entries=512, default_ttl=30.0)
+
+
+def invalidate_user_cache(user_id: str | None = None) -> None:
+    """Drop cached session and profile entries for one user (or all users when user_id is None)."""
+    if user_id is None:
+        _USER_TOKEN_CACHE.clear()
+        _USER_PROFILE_CACHE.clear()
+        return
+    _USER_PROFILE_CACHE.invalidate(user_id)
+    _USER_TOKEN_CACHE.invalidate_matching(lambda k: isinstance(k, tuple) and len(k) == 2 and k[0] == user_id)
+
+
 async def get_user_by_id(user_id: str) -> dict | None:
     """Fetches user record by ID (sanitizing password hash and salt), with the workspace they belong to."""
+    if db.q1 is _ORIG_DB_Q1:
+        hit = _USER_PROFILE_CACHE.get(user_id)
+        if hit is not None:
+            return dict(hit)
     row = await db.q1(
         "SELECT id, name, email, role, company, plan_id, created_at, is_active, must_change_password, workspace_id, "
         "(SELECT w.name FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_name, "
@@ -131,7 +150,12 @@ async def get_user_by_id(user_id: str) -> dict | None:
         "(SELECT w.plan_id FROM workspaces w WHERE w.id = users.workspace_id) AS workspace_plan_id, "
         "(SELECT p.name FROM workspaces w JOIN plans p ON p.id = w.plan_id WHERE w.id = users.workspace_id) AS workspace_plan_name "
         "FROM users WHERE id = %s", user_id)
-    return _public_user(row) if row else None
+    if not row:
+        return None
+    pub = _public_user(row)
+    if db.q1 is _ORIG_DB_Q1:
+        _USER_PROFILE_CACHE.set(user_id, pub)
+    return dict(pub)
 
 
 async def load_user_for_token(payload: dict) -> dict:
@@ -145,6 +169,12 @@ async def load_user_for_token(payload: dict) -> dict:
     user_id = payload.get("sub")
     if not isinstance(user_id, str) or not user_id:
         raise ApiError(401, "Token autentikasi tidak valid atau rusak. Silakan login kembali.")
+    tv = int(payload.get("tv", 0))
+    cache_key = (user_id, tv)
+    if db.q1 is _ORIG_DB_Q1:
+        hit = _USER_TOKEN_CACHE.get(cache_key)
+        if hit is not None:
+            return dict(hit)
     row = await db.q1(
         "SELECT id, name, email, role, company, plan_id, created_at, is_active, token_version, must_change_password, "
         "workspace_id, "
@@ -156,21 +186,26 @@ async def load_user_for_token(payload: dict) -> dict:
         raise ApiError(401, "Akun Anda tidak ditemukan. Silakan login kembali.")
     if row.get("is_active") is False:
         raise ApiError(401, "Akun ini telah dinonaktifkan. Hubungi administrator perusahaan Anda.")
-    if int(payload.get("tv", 0)) != int(row.get("token_version") or 0):
+    if tv != int(row.get("token_version") or 0):
         raise ApiError(401, "Sesi Anda sudah berakhir. Silakan login kembali.")
     if row.get("workspace_plan_id"):
         row["plan_id"] = row["workspace_plan_id"]  # the plan belongs to the workspace, not to the login account
     row.pop("workspace_plan_id", None)
     row["tenant_id"] = row.get("tenant_id") or row["id"]
-    return _public_user(row)
+    pub = _public_user(row)
+    if db.q1 is _ORIG_DB_Q1:
+        _USER_TOKEN_CACHE.set(cache_key, pub)
+    return dict(pub)
 
 
-async def authenticate_header(authorization: str | None) -> dict:
+async def authenticate_header(authorization: str | None, *, payload: dict | None = None) -> dict:
     """Identity for one API request. Missing, broken, expired, logged-out tokens all raise 401."""
-    token = bearer_token(authorization)
-    if not token:
-        raise ApiError(401, "Silakan login terlebih dahulu untuk membuka halaman ini.")
-    return await load_user_for_token(decode_token(token))
+    if payload is None:
+        token = bearer_token(authorization)
+        if not token:
+            raise ApiError(401, "Silakan login terlebih dahulu untuk membuka halaman ini.")
+        payload = decode_token(token)
+    return await load_user_for_token(payload)
 
 
 async def revoke_session(authorization: str | None) -> bool:
@@ -189,6 +224,7 @@ async def revoke_session(authorization: str | None) -> bool:
     if not isinstance(user_id, str) or not user_id:
         return False
     row = await db.q1("UPDATE users SET token_version = token_version + 1 WHERE id = %s RETURNING token_version", user_id)
+    invalidate_user_cache(user_id)
     return bool(row)
 
 
@@ -273,7 +309,7 @@ async def authenticate(email: str, password: str) -> dict:
     if not user.get("salt") or not user.get("password_hash"):
         raise ApiError(401, "Akun belum memiliki kata sandi yang dikonfigurasi")
 
-    if not verify_password(password, user["salt"], user["password_hash"]):
+    if not await asyncio.to_thread(verify_password, password, user["salt"], user["password_hash"]):
         raise ApiError(401, "Email atau kata sandi tidak cocok")
 
     token = create_token(user["id"], user["email"], user["role"], user["name"], user.get("token_version") or 0)
@@ -320,11 +356,12 @@ async def change_password(user_id: str, current: str, new: str) -> dict:
     row = await db.q1("SELECT id, salt, password_hash FROM users WHERE id = %s", user_id)
     if not row or not row.get("salt") or not row.get("password_hash"):
         raise ApiError(400, "Akun ini belum bisa mengganti kata sandi. Hubungi admin usaha Anda.")
-    if not verify_password(current, row["salt"], row["password_hash"]):
+    if not await asyncio.to_thread(verify_password, current, row["salt"], row["password_hash"]):
         raise ApiError(403, "Kata sandi saat ini tidak cocok")
-    pw_hash, salt = hash_password(new)
+    pw_hash, salt = await asyncio.to_thread(hash_password, new)
     await db.ex("UPDATE users SET salt = %s, password_hash = %s, must_change_password = false WHERE id = %s",
                 salt, pw_hash, user_id)
+    invalidate_user_cache(user_id)
     return {"ok": True, "message": "Kata sandi berhasil diganti"}
 
 
@@ -358,7 +395,7 @@ async def register(name: str, email: str, password: str, company: str = "", plan
 
     user_id = f"user_{uuid.uuid4().hex[:10]}"
     workspace_id = f"ws_{uuid.uuid4().hex[:10]}"
-    pw_hash, salt = hash_password(password)
+    pw_hash, salt = await asyncio.to_thread(hash_password, password)
 
     # A new business is its own workspace, owned by the account that registered it. The two rows reference each
     # other (users.workspace_id <-> workspaces.owner_user_id), so the account exists first with no workspace,

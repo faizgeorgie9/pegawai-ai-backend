@@ -5,10 +5,11 @@ this module decorates that answer and never changes what Hermes accepts.
 Nothing here names a model version by hand. A display name is formatted from the real id, so a new version (or a
 whole new family) of a tested brand shows up on its own; adding a brand later is one entry in TESTED_BRANDS.
 """
+import asyncio
 import re
 from typing import Any
 
-from . import db, engine, subscription
+from . import cache, db, engine, subscription
 
 # Tier is internal: it decides which plan may use a model and which three recommendations are shown. It is never a
 # word on screen, so no tier label lives here.
@@ -438,10 +439,21 @@ def catalog_view(
     }
 
 
+_PLANS_CACHE = cache.TTLCache(max_entries=4, default_ttl=300.0)
+
+
+async def list_plans_for_catalog() -> list[dict[str, Any]]:
+    hit = _PLANS_CACHE.get("catalog")
+    if hit is not None:
+        return hit
+    rows = await db.q("select id, name, allowed_model_tiers from plans order by sort, id") or []
+    _PLANS_CACHE.set("catalog", rows)
+    return rows
+
+
 async def decorate(
     user_id: str, providers: list[dict[str, Any]], install_default: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """The same view for one workspace, read fresh: a plan change shows up on the next request, not in five minutes."""
-    plan = await engine.get_plan(user_id)
-    plans = await db.q("select id, name, allowed_model_tiers from plans order by sort, id") or []
+    plan, plans = await asyncio.gather(engine.get_plan(user_id), list_plans_for_catalog())
     return catalog_view(providers, plan, plans, install_default)

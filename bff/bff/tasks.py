@@ -477,11 +477,14 @@ async def board(uid: str, agent: str | None, group: str | None, q: str | None, a
     async def _fetch_col(cid: str):
         extra = " and (t.status <> 'done' or coalesce(t.completed_at, t.updated_at) >= now() - make_interval(days => %s))" if cid == "done" else ""
         tail = [DONE_VISIBLE_DAYS] if extra else []
-        rows_coro = db.q(f"{SELECT} where {where} and t.status = any(%s){extra} order by {ORDER[cid]} limit %s",
-                         *args, list(STATUSES[cid]), *tail, PER_COLUMN)
-        total_coro = db.q1(f"select count(*)::int as n from tasks t where {where} and t.status = any(%s){extra}",
-                           *args, list(STATUSES[cid]), *tail)
-        return await asyncio.gather(rows_coro, total_coro)
+        rows = await db.q(
+            f"select *, count(*) over()::int as _total from ({SELECT} where {where} and t.status = any(%s){extra} order by {ORDER[cid]}) sub limit %s",
+            *args, list(STATUSES[cid]), *tail, PER_COLUMN,
+        )
+        total = int(rows[0]["_total"]) if rows else 0
+        for r in rows:
+            r.pop("_total", None)
+        return rows, {"n": total}
 
     results = await asyncio.gather(*(_fetch_col(cid) for cid, _label, _hint in cols))
     out, found = [], []
@@ -498,12 +501,16 @@ async def detail(uid: str, tid: str) -> dict:
     row = await db.q1(f"{SELECT} where t.id = %s and t.user_id = %s", _task_uuid(tid), uid)
     if not row:
         raise ApiError(404, "Tugas tidak ditemukan")
-    kids = await db.q(f"{SELECT} where t.parent_id = %s and t.status <> 'archived' order by t.scheduled_at nulls last, t.created_at", row["id"])
-    cx = await _context(uid, [row, *kids])
-    runs = await db.q(f"select {usage._COLS}, r.started_at, r.finished_at from runs r where r.task_id = %s order by r.created_at desc limit 20", row["id"])
-    pricer = await costs.pricer_for(r["bot_id"] for r in runs)
-    comments = await db.q("select id, author, bot_id, text, created_at from task_comments where task_id = %s order by id", row["id"])
-    events = await db.q("select kind, payload, created_at from task_events where task_id = %s order by id desc limit 30", row["id"])
+    kids, runs, comments, events = await asyncio.gather(
+        db.q(f"{SELECT} where t.parent_id = %s and t.status <> 'archived' order by t.scheduled_at nulls last, t.created_at", row["id"]),
+        db.q(f"select {usage._COLS}, r.started_at, r.finished_at from runs r where r.task_id = %s order by r.created_at desc limit 20", row["id"]),
+        db.q("select id, author, bot_id, text, created_at from task_comments where task_id = %s order by id", row["id"]),
+        db.q("select kind, payload, created_at from task_events where task_id = %s order by id desc limit 30", row["id"]),
+    )
+    cx, pricer = await asyncio.gather(
+        _context(uid, [row, *kids]),
+        costs.pricer_for(r["bot_id"] for r in runs),
+    )
     return {**card(row, cx), "body": row["body"], "result": row["result"], "block_reason": row["block_reason"], "attempts": row["attempts"],
             "source": row["source"], "created_at": row["created_at"],
             "editable": row["status"] in EDITABLE,

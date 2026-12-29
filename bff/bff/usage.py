@@ -1,5 +1,6 @@
 """Token and USD usage views (side panel): totals, per-bot split and turn list for one conversation, per-bot totals and the
 monthly account view. Cost math lives in costs.py (see its docstring for the estimate rule)."""
+import asyncio
 from decimal import Decimal
 
 from . import costs, db
@@ -56,22 +57,30 @@ def aggregate(rows: list[dict], names: dict[str, str], pricer: costs.Pricer | No
 
 async def conversation(user_id: str, session_id: str | None, group_id: str | None, limit: Decimal | None) -> dict:
     col, val = ("r.group_id", group_id) if group_id else ("r.session_id", session_id)
-    rows = await db.q(f"select {_COLS} from runs r where r.user_id = %s and {col} = %s", user_id, val)
-    names = {b["id"]: b["name"] for b in await db.q("select id, name from bots where user_id = %s", user_id)}
+    rows, bot_rows, m = await asyncio.gather(
+        db.q(f"select {_COLS} from runs r where r.user_id = %s and {col} = %s", user_id, val),
+        db.q("select id, name from bots where user_id = %s", user_id),
+        costs.month(user_id, limit),  # the month block lets the panel show the limit next to this conversation
+    )
+    names = {b["id"]: b["name"] for b in bot_rows}
     d = aggregate(rows, names, await costs.pricer_for(r["bot_id"] for r in rows))
-    m = await costs.month(user_id, limit)  # the month block lets the panel show the limit next to this conversation
     d["month"] = {k: m[k] for k in ("cost", "limit", "remaining", "percent", "state", "basis")}
     return d
 
 
 async def per_bot(user_id: str, period: str) -> list[dict]:
     """Per-bot token totals plus USD cost (and whether it is an estimate), biggest first."""
-    if period == "month":
-        p = await costs.period(user_id)
-        rows = await costs.grouped(user_id, p["tz"], p["start"], p["end"])
-    else:
-        rows = await costs.grouped(user_id, "UTC", "-infinity", "infinity")
-    names = {b["id"]: b["name"] for b in await db.q("select id, name from bots where user_id = %s", user_id)}
+    async def _rows():
+        if period == "month":
+            p = await costs.period(user_id)
+            return await costs.grouped(user_id, p["tz"], p["start"], p["end"])
+        return await costs.grouped(user_id, "UTC", "-infinity", "infinity")
+
+    rows, bot_rows = await asyncio.gather(
+        _rows(),
+        db.q("select id, name from bots where user_id = %s", user_id),
+    )
+    names = {b["id"]: b["name"] for b in bot_rows}
     pricer = await costs.pricer_for(r["bot_id"] for r in rows)
     out: dict[str, dict] = {}
     for r in rows:

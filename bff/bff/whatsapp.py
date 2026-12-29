@@ -765,15 +765,14 @@ async def send_evolution_whatsapp_message(to: str, text: str, instance: Optional
         }
     }
     try:
-        import httpx
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            if resp.status_code in (200, 201):
-                log.info("Successfully sent WhatsApp reply via Evolution API to %s", clean_to)
-                return True
-            else:
-                log.warning("Evolution API failed to send to %s: %s - %s", clean_to, resp.status_code, resp.text)
-                return False
+        from . import http_pool
+        resp = await http_pool.get().post(url, headers=headers, json=payload, timeout=15.0)
+        if resp.status_code in (200, 201):
+            log.info("Successfully sent WhatsApp reply via Evolution API to %s", clean_to)
+            return True
+        else:
+            log.warning("Evolution API failed to send to %s: %s - %s", clean_to, resp.status_code, resp.text)
+            return False
     except Exception as e:
         log.warning("Exception sending WhatsApp message via Evolution API: %s", e)
         return False
@@ -784,12 +783,11 @@ async def get_evolution_connection_state(instance: Optional[str] = None) -> dict
     url = f"{EVOLUTION_API_URL}/instance/connectionState/{target_instance}"
     headers = {"apikey": EVOLUTION_API_KEY}
     try:
-        import httpx
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(url, headers=headers)
-            if resp.status_code == 200:
-                return resp.json()
-            return {"instance": target_instance, "state": "unknown", "status_code": resp.status_code}
+        from . import http_pool
+        resp = await http_pool.get().get(url, headers=headers, timeout=10.0)
+        if resp.status_code == 200:
+            return resp.json()
+        return {"instance": target_instance, "state": "unknown", "status_code": resp.status_code}
     except Exception as e:
         return {"instance": target_instance, "state": "disconnected", "error": str(e)}
 
@@ -799,28 +797,28 @@ async def get_evolution_qr(instance: Optional[str] = None) -> dict:
     url = f"{EVOLUTION_API_URL}/instance/connect/{target_instance}"
     headers = {"apikey": EVOLUTION_API_KEY}
     try:
-        import httpx
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(url, headers=headers)
-            if resp.status_code == 200:
-                return resp.json()
-            # If instance does not exist, try to create it
-            if resp.status_code == 404:
-                create_url = f"{EVOLUTION_API_URL}/instance/create"
-                create_payload = {
-                    "instanceName": target_instance,
-                    "token": f"token_{target_instance}",
-                    "qrcode": True,
-                    "integration": "WHATSAPP-BAILEYS"
-                }
-                c_resp = await client.post(create_url, headers=headers, json=create_payload)
-                if c_resp.status_code in (200, 201):
-                    # retry connect
-                    r2 = await client.get(url, headers=headers)
-                    if r2.status_code == 200:
-                        return r2.json()
-                    return c_resp.json()
-            return {"error": f"Evolution API returned status {resp.status_code}", "body": resp.text}
+        from . import http_pool
+        client = http_pool.get()
+        resp = await client.get(url, headers=headers, timeout=15.0)
+        if resp.status_code == 200:
+            return resp.json()
+        # If instance does not exist, try to create it
+        if resp.status_code == 404:
+            create_url = f"{EVOLUTION_API_URL}/instance/create"
+            create_payload = {
+                "instanceName": target_instance,
+                "token": f"token_{target_instance}",
+                "qrcode": True,
+                "integration": "WHATSAPP-BAILEYS"
+            }
+            c_resp = await client.post(create_url, headers=headers, json=create_payload, timeout=15.0)
+            if c_resp.status_code in (200, 201):
+                # retry connect
+                r2 = await client.get(url, headers=headers, timeout=15.0)
+                if r2.status_code == 200:
+                    return r2.json()
+                return c_resp.json()
+        return {"error": f"Evolution API returned status {resp.status_code}", "body": resp.text}
     except Exception as e:
         return {"error": f"Failed to connect to Evolution API: {e}"}
 
@@ -848,15 +846,14 @@ async def send_meta_whatsapp_message(to: str, text: str) -> bool:
         }
     }
     try:
-        import httpx
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            if resp.status_code in (200, 201):
-                log.info("Successfully sent WhatsApp reply to %s", clean_to)
-                return True
-            else:
-                log.warning("Meta API failed to send message to %s: %s - %s", clean_to, resp.status_code, resp.text)
-                return False
+        from . import http_pool
+        resp = await http_pool.get().post(url, headers=headers, json=payload, timeout=15.0)
+        if resp.status_code in (200, 201):
+            log.info("Successfully sent WhatsApp reply to %s", clean_to)
+            return True
+        else:
+            log.warning("Meta API failed to send message to %s: %s - %s", clean_to, resp.status_code, resp.text)
+            return False
     except Exception as e:
         log.warning("Exception sending WhatsApp message via Meta API: %s", e)
         return False

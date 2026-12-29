@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-from . import artifacts, auth, bots, config, cs_schema, db, engine
+from . import artifacts, auth, bots, config, cs_schema, db, engine, http_pool
 from .errors import ApiError
 
 log = logging.getLogger("bff.telegram")
@@ -156,8 +156,7 @@ async def send_chat_action(chat_id: int, action: str = "typing") -> None:
         return
     url = f"{TELEGRAM_API_BASE}/bot{_bot_token()}/sendChatAction"
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            await client.post(url, json={"chat_id": chat_id, "action": action})
+        await http_pool.get().post(url, json={"chat_id": chat_id, "action": action}, timeout=5.0)
     except Exception as e:
         log.debug("Telegram chat action failed for chat %s: %s", chat_id, e)
 
@@ -210,25 +209,25 @@ async def send_telegram_message(
 
         url = f"{TELEGRAM_API_BASE}/bot{bot_token}/sendMessage"
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.post(url, json=payload)
-                data = resp.json()
-                if not data.get("ok") and "parse" in data.get("description", "").lower():
-                    # Fallback to plain text with markdown symbols stripped
-                    log.warning("Telegram parse error, falling back to plain text for chat %s", chat_id)
-                    plain_text = re.sub(r"[*`_]", "", chunk)
-                    fallback_payload: Dict[str, Any] = {"chat_id": chat_id, "text": plain_text}
-                    if message_thread_id is not None:
-                        fallback_payload["message_thread_id"] = message_thread_id
-                    resp = await client.post(url, json=fallback_payload)
-                    data = resp.json()
-                entry = {"chat_id": chat_id, "text": formatted_chunk, "response": data, "timestamp": time.time()}
+            client = http_pool.get()
+            resp = await client.post(url, json=payload, timeout=15.0)
+            data = resp.json()
+            if not data.get("ok") and "parse" in data.get("description", "").lower():
+                # Fallback to plain text with markdown symbols stripped
+                log.warning("Telegram parse error, falling back to plain text for chat %s", chat_id)
+                plain_text = re.sub(r"[*`_]", "", chunk)
+                fallback_payload: Dict[str, Any] = {"chat_id": chat_id, "text": plain_text}
                 if message_thread_id is not None:
-                    entry["message_thread_id"] = message_thread_id
-                if token is not None:
-                    entry["custom_token"] = True
-                _record_outbox(entry)
-                results.append(data)
+                    fallback_payload["message_thread_id"] = message_thread_id
+                resp = await client.post(url, json=fallback_payload, timeout=15.0)
+                data = resp.json()
+            entry = {"chat_id": chat_id, "text": formatted_chunk, "response": data, "timestamp": time.time()}
+            if message_thread_id is not None:
+                entry["message_thread_id"] = message_thread_id
+            if token is not None:
+                entry["custom_token"] = True
+            _record_outbox(entry)
+            results.append(data)
         except Exception as e:
             log.error("Failed to send Telegram message to chat %s: %s", chat_id, type(e).__name__)
             results.append({"ok": False, "error": type(e).__name__})

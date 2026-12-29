@@ -37,7 +37,7 @@ async def open_pool() -> None:
     pool = AsyncConnectionPool(
         config.DATABASE_URL,
         min_size=4,
-        max_size=max(config.DB_POOL_MAX_SIZE, 20),
+        max_size=max(config.DB_POOL_MAX_SIZE, 4),
         open=False,
         max_idle=300,
         max_lifetime=1800,

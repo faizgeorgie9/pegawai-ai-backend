@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api, asStr, errText, subscribe } from './bff'
 import type { Bot, ContentPlan, GroupMsg, ToolChip } from './bff'
 import { LiveSteps } from './LiveSteps'
@@ -37,7 +37,10 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
   const group = groups.find((g) => g.id === id)
   const asked = useVisibleActions((a) => a.source?.group_id === id) // cards for what this team's agents asked here
   const admin = useAdminMode()
-  const members = (group?.members ?? []).map((m) => bots.find((b) => b.id === m)).filter((b): b is Bot => !!b)
+  const members = useMemo(
+    () => (group?.members ?? []).map((m) => bots.find((b) => b.id === m)).filter((b): b is Bot => !!b),
+    [group?.members, bots],
+  )
   const [msgs, setMsgs] = useState<GroupMsg[]>([])
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [error, setError] = useState('')
@@ -50,10 +53,6 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
   const [pending, setPending] = useState<string[]>([]) // ids of queued user messages
   const [kbBusy, setKbBusy] = useState(false) // the BFF is reading a link this message asked to save
   const [problem, setProblem] = useState<Problem>(null)
-  const [draft, setDraft] = useState('')
-  const kb = useKbTray(draft)
-  const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
-  const [pick, setPick] = useState(0)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [more, setMore] = useState(false)
   const moreBtn = useRef<HTMLButtonElement>(null)
@@ -62,7 +61,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   const anchor = useRef<number | null>(null)
-  const box = useRef<HTMLTextAreaElement>(null)
+  const planRaf = useRef<number>(0)
   const epoch = useRef(0)
   const running = !!group?.running
   const memberNames = members.map((m) => m.name).join(', ')
@@ -76,7 +75,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
   }, [more])
 
   // The strip above the composer only shows while the pending plan's approve buttons are out of view.
-  function syncPlanOut() {
+  const syncPlanOut = useCallback(() => {
     const card = planPending && document.getElementById(`plan-${planPending.id}`)
     const view = scroller.current
     const target = card?.querySelector('.approval-actions') ?? card
@@ -84,20 +83,26 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
     const a = target.getBoundingClientRect()
     const b = view.getBoundingClientRect()
     setPlanOut(a.bottom < b.top + 40 || a.top > b.bottom - 40)
-  }
-  useEffect(syncPlanOut, [msgs])
+  }, [planPending])
+  useEffect(() => {
+    syncPlanOut()
+  }, [syncPlanOut, msgs])
+  useEffect(() => () => {
+    if (planRaf.current) window.cancelAnimationFrame(planRaf.current)
+  }, [])
+  const schedulePlanOut = useCallback(() => {
+    if (planRaf.current) return
+    planRaf.current = window.requestAnimationFrame(() => {
+      planRaf.current = 0
+      syncPlanOut()
+    })
+  }, [syncPlanOut])
 
   function goToPlan() {
     const card = planPending && document.getElementById(`plan-${planPending.id}`)
     const target = card?.querySelector('.approval-actions') ?? card
     target?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
-
-  useEffect(() => {
-    if (!location.hash.includes('tulis=1')) return
-    const t = window.setTimeout(() => box.current?.focus(), 150) // "Minta tim Anda" on Beranda: the message box is ready
-    return () => window.clearTimeout(t)
-  }, [id, state])
 
   useEffect(() => {
     viewing(groupPath(id))
@@ -235,12 +240,6 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
       anchor.current = null
     } else if (stick.current) el.scrollTop = el.scrollHeight
   }, [msgs, turn, planOut])
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = Math.min(el.scrollHeight, 160) + 'px'
-  }, [draft])
 
   async function loadOlder() {
     if (older || !hasMore || msgs.length === 0) return
@@ -258,15 +257,10 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
     }
   }
 
-  async function send(mode: 'queue' | 'steer') {
-    const text = draft.trim()
-    if (!text) return
-    setDraft('')
-    setMention(null)
+  const sendText = useCallback(async (text: string, mode: 'queue' | 'steer', ids: string[]): Promise<boolean> => {
     setProblem(null)
     askNotify()
     stick.current = true
-    const ids = kb.take()
     setKbBusy(asksToSave(text))
     try {
       const r = await api.sendGroup(id, text, mode, ids)
@@ -274,12 +268,18 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
         setMsgs((cur) => (cur.some((x) => sameId(x.id, r.message.id)) ? cur : [...cur, r.message]))
         if (r.queued) setPending((p) => [...p, r.message.id])
       }
+      setKbBusy(false)
+      return true
     } catch (e) {
-      setDraft((d) => d || text)
       setProblem({ text: errText(e), upgrade: e instanceof ApiError && e.upgrade })
+      setKbBusy(false)
+      return false
     }
-    setKbBusy(false)
-  }
+  }, [id, askNotify])
+
+  const handlePlanState = useCallback((mid: string, st: Pick<ContentPlan, 'task_id' | 'state'>) => {
+    setMsgs((cur) => cur.map((x) => (x.id === mid && x.plan ? { ...x, plan: { ...x.plan, ...st } } : x)))
+  }, [])
 
   // A queued message leaves the queue either way: delivered now, or removed. A 409 means the agent already picked it up.
   async function queuedAction(mid: string, act: 'steer' | 'cancel') {
@@ -310,27 +310,6 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
     } catch (e) {
       setProblem({ text: errText(e) })
     }
-  }
-
-  function track(el: HTMLTextAreaElement) {
-    const upto = el.value.slice(0, el.selectionStart)
-    const m = /(^|\s)@([\p{L}\p{N}_]*)$/u.exec(upto)
-    setMention(m ? { start: upto.length - m[2].length - 1, query: m[2].toLowerCase() } : null)
-    setPick(0)
-  }
-  const options = mention ? members.filter((b) => b.name.toLowerCase().replace(/\s/g, '').startsWith(mention.query)) : []
-  function choose(b: Bot) {
-    if (!mention || !box.current) return
-    const caret = box.current.selectionStart
-    const name = '@' + b.name.replace(/\s/g, '') + ' '
-    const next = draft.slice(0, mention.start) + name + draft.slice(caret)
-    setDraft(next)
-    setMention(null)
-    const at = mention.start + name.length
-    window.setTimeout(() => {
-      box.current?.focus()
-      box.current?.setSelectionRange(at, at)
-    }, 0)
   }
 
   if (!group) {
@@ -457,7 +436,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           const el = e.currentTarget
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
           if (el.scrollTop < 60) void loadOlder()
-          syncPlanOut()
+          schedulePlanOut()
         }}
       >
         <MentionsCtx.Provider value={members}>
@@ -481,7 +460,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
             </div>
           )}
           {msgs.filter((m) => !pending.includes(m.id)).map((m) => (
-            <GroupBubble key={m.id} m={m} members={members} bot={bots.find((b) => b.id === m.bot_id)} queued={pending.includes(m.id)} thought={thoughts[m.run_id ?? '']} onPlanState={(st) => setMsgs((cur) => cur.map((x) => (x.id === m.id && x.plan ? { ...x, plan: { ...x.plan, ...st } } : x)))} />
+            <GroupBubble key={m.id} m={m} members={members} bot={bots.find((b) => b.id === m.bot_id)} queued={pending.includes(m.id)} thought={thoughts[m.run_id ?? '']} onPlanState={handlePlanState} />
           ))}
           {turn && <LiveBubble t={turn} bot={bots.find((b) => b.id === turn.bot)} />}
           {asked.map((a) => (
@@ -526,6 +505,96 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
             )}
           </p>
         )}
+        <GroupComposer
+          group={group}
+          members={members}
+          running={running}
+          phone={phone}
+          admin={admin}
+          kbBusy={kbBusy}
+          state={state}
+          onSend={sendText}
+          onStop={stop}
+        />
+      </div>
+    </section>
+    </Split>
+  )
+}
+
+function GroupComposer({
+  group,
+  members,
+  running,
+  phone,
+  admin,
+  kbBusy,
+  state,
+  onSend,
+  onStop,
+}: {
+  group: { id: string; name: string; mention_only?: boolean }
+  members: Bot[]
+  running: boolean
+  phone: boolean
+  admin: boolean
+  kbBusy: boolean
+  state: 'loading' | 'ok' | 'error'
+  onSend: (text: string, mode: 'queue' | 'steer', ids: string[]) => Promise<boolean>
+  onStop: () => Promise<void>
+}) {
+  const [draft, setDraft] = useState('')
+  const kb = useKbTray(draft)
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
+  const [pick, setPick] = useState(0)
+  const box = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!location.hash.includes('tulis=1')) return
+    const t = window.setTimeout(() => box.current?.focus(), 150) // "Minta tim Anda" on Beranda: the message box is ready
+    return () => window.clearTimeout(t)
+  }, [group.id, state])
+
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = Math.min(el.scrollHeight, 160) + 'px'
+  }, [draft])
+
+  function track(el: HTMLTextAreaElement) {
+    const upto = el.value.slice(0, el.selectionStart)
+    const m = /(^|\s)@([\p{L}\p{N}_]*)$/u.exec(upto)
+    setMention(m ? { start: upto.length - m[2].length - 1, query: m[2].toLowerCase() } : null)
+    setPick(0)
+  }
+  const options = mention ? members.filter((b) => b.name.toLowerCase().replace(/\s/g, '').startsWith(mention.query)) : []
+  function choose(b: Bot) {
+    if (!mention || !box.current) return
+    const caret = box.current.selectionStart
+    const name = '@' + b.name.replace(/\s/g, '') + ' '
+    const next = draft.slice(0, mention.start) + name + draft.slice(caret)
+    setDraft(next)
+    setMention(null)
+    const at = mention.start + name.length
+    window.setTimeout(() => {
+      box.current?.focus()
+      box.current?.setSelectionRange(at, at)
+    }, 0)
+  }
+
+  async function submit(mode: 'queue' | 'steer') {
+    const text = draft.trim()
+    if (!text) return
+    setDraft('')
+    setMention(null)
+    const ids = kb.take()
+    const ok = await onSend(text, mode, ids)
+    if (!ok) setDraft((d) => d || text)
+  }
+
+  return (
+    <>
         {group.mention_only && !running && members.length > 0 && (
           <p className="mention-note">Pegawai AI menjawab hanya jika disebut namanya, misalnya @{members[0].name.split(' ')[0]}.</p>
         )}
@@ -533,7 +602,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           className="composer"
           onSubmit={(e) => {
             e.preventDefault()
-            void send('queue')
+            void submit('queue')
           }}
         >
           {options.length > 0 && (
@@ -562,7 +631,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
             placeholder={
               running
                 ? RUNNING_PLACEHOLDER
-                : group?.mention_only
+                : group.mention_only
                   ? 'Tulis pesan untuk rekan kerja, atau @nama pegawai AI agar ia ikut menjawab.'
                   : phone
                     ? 'Tulis tugas untuk grup, atau @nama'
@@ -591,7 +660,7 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
               }
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
-                void send(running && isSteerKey(e) ? 'steer' : 'queue')
+                void submit(running && isSteerKey(e) ? 'steer' : 'queue')
               }
             }}
           />
@@ -599,11 +668,11 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
             <KbAttach kb={kb} />
             {running && (
               <>
-                <button type="button" className="btn stop" onClick={() => void stop()}>
+                <button type="button" className="btn stop" onClick={() => void onStop()}>
                   <span className="square" aria-hidden="true" />
                   Berhenti
                 </button>
-                <button type="button" className="btn soft" onClick={() => void send('steer')} disabled={!draft.trim()} title={STEER_TIP}>
+                <button type="button" className="btn soft" onClick={() => void submit('steer')} disabled={!draft.trim()} title={STEER_TIP}>
                   Kirim sekarang <kbd>{STEER_KEY}</kbd>
                 </button>
               </>
@@ -618,13 +687,11 @@ export default function GroupChat({ id, onRail }: { id: string; onRail: () => vo
           {!admin && <>Percakapan ini dapat dilihat pemilik usaha. </>}
           {admin && <a href="#/marketing">Pakai formulir brief</a>}
         </p>
-      </div>
-    </section>
-    </Split>
+    </>
   )
 }
 
-function GroupBubble({ m, members, bot, queued, thought, onPlanState }: { m: GroupMsg; members: Bot[]; bot?: Bot; queued: boolean; thought?: { text: string; seconds?: number }; onPlanState: (s: Pick<ContentPlan, 'task_id' | 'state'>) => void }) {
+const GroupBubble = memo(function GroupBubble({ m, members, bot, queued, thought, onPlanState }: { m: GroupMsg; members: Bot[]; bot?: Bot; queued: boolean; thought?: { text: string; seconds?: number }; onPlanState: (mid: string, s: Pick<ContentPlan, 'task_id' | 'state'>) => void }) {
   if (m.role === 'system') return <p className="sys-msg">{m.text}</p>
   if (m.role === 'user') {
     const clean = cleanTaskText(m.text)
@@ -680,11 +747,11 @@ function GroupBubble({ m, members, bot, queued, thought, onPlanState }: { m: Gro
           </p>
         )}
         {m.task && <a className="task-chip" href="#/kanban">Tugas: {m.task.title}</a>}
-        {m.plan && <PlanCard groupId={m.group_id} messageId={m.id} plan={m.plan} onState={onPlanState} />}
+        {m.plan && <PlanCard groupId={m.group_id} messageId={m.id} plan={m.plan} onState={(st) => onPlanState(m.id, st)} />}
       </div>
     </div>
   )
-}
+})
 
 // The group engine's "nothing to add" reply ([SILENT], see groups.SILENT): protocol, never words on screen.
 const SILENT_MARKER = '[SILENT]'

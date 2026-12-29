@@ -1,7 +1,7 @@
 // The cache is what lets Beranda's boot-time warm-up and the mounted page share one request, and what a
 // 401 must drop before the login screen is shown. These tests pin the three behaviours the page relies on.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cachedRead, clearReads, forgetReads } from './session-cache'
+import { cachedRead, clearReads, forgetReads, onLinkIntent } from './session-cache'
 
 // jsdom in this runner has no storage (Node 26's global shadows it), so the token scope gets a real
 // in-memory one; `session-cache` reads the bare global, exactly as it does in the browser.
@@ -67,5 +67,27 @@ describe('cachedRead', () => {
     await cachedRead('b', b)
     expect(a).toHaveBeenCalledTimes(2)
     expect(b).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('onLinkIntent', () => {
+  it('registers multiple intents with one delegated listener set and fires on matching target', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const a = vi.fn()
+    const b = vi.fn()
+    onLinkIntent('a[href="#/test-intent-a"]', a, 'test-intent-a')
+    onLinkIntent('a[href="#/test-intent-b"]', b, 'test-intent-b')
+    // Only the initial 3 delegated listeners are ever attached regardless of registrations
+    expect(addSpy.mock.calls.length).toBeLessThanOrEqual(3)
+
+    const link = document.createElement('a')
+    link.setAttribute('href', '#/test-intent-b')
+    document.body.appendChild(link)
+    link.dispatchEvent(new Event('pointerover', { bubbles: true }))
+
+    expect(a).not.toHaveBeenCalled()
+    expect(b).toHaveBeenCalledTimes(1)
+    link.remove()
+    addSpy.mockRestore()
   })
 })

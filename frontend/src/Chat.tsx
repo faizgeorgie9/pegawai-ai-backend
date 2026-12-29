@@ -44,7 +44,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
   const bump = () => setPv((n) => n + 1)
   const admin = useAdminMode()
   const wide = useMedia('(min-width: 901px)') // the rail (with its own Percakapan baru) is always visible; the header copy is for the sheet
-  const { setDialog, askNotify, refreshMe, viewing, runs } = useData()
+  const { bots, setDialog, askNotify, refreshMe, viewing, runs } = useData()
   const attached = useRef('') // last run this view followed, so a run is never attached twice
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const stored = useRef<{ rows: Raw[]; turns: number }>({ rows: [], turns: 0 }) // loaded history: the first `turns` messages come from `rows`
@@ -68,6 +68,9 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     runIdRef.current = run?.id ?? ''
   }, [run?.id])
   const unstream = useRef<(() => void) | null>(null)
+  const deltaBuf = useRef('')
+  const deltaRaf = useRef(0)
+  const sessionsTimer = useRef(0)
   const epoch = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
@@ -159,7 +162,23 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
   function attach(runId: string, key: string) {
     attached.current = runId
     live.current = key
+    deltaBuf.current = ''
+    if (deltaRaf.current) {
+      window.cancelAnimationFrame(deltaRaf.current)
+      deltaRaf.current = 0
+    }
+    const flushDelta = () => {
+      if (deltaRaf.current) {
+        window.cancelAnimationFrame(deltaRaf.current)
+        deltaRaf.current = 0
+      }
+      const chunk = deltaBuf.current
+      if (!chunk) return
+      deltaBuf.current = ''
+      edit(key, (m) => ({ ...m, content: m.content + chunk, approval: undefined }))
+    }
     const finish = () => {
+      flushDelta()
       unstream.current?.()
       unstream.current = null
       setRun(null)
@@ -168,34 +187,49 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
       bump()
       onSessions()
       loadTimes(sidRef.current)
-      window.setTimeout(onSessions, 6000) // Hermes names the topic a few seconds later
+      if (sessionsTimer.current) window.clearTimeout(sessionsTimer.current)
+      sessionsTimer.current = window.setTimeout(() => {
+        sessionsTimer.current = 0
+        onSessions()
+      }, 6000) // Hermes names the topic a few seconds later
     }
     const stop = subscribe(
       `/runs/${encodeURIComponent(runId)}/stream`,
       {
-        snapshot: (d) =>
+        snapshot: (d) => {
+          flushDelta()
           edit(key, (m) => ({
             ...m,
             content: asStr(d.output) || m.content,
             reasoning: asStr(d.reasoning) || m.reasoning,
             tools: toolsFrom(d.tools ?? d.tool_events ?? d.events) ?? m.tools,
             clarify: toClarify(d.clarify) ?? m.clarify,
-          })),
-        delta: (d) => edit(key, (m) => ({ ...m, content: m.content + asStr(d.text), approval: undefined })),
+          }))
+        },
+        delta: (d) => {
+          deltaBuf.current += asStr(d.text)
+          if (!deltaRaf.current) deltaRaf.current = window.requestAnimationFrame(flushDelta)
+        },
         reasoning: (d) => {
           const t = asStr(d.text)
           if (t) edit(key, (m) => ({ ...m, reasoning: m.reasoning ? m.reasoning + '\n\n' + t : t }))
           bump()
         },
         tool: (d) => edit(key, (m) => ({ ...m, tools: applyTool(m.tools, d) })),
-        approval: (d) =>
+        approval: (d) => {
+          flushDelta()
           edit(key, (m) => ({
             ...m,
             approval: { request_id: asStr(d.request_id), description: asStr(d.description), choices: Array.isArray(d.choices) ? d.choices.map((c: unknown) => asStr(c)) : [] },
-          })),
-        clarify: (d) => edit(key, (m) => ({ ...m, clarify: toClarify(d) })),
+          }))
+        },
+        clarify: (d) => {
+          flushDelta()
+          edit(key, (m) => ({ ...m, clarify: toClarify(d) }))
+        },
         clarify_done: () => edit(key, (m) => ({ ...m, clarify: undefined })),
         done: (d) => {
+          flushDelta()
           const status = asStr(d.status).toLowerCase()
           const usage = d.usage ? usageOf(d.usage) : undefined
           edit(key, (m) => ({
@@ -266,8 +300,11 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     if (!sid) return
     void (async () => {
       try {
+        const activeP = api.runs('active').catch(() => [])
         const msgs = await loadLatest(sid, mine)
         if (mine !== epoch.current) return
+        setMessages(msgs)
+        loadTimes(sid) // after the messages are in place: it writes the durations onto them
         // Contract gap G1: stored messages may not carry the run's files, so read them per session instead.
         // When they do carry files, that is the better source and this section stays hidden. The read is skipped
         // while the artifacts endpoint does not exist (features.ts), so a session open costs no 404.
@@ -279,12 +316,10 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
             () => undefined, // optional: the section simply does not appear
           )
         }
-        const active = await api.runs('active').catch(() => [])
+        const active = await activeP
         if (mine !== epoch.current) return
         const r = active.find((x) => x.bot_id === bot.id && x.session_id === sid && x.kind !== 'group')
         if (r) follow(r.id, r.input, msgs)
-        else setMessages(msgs)
-        loadTimes(sid)
       } catch (e) {
         if (mine === epoch.current && !isAbort(e)) setProblem({ text: errText(e) })
       } finally {
@@ -294,7 +329,11 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
     // attach/onSessions are stable enough for this effect: it must only re-run when the session changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sid, bot.id])
-  useEffect(() => () => unstream.current?.(), [])
+  useEffect(() => () => {
+    unstream.current?.()
+    if (deltaRaf.current) window.cancelAnimationFrame(deltaRaf.current)
+    if (sessionsTimer.current) window.clearTimeout(sessionsTimer.current)
+  }, [])
 
   // A run that starts in this session while the view is open and idle (the next turn of an evaluation sequence run
   // by the server): reload the messages, so the finished turn shows, and follow the new run live.
@@ -555,6 +594,7 @@ export default function Chat({ bot, sid, sessions, onSessions, onRail, onHistory
               key={m.key}
               m={m}
               bot={bot}
+              bots={bots}
               model={active?.model}
               showThink={showThink}
               live={running && i === messages.length - 1 && m.role === 'assistant'}
@@ -677,6 +717,7 @@ function PlainAnswer({ text, live }: { text: string; live: boolean }) {
 const Message = memo(function Message(p: {
   m: ChatMessage
   bot: Bot
+  bots: Bot[]
   model?: string
   showThink: boolean
   live: boolean
@@ -684,8 +725,7 @@ const Message = memo(function Message(p: {
   onApprove: (m: ChatMessage, deny: boolean) => void
   onAnswer: (m: ChatMessage, text: string) => Promise<void>
 }) {
-  const { m, bot, live } = p
-  const { bots } = useData()
+  const { m, bot, bots, live } = p
   const admin = useAdminMode() // model names and token counts are admin detail
   const sender = m.from_bot ? bots.find((b) => b.id === m.from_bot) : undefined
   const cs = useMemo(() => (m.role === 'assistant' ? csFromText(m.content) : null), [m.role, m.content])

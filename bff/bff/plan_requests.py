@@ -368,6 +368,9 @@ async def decide(request_id: str, actor_id: str, approve: bool, note) -> dict:
         auth.invalidate_bot_owner()
     await db.ex("update workspaces set plan_id = %s where id = %s", target["id"], ws_id)
     await db.ex("update users set plan_id = %s where workspace_id = %s", target["id"], ws_id)
+    from . import engine
+    auth.invalidate_user_cache()
+    engine.invalidate_plan(tenant)
     done = await db.q1(
         "update plan_requests set status = 'approved', note = %s, decided_by = %s, decided_at = now() "
         "where id = %s and status = 'pending' returning id", text or None, actor_id, request_id)

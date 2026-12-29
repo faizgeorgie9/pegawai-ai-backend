@@ -11,6 +11,8 @@ from .errors import ApiError
 
 UNKNOWN = "tidak diketahui"
 _cache: dict[str, str] = {}
+_MODEL_MTIME_CACHE: dict[str, tuple[str, int, tuple[str, str]]] = {}
+_SOUL_MTIME_CACHE: dict[str, tuple[str, int, str]] = {}
 
 
 async def hermes_version() -> str:
@@ -41,24 +43,43 @@ def bff_commit() -> str | None:
 
 
 def model_of(bot: str) -> tuple[str, str]:
-    """(model, provider) from the profile config.yaml."""
+    """(model, provider) from the profile config.yaml, mtime-cached to avoid repeated YAML parsing."""
     try:
-        data = YAML(typ="safe").load((hermes.profile_dir(bot) / "config.yaml").read_text(encoding="utf-8")) or {}
+        cfg = hermes.profile_dir(bot) / "config.yaml"
+        cfg_str = str(cfg)
+        mtime_ns = cfg.stat().st_mtime_ns
+        cached = _MODEL_MTIME_CACHE.get(bot)
+        if cached and cached[0] == cfg_str and cached[1] == mtime_ns:
+            return cached[2]
+        data = YAML(typ="safe").load(cfg.read_text(encoding="utf-8")) or {}
         m = data.get("model")
     except Exception:
+        _MODEL_MTIME_CACHE.pop(bot, None)
         return UNKNOWN, UNKNOWN
     if isinstance(m, str):
-        return m or UNKNOWN, str(data.get("provider") or UNKNOWN)
-    if isinstance(m, dict):
-        return str(m.get("default") or m.get("name") or UNKNOWN), str(m.get("provider") or UNKNOWN)
-    return UNKNOWN, UNKNOWN
+        res = (m or UNKNOWN, str(data.get("provider") or UNKNOWN))
+    elif isinstance(m, dict):
+        res = (str(m.get("default") or m.get("name") or UNKNOWN), str(m.get("provider") or UNKNOWN))
+    else:
+        res = (UNKNOWN, UNKNOWN)
+    _MODEL_MTIME_CACHE[bot] = (cfg_str, mtime_ns, res)
+    return res
 
 
 def soul_hash(bot: str) -> str:
-    """First 12 hex chars of the sha256 of the profile SOUL.md."""
+    """First 12 hex chars of the sha256 of the profile SOUL.md, mtime-cached."""
     try:
-        return hashlib.sha256((hermes.profile_dir(bot) / "SOUL.md").read_bytes()).hexdigest()[:12]
+        soul = hermes.profile_dir(bot) / "SOUL.md"
+        soul_str = str(soul)
+        mtime_ns = soul.stat().st_mtime_ns
+        cached = _SOUL_MTIME_CACHE.get(bot)
+        if cached and cached[0] == soul_str and cached[1] == mtime_ns:
+            return cached[2]
+        digest = hashlib.sha256(soul.read_bytes()).hexdigest()[:12]
+        _SOUL_MTIME_CACHE[bot] = (soul_str, mtime_ns, digest)
+        return digest
     except (OSError, ApiError):
+        _SOUL_MTIME_CACHE.pop(bot, None)
         return UNKNOWN
 
 
@@ -75,12 +96,16 @@ async def toolsets_of(bot: str) -> list[str] | None:
 
 
 async def snapshot(bot: str, instructions: str | None) -> dict:
-    ver, tools = await asyncio.gather(hermes_version(), toolsets_of(bot))
-    model, provider = model_of(bot)
-    snap = {"hermes_version": ver, "model": model, "provider": provider, "bot_id": bot, "soul_hash": soul_hash(bot),
+    ver, tools, (model, provider), shash, commit = await asyncio.gather(
+        hermes_version(),
+        toolsets_of(bot),
+        asyncio.to_thread(model_of, bot),
+        asyncio.to_thread(soul_hash, bot),
+        asyncio.to_thread(bff_commit),
+    )
+    snap = {"hermes_version": ver, "model": model, "provider": provider, "bot_id": bot, "soul_hash": shash,
             "toolsets": tools if tools is not None else UNKNOWN,
             "instructions_mode": "terstruktur" if instructions else "plain"}
-    commit = bff_commit()
     if commit:
         snap["bff_commit"] = commit
     return snap

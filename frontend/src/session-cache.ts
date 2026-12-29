@@ -28,6 +28,12 @@ export function cachedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
   return entry.p as Promise<T>
 }
 
+// What is already in memory for this account, without starting a request.
+export function peekRead<T>(key: string): Promise<T> | undefined {
+  const hit = store.get(key)
+  return hit && hit.scope === scope() && Date.now() - hit.at < TTL_MS ? (hit.p as Promise<T>) : undefined
+}
+
 // Pre-populates a cache entry from a consolidated bootstrap payload without starting a second request.
 export function seedRead<T>(key: string, value: T): void {
   store.set(key, { at: Date.now(), scope: scope(), p: Promise.resolve(value) })
@@ -48,17 +54,30 @@ export function clearReads(): void {
 // lands on data instead of an empty page. Attached once per selector *and purpose* (the data attribute
 // survives HMR): two purposes on the same link (warming the code chunk, warming the data) each need
 // their own key, or the second registration is dropped and never fires.
+const intentRegistry = new Map<string, { selector: string; run: () => void }>()
+let intentAttached = false
+
+function attachIntentListeners(): void {
+  if (intentAttached || typeof document === 'undefined') return
+  intentAttached = true
+  const fire = (e: Event) => {
+    const t = e.target
+    if (!(t instanceof Element)) return
+    for (const entry of intentRegistry.values()) {
+      if (t.closest(entry.selector)) entry.run()
+    }
+  }
+  document.addEventListener('pointerover', fire, { passive: true })
+  document.addEventListener('focusin', fire)
+  document.addEventListener('touchstart', fire, { passive: true })
+}
+
 export function onLinkIntent(selector: string, run: () => void, key = selector): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   const flag = `intent${key.replace(/\W/g, '')}`
   if (flag in root.dataset) return
   root.dataset[flag] = '1'
-  const fire = (e: Event) => {
-    const t = e.target
-    if (t instanceof Element && t.closest(selector)) run()
-  }
-  document.addEventListener('pointerover', fire, { passive: true })
-  document.addEventListener('focusin', fire)
-  document.addEventListener('touchstart', fire, { passive: true })
+  intentRegistry.set(flag, { selector, run })
+  attachIntentListeners()
 }

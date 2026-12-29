@@ -282,8 +282,22 @@ function AuthGate() {
     }
     setAuthRole(next.role)
     setNotice('')
-    go('/', true)
-    setUser(next)
+    const enter = () => {
+      go('/', true)
+      setUser(next)
+      setBooting(false)
+    }
+    if (MOCK_BOOT || next.must_change_password) return enter()
+    // Wait for the one combined read: entering first would start the separate reads as well, and a late answer could be
+    // stored for whoever is signed in by then. If it fails, the workspace reads its data the separate way.
+    setBooting(true)
+    void api
+      .bootstrap()
+      .then((res) => {
+        if (!res.must_change_password && !res.user.must_change_password) seedBootstrap(res)
+      })
+      .catch(() => undefined)
+      .then(enter)
   }
 
   async function signOut() {
@@ -417,6 +431,7 @@ function Shell({ authUser, onLogout }: { authUser: AuthUser; onLogout: () => voi
   // The menu warms the page chunk while the pointer or focus is still on the link, so the click
   // lands on content. Marketing, CS and Evaluasi are admin-only and stay cold.
   useEffect(() => {
+    onLinkIntent('a[href="#/obrolan"]', () => void import('./Obrolan'))
     onLinkIntent('a[href="#/aplikasi"]', () => void import('./connections'))
     onLinkIntent('a[href="#/aplikasi"]', warmAplikasiReads, 'aplikasi-data')
     onLinkIntent('a[href="#/kanban"]', () => void import('./Kanban'))

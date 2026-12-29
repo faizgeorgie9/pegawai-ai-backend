@@ -126,6 +126,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const seen = useRef(false) // true after a connection error, so the next open triggers a refresh
   const watching = useRef('') // route path the user is looking at: no toast for it while the tab is visible
   const settingsRef = useRef(settings)
+  const toastTimers = useRef(new Set<number>())
   const dialogRoute = useRef('') // hash the open dialog belongs to
   botsRef.current = bots
   settingsRef.current = settings
@@ -170,9 +171,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
   const loadWorkspace = useCallback((fresh: boolean) => {
     if (fresh) forgetReads('me', 'bots', 'groups', 'runs-active', 'settings')
-    Promise.all([readMe(), readBots(), readGroups(), readActiveRuns()]).then(
-      ([m, b, g, r]) => {
-        void readSettings().then(setSettings, () => {})
+    Promise.all([readMe(), readBots(), readGroups(), readActiveRuns(), readSettings().catch(() => null)]).then(
+      ([m, b, g, r, s]) => {
+        if (s) setSettings(s)
         setMe(m)
         setBots(b)
         setGroups(g)
@@ -202,7 +203,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!(hidden === false && watching.current === href)) {
       const id = Date.now() + Math.random()
       setToasts((t) => [...t.slice(-3), { id, text, href }])
-      window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 7000)
+      const tid = window.setTimeout(() => {
+        toastTimers.current.delete(tid)
+        setToasts((t) => t.filter((x) => x.id !== id))
+      }, 7000)
+      toastTimers.current.add(tid)
     }
     if (hidden && settingsRef.current.notify[kind] && 'Notification' in window && Notification.permission === 'granted') {
       const n = new Notification('Pegawai AI', { body: text, tag: href })
@@ -218,7 +223,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const flash = useCallback((text: string, href = '') => {
     const id = Date.now() + Math.random()
     setToasts((t) => [...t.slice(-3), { id, text, href }])
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000)
+    const tid = window.setTimeout(() => {
+      toastTimers.current.delete(tid)
+      setToasts((t) => t.filter((x) => x.id !== id))
+    }, 4000)
+    toastTimers.current.add(tid)
   }, [])
 
   const viewing = useCallback((href: string) => {
@@ -226,6 +235,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => loadWorkspace(false), [loadWorkspace])
+  useEffect(() => () => {
+    toastTimers.current.forEach((tid) => window.clearTimeout(tid))
+    toastTimers.current.clear()
+  }, [])
 
   // One global stream for the sidebar, the runs pill, group chat and notifications.
   useEffect(() => {

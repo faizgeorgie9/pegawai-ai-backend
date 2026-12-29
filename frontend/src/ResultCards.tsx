@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+
+const REMARK_PLUGINS = [remarkGfm]
 import { CLS_LABEL, INTENT_LABEL, RUBRIC } from './results'
 import type { Cls, ContextRef, Cs21, CsResult, MarketingResult, Validation } from './results'
 import { CopyButton } from './ui-basic'
@@ -309,7 +311,7 @@ export function PlainAnswer({ text, note }: { text: string; note?: string }) {
         <b>Jawaban agen (teks)</b>
         {note && <span className="pill warn">{note}</span>}
       </header>
-      <div className="rbody md">{text ? <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown> : <p className="quiet">Jawaban kosong.</p>}</div>
+      <div className="rbody md">{text ? <Markdown remarkPlugins={REMARK_PLUGINS}>{text}</Markdown> : <p className="quiet">Jawaban kosong.</p>}</div>
     </article>
   )
 }
@@ -320,7 +322,7 @@ export function AnswerDetails({ text }: { text: string }) {
     <details className="md-ans">
       <summary>Jawaban teks agen</summary>
       <div className="md">
-        <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
+        <Markdown remarkPlugins={REMARK_PLUGINS}>{text}</Markdown>
       </div>
     </details>
   ) : null

@@ -2073,6 +2073,16 @@ export function subscribe(path: string, on: Record<string, (data: Raw) => void>,
   let closed = false
   let timer = 0
   let ctrl: AbortController | null = null
+  let attempts = 0
+
+  // Backs off up to 30 s while the server is away. A hidden tab reconnects too: that is when the browser
+  // notifications ("tugas selesai", "butuh izin Anda") are needed.
+  const scheduleReconnect = () => {
+    if (closed) return
+    const wait = Math.min(30_000, Math.round(1500 * Math.pow(2, attempts) * (0.8 + Math.random() * 0.4)))
+    attempts = Math.min(attempts + 1, 5)
+    timer = window.setTimeout(() => void open(), wait)
+  }
 
   const dispatch = (frame: string) => {
     let event = 'message'
@@ -2114,6 +2124,7 @@ export function subscribe(path: string, on: Record<string, (data: Raw) => void>,
       }
       if (!res.ok || !res.body) throw new Error(`stream ${res.status}`)
       onState?.('open')
+      attempts = 0
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let buf = ''
@@ -2133,7 +2144,7 @@ export function subscribe(path: string, on: Record<string, (data: Raw) => void>,
     } catch {
       if (closed || ctrl?.signal.aborted) return
       onState?.('retry')
-      timer = window.setTimeout(() => void open(), 3000)
+      scheduleReconnect()
     }
   }
 

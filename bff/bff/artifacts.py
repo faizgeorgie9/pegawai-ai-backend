@@ -1,6 +1,7 @@
 """R1 Non-Text Run Artifacts: extract, validate (magic-byte + profile confinement), store, and stream media/documents."""
 import base64
 import codecs
+import asyncio
 import hashlib
 import hmac
 import json
@@ -579,7 +580,7 @@ async def save_from_run(
             continue
         seen_resolved.add(resolved)
 
-        meta = inspect_file(resolved)
+        meta = await asyncio.to_thread(inspect_file, resolved)
         if not meta:
             continue
 
@@ -587,7 +588,7 @@ async def save_from_run(
         safe_name = _safe_filename(resolved.name, meta["ext"])
         dest = art_root / user_seg / run_seg / f"{aid}_{safe_name}"
         try:
-            byte_count, digest = _copy_and_hash(resolved, dest)
+            byte_count, digest = await asyncio.to_thread(_copy_and_hash, resolved, dest)
         except Exception:
             continue
 

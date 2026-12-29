@@ -13,10 +13,11 @@ from urllib.parse import quote
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, config, connections, costs, db, engine, evaluations, group_sync, groups, handover, harden, hermes, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
+from . import actions, ai_accounts, apps, artifacts, auth, bot_channels, bots, bridge, cache, config, connections, costs, db, engine, evaluations, group_sync, groups, handover, harden, hermes, http_pool, integrations, kb, master_template, mcp_privileges, memory, memory_blueprint, models_catalog, packages, plan_requests, scheduler, sequences, settings, skill_files, social, stt, subscription, tasks, telegram, tenancy, usage, whatsapp, workspace
 from .engine import LIVE, hub
 from .errors import ApiError
 
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI):
     await db.open_pool()
     await auth.ensure_admin_password()
     hermes.start_client()
+    http_pool.start()
     await engine.recover()
     await groups.recover()
     await sequences.recover()
@@ -62,16 +64,41 @@ async def lifespan(app: FastAPI):
     cleaner.cancel()
     sched.cancel()
     await hermes.stop_client()
+    await http_pool.stop()
     await db.close_pool()
 
 
 app = FastAPI(title="Pegawai AI BFF", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+class _SafeGZipMiddleware:
+    """Compress JSON/text responses >= 1 KB, while bypassing SSE streams and MCP so chunks never buffer."""
+
+    def __init__(self, app_asgi, minimum_size: int = 1024):
+        self.app_asgi = app_asgi
+        self.gzip = GZipMiddleware(app_asgi, minimum_size=minimum_size, compresslevel=5)  # same level as nginx; 9 costs far more CPU
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app_asgi(scope, receive, send)
+        path = scope.get("path") or ""
+        if path.endswith("/events") or path == "/mcp":
+            return await self.app_asgi(scope, receive, send)
+        for k, v in scope.get("headers") or ():
+            if k == b"accept" and b"text/event-stream" in v:
+                return await self.app_asgi(scope, receive, send)
+        return await self.gzip(scope, receive, send)
+
+
+app.add_middleware(_SafeGZipMiddleware, minimum_size=1024)
 
 _current_user_var: ContextVar[str | None] = ContextVar("current_user", default=None)
 _current_actor_var: ContextVar[str | None] = ContextVar("current_actor", default=None)
 _current_workspace_var: ContextVar[str | None] = ContextVar("current_workspace", default=None)
 _current_role_var: ContextVar[str | None] = ContextVar("current_role", default=None)
 _current_user_row_var: ContextVar[dict | None] = ContextVar("current_user_row", default=None)
+_current_jwt_payload_var: ContextVar[dict | None] = ContextVar("current_jwt_payload", default=None)
+_current_auth_header_var: ContextVar[str | None] = ContextVar("current_auth_header", default=None)
 
 
 @app.middleware("http")
@@ -84,7 +111,9 @@ async def auth_context_middleware(request: Request, call_next):
     """
     user_id = None
     user_role = None
-    token = auth.bearer_token(request.headers.get("Authorization"))
+    payload = None
+    raw_auth = request.headers.get("Authorization")
+    token = auth.bearer_token(raw_auth)
     if token:
         try:
             payload = auth.decode_token(token)
@@ -93,9 +122,12 @@ async def auth_context_middleware(request: Request, call_next):
         except ApiError:
             user_id = None
             user_role = None
+            payload = None
     token_reset = _current_actor_var.set(user_id)
     role_reset = _current_role_var.set(user_role)
     row_reset = _current_user_row_var.set(None)
+    payload_reset = _current_jwt_payload_var.set(payload)
+    auth_reset = _current_auth_header_var.set(raw_auth)
     try:
         response = await call_next(request)
         return response
@@ -103,6 +135,8 @@ async def auth_context_middleware(request: Request, call_next):
         _current_actor_var.reset(token_reset)
         _current_role_var.reset(role_reset)
         _current_user_row_var.reset(row_reset)
+        _current_jwt_payload_var.reset(payload_reset)
+        _current_auth_header_var.reset(auth_reset)
 
 
 @app.exception_handler(ApiError)
@@ -134,7 +168,8 @@ async def require_user(request: Request, authorization: str | None = Header(defa
     the person who signed in: one business shares its AI employees and data, and each conversation keeps its
     author. A member who still has a temporary password may only read /auth/me and set a new password.
     """
-    user = await auth.authenticate_header(authorization)
+    cached_payload = _current_jwt_payload_var.get() if authorization == _current_auth_header_var.get() else None
+    user = await auth.authenticate_header(authorization, payload=cached_payload)
     actor = user["id"]
     _current_actor_var.set(actor)
     _current_user_var.set(user.get("tenant_id") or actor)
@@ -411,33 +446,29 @@ async def me():
         actor = None
         actor_task = db.q1("select id, name, email from users where id = %s", actor_id)
 
-    async def _count_bots():
-        return (await db.q1("select count(*)::int as n from bots where user_id = %s "
-                            "and deleted_at is null and archived_at is null", uid))["n"]
+    async def _counts():
+        return await db.q1(
+            "select "
+            "(select count(*)::int from bots where user_id = %s and deleted_at is null and archived_at is null) as nb, "
+            "(select count(*)::int from groups where user_id = %s and deleted_at is null and archived_at is null) as ng, "
+            "(select count(*)::int from users where workspace_id = coalesce((select id from workspaces where tenant_user_id = %s), %s) and is_active) as nm",
+            uid, uid, uid, uid,
+        ) or {"nb": 0, "ng": 0, "nm": 0}
 
-    async def _count_groups():
-        return (await db.q1("select count(*)::int as n from groups where user_id = %s "
-                            "and deleted_at is null and archived_at is null", uid))["n"]
-
-    ws, plan, nb, ng, tokens, act_runs = await asyncio.gather(
+    ws, plan, counts, tokens, act_runs = await asyncio.gather(
         workspace.row_for_tenant(uid),
         engine.get_plan(uid),
-        _count_bots(),
-        _count_groups(),
+        _counts(),
         engine.tokens_month(uid),
         engine.active_runs(uid),
     )
     if actor_task is not None:
         actor = await actor_task
 
+    nb, ng, nm = counts["nb"], counts["ng"], counts["nm"]
     sub_limits = subscription.plan_limits(plan)
 
-    async def _count_members():
-        return (await db.q1("select count(*)::int as n from users where workspace_id = %s and is_active",
-                            (ws or {}).get("id") or uid))["n"]
-
-    nm, month, storage = await asyncio.gather(
-        _count_members(),
+    month, storage = await asyncio.gather(
         costs.month(uid, plan["monthly_usd"]),
         subscription.workspace_storage(uid, sub_limits["storage_quota_bytes"]),
     )
@@ -470,11 +501,20 @@ def plan_view(plan: dict) -> dict:
     return {**plan, "monthly_usd": costs.money(plan["monthly_usd"])}
 
 
+_PLANS_PUBLIC_CACHE = cache.TTLCache(max_entries=4, default_ttl=300.0)
+
+
 @public.get("/plans")
-async def plans():
+async def plans(response: Response):
     """The plan cards shown on the signup screen and in the plan dialog; no private data."""
-    return [{**plan_view(p), "max_seats": subscription.plan_limits(p)["max_seats"]}
+    response.headers["Cache-Control"] = "public, max-age=300"
+    hit = _PLANS_PUBLIC_CACHE.get("all")
+    if hit is not None:
+        return hit
+    rows = [{**plan_view(p), "max_seats": subscription.plan_limits(p)["max_seats"]}
             for p in await db.q("select * from plans order by sort")]
+    _PLANS_PUBLIC_CACHE.set("all", rows)
+    return rows
 
 
 @api.put("/me/plan", dependencies=[Depends(admin_only)])
@@ -491,6 +531,8 @@ async def set_plan(request: Request):
     if ws:
         await db.ex("update workspaces set plan_id = %s where id = %s", pid, ws["id"])
     await db.ex("update users set plan_id = %s where id = %s", pid, current_user())
+    auth.invalidate_user_cache()
+    engine.invalidate_plan(current_user())
     return await me()
 
 
@@ -635,8 +677,7 @@ async def update_bot(bot_id: str, request: Request):
 
 
 _ORIG_HERMES_CALL = hermes.call
-_TOOLS_CACHE: dict[tuple[str, str | None], tuple[float, dict]] = {}
-_TOOLS_TTL = 60.0
+_TOOLS_CACHE = cache.TTLCache(max_entries=128, default_ttl=60.0)
 
 
 @api.get("/tools", dependencies=[Depends(platform_only)])
@@ -646,8 +687,8 @@ async def tools(bot: str | None = None, fresh: int = 0):
     cache_key = (uid, bot)
     if not fresh and hermes.call is _ORIG_HERMES_CALL:
         hit = _TOOLS_CACHE.get(cache_key)
-        if hit and time.monotonic() - hit[0] < _TOOLS_TTL:
-            return hit[1]
+        if hit is not None:
+            return hit
 
     async def one(b: dict) -> dict:
         try:
@@ -667,13 +708,14 @@ async def tools(bot: str | None = None, fresh: int = 0):
             raise ApiError(404, "Bot tidak ditemukan")
     out = {"deny": sorted(harden.DENY), "bots": await asyncio.gather(*(one(b) for b in rows))}
     if hermes.call is _ORIG_HERMES_CALL:
-        _TOOLS_CACHE[cache_key] = (time.monotonic(), out)
+        _TOOLS_CACHE.set(cache_key, out)
     return out
 
 
 # ---- Aplikasi: Hermes connector catalog and per-agent skills (apps.py) ----
 @api.get("/apps/catalog")
 async def apps_catalog(fresh: int = 0):
+    # No browser caching: right after connecting an app the page reads this again and must see it connected.
     return {"categories": [{"id": i, "name": n} for i, n in apps.CATEGORIES], "apps": await apps.catalog(bool(fresh))}
 
 
@@ -1021,7 +1063,7 @@ def _stream_artifact_response(
                 f.seek(start)
                 remaining = length
                 while remaining > 0:
-                    chunk = f.read(min(65536, remaining))
+                    chunk = await asyncio.to_thread(f.read, min(65536, remaining))
                     if not chunk:
                         break
                     remaining -= len(chunk)
@@ -1034,7 +1076,7 @@ def _stream_artifact_response(
     async def _full():
         with path.open("rb") as f:
             while True:
-                chunk = f.read(65536)
+                chunk = await asyncio.to_thread(f.read, 65536)
                 if not chunk:
                     break
                 yield chunk
@@ -2025,12 +2067,32 @@ async def events():
 @api.get("/office")
 async def office():
     uid = current_user()
-    gs = []
-    for g in await groups.list_groups(uid, current_actor(), is_admin()):
-        msgs = await db.q("select * from (select id, author, bot_id, text, created_at from group_messages "
-                          "where group_id = %s order by id desc limit 5) t order by id", g["id"])
-        gs.append({**g, "messages": msgs})
-    return {"bots": await bots.list_bots(uid), "groups": gs}
+    group_list, bot_list = await asyncio.gather(
+        groups.list_groups(uid, current_actor(), is_admin()),
+        bots.list_bots(uid),
+    )
+    by_gid: dict[str, list[dict]] = {}
+    if group_list:
+        gids = [g["id"] for g in group_list]
+        rows = await db.q(
+            """
+            SELECT group_id, id, author, bot_id, text, created_at
+            FROM (
+                SELECT group_id, id, author, bot_id, text, created_at,
+                       ROW_NUMBER() OVER (PARTITION BY group_id ORDER BY id DESC) AS rn
+                FROM group_messages
+                WHERE group_id = ANY(%s::uuid[])
+            ) t
+            WHERE rn <= 5
+            ORDER BY group_id, id ASC
+            """,
+            gids,
+        )
+        for r in rows:
+            gid = str(r.pop("group_id"))
+            by_gid.setdefault(gid, []).append(r)
+    gs = [{**g, "messages": by_gid.get(str(g["id"]), [])} for g in group_list]
+    return {"bots": bot_list, "groups": gs}
 
 
 # ---------- evaluations ----------
