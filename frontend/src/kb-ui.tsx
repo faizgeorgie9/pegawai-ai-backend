@@ -9,8 +9,8 @@ import { CLOSE, Dialog, ErrorLine, Icon } from './ui'
 // Pengetahuan in the composer (shared by Chat and Group): an attachment icon for files, a chip under a pasted link,
 // and an inline status line per item. The BFF does the work (bff/kb.py); this file only shows it.
 
-export const KB_ACCEPT = '.txt,.md,.csv,.pdf,.docx'
-export const KB_TYPES_TEXT = 'TXT, MD, CSV, PDF, DOCX · maks. 10 MB'
+export const KB_ACCEPT = '.txt,.md,.csv,.pdf,.docx,.xlsx'
+export const KB_TYPES_TEXT = 'PDF, Word, Excel, CSV, TXT, MD · maks. 10 MB'
 const PAPERCLIP = 'm21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'
 const URL_RE = /https?:\/\/[^\s<>"'`]+/gi
 // Same words as INTENT_RE in bff/kb.py: the BFF decides, this only shows "memproses" while it reads the link.
@@ -229,6 +229,33 @@ function csvRows(text: string): string[][] | null {
   return rows.length && rows.every((r) => r.length <= 12) ? rows : null
 }
 
+const MAX_SHEET_ROWS = 200
+export interface SheetTable {
+  title: string
+  rows: string[][]
+  more: boolean
+}
+// Text of an Excel file or Google Sheet (bff/excel.py): blocks "Lembar: name (baris a-b)", then rows as "a | b | c", with the
+// headings repeated in every later block. Joined back to one table per sheet; null when the text is anything else.
+export function sheetTables(text: string): SheetTable[] | null {
+  if (!text.startsWith('Lembar: ')) return null
+  const out: SheetTable[] = []
+  for (const block of text.split('\n\n')) {
+    const [head, ...lines] = block.split('\n')
+    const title = head.match(/^Lembar: (.*) \(baris \d+-\d+\)$/)?.[1]
+    if (!title) continue
+    let t = out[out.length - 1]
+    const rows = lines.map((l) => l.split('|').map((c) => c.trim()))
+    if (t?.title === title) {
+      const key = rows[0]?.join('|')
+      if (t.rows.slice(0, 10).some((r) => r.join('|') === key)) rows.shift() // the headings are near the top
+    } else out.push((t = { title, rows: [], more: false }))
+    t.more ||= t.rows.length + rows.length > MAX_SHEET_ROWS
+    t.rows.push(...rows.slice(0, MAX_SHEET_ROWS - t.rows.length))
+  }
+  return out.length ? out : null
+}
+
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -274,6 +301,7 @@ export function KbPreview({ item, onClose }: { item: KbItem; onClose: () => void
     setSaving(false)
   }
   const rows = ext === 'csv' && text ? csvRows(text.text) : null
+  const sheets = text && item.kind !== 'url' ? sheetTables(text.text) : null
   const open = item.source && /^https?:\/\//i.test(item.source) ? item.source : null
   return (
     <Dialog title={item.name} onClose={onClose} wide>
@@ -286,7 +314,7 @@ export function KbPreview({ item, onClose }: { item: KbItem; onClose: () => void
           )}
           {item.has_file && (
             <button className="btn outline sm" disabled={saving} onClick={() => void save()}>
-              {ext === 'docx' ? 'Unduh berkas asli' : 'Unduh'}
+              {ext === 'docx' || ext === 'xlsx' ? 'Unduh berkas asli' : 'Unduh'}
             </button>
           )}
         </div>
@@ -298,7 +326,27 @@ export function KbPreview({ item, onClose }: { item: KbItem; onClose: () => void
           <>
             {ext === 'docx' && <p className="quiet small">Teks hasil baca:</p>}
             {item.kind !== 'file' && <p className="quiet small">Teks yang tersimpan:</p>}
-            {ext === 'md' ? (
+            {sheets ? (
+              sheets.map((s) => (
+                <section key={s.title}>
+                  <h3>{s.title}</h3>
+                  <div className="kb-table">
+                    <table>
+                      <tbody>
+                        {s.rows.map((r, i) => (
+                          <tr key={i}>
+                            {r.map((c, j) => (
+                              <td key={j}>{c}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {s.more && <p className="meta">Hanya {MAX_SHEET_ROWS} baris pertama yang ditampilkan. Pegawai AI tetap bisa membaca semuanya.</p>}
+                </section>
+              ))
+            ) : ext === 'md' ? (
               <div className="kb-text">
                 <Md text={text.text} />
               </div>

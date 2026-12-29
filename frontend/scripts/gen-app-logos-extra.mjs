@@ -9,7 +9,11 @@ const WANTED = {
   adobe_marketing_agent_mcp: ['logos', 'adobe-icon'],
   amplitude_mcp: ['logos', 'amplitude-icon'],
   customerio_mcp: ['logos', 'customerio-icon'],
+  gdrive: ['logos', 'google-drive-2020'],
+  gmail: ['logos', 'google-gmail-2020'],
+  googlecalendar: ['logos', 'google-calendar-2020'],
   higgsfield_mcp: ['logos', 'higgsfield-icon'],
+  sendgrid: ['logos', 'sendgrid-icon'],
   slack: ['logos', 'slack-icon'],
   canva_mcp: ['devicon', 'canva'],
 }

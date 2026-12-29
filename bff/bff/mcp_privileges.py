@@ -30,6 +30,7 @@ TOOL_PRIVILEGES: dict[str, MCPPrivilege] = {
     "gmail_search": MCPPrivilege.READ,
     "gmail_read": MCPPrivilege.READ,
     "kb_search": MCPPrivilege.READ,
+    "kb_read": MCPPrivilege.READ,
     "task_list": MCPPrivilege.READ,
     "social_analytics": MCPPrivilege.READ,
     "canva_tools": MCPPrivilege.READ,

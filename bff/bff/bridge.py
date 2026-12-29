@@ -1,6 +1,6 @@
 """Internal MCP server ("pegawai") for the Hermes agents: BFF-provided tools, served as Streamable HTTP at /mcp.
 
-Tools: `ping`, Google Drive search/read/create/update/rename/move, `drive_trash` (only asks the user: see actions.py), `action_status`, and Gmail search/read/create-draft/label/trash plus send and send-draft (these only ask, see actions.py), through the workspace owner's connections, the Knowledge Base tools kb_add_link/kb_add_note/kb_search (kb.py; reversible, no approval), and the board tools task_* (tasks.agent_*: list, create, comment, ask_user, request_review, complete, cancel). Add tools inside build().
+Tools: `ping`, Google Drive search/read/create/update/rename/move, `drive_trash` (only asks the user: see actions.py), `action_status`, and Gmail search/read/create-draft/label/trash plus send and send-draft (these only ask, see actions.py), through the workspace owner's connections, the Knowledge Base tools kb_add_link/kb_add_note/kb_search/kb_read (kb.py; reversible, no approval), and the board tools task_* (tasks.agent_*: list, create, comment, ask_user, request_review, complete, cancel). Add tools inside build().
 A tool that is risky does not act: it stores a pending action (actions.ask) for the user to approve in the app. Each Hermes profile sends `X-Pegawai-Bot: <slug>` so the card can find the chat it came from. Auth: `Authorization: Bearer <MCP_BRIDGE_KEY>`, loopback clients only.
 ensure_registered() makes every Hermes profile list this server (mcp_servers.pegawai) at BFF startup, idempotently.
 """
@@ -32,7 +32,7 @@ ENV_KEY = "MCP_BRIDGE_KEY"
 BOT_HEADER = "X-Pegawai-Bot"
 PROFILE_ENV_KEY = "MCP_PEGAWAI_API_KEY"  # where the key sits in each profile .env (the name `hermes mcp add --auth header` uses)
 
-DRIVE_MAX_CHARS = 50_000
+READ_MAX_CHARS = 50_000  # of one Drive file or Knowledge Base document per call; `start` continues
 DRIVE_MAX_RESULTS = 10
 DRIVE_NOT_CONNECTED = "Google Drive belum disambungkan. Minta pengguna menyambungkannya di halaman Aplikasi."
 
@@ -106,7 +106,19 @@ async def drive_search(query: str, limit: int = DRIVE_MAX_RESULTS, ctx: Context 
                      for f in found["files"])
 
 
-async def drive_read(file_id: str, ctx: Context = None) -> str:  # type: ignore[assignment]
+def _part(name: str, text: str, start: int) -> str:
+    """One readable part of a document. A part ends at a line end, so a table row is never split over two calls."""
+    if not 0 <= start < max(len(text), 1):
+        return f"Error: start must be between 0 and {max(len(text) - 1, 0)}."
+    end = start + READ_MAX_CHARS
+    if end >= len(text):
+        return f"# {name}\n\n{text[start:]}"
+    cut = text.rfind("\n", start + READ_MAX_CHARS // 2, end)
+    end = cut + 1 if cut > 0 else end
+    return f"# {name}\n\n{text[start:end]}\n[belum selesai: karakter {start}-{end} dari {len(text)}. Lanjutkan dengan start={end}]"
+
+
+async def drive_read(file_id: str, start: int = 0, ctx: Context = None) -> str:  # type: ignore[assignment]
     if err := _check_privilege("drive_read", ctx):
         return err
     file_id = file_id.strip()
@@ -121,9 +133,7 @@ async def drive_read(file_id: str, ctx: Context = None) -> str:  # type: ignore[
     if any(k in name.lower() for k in kb.FINANCE_PATTERNS) and "finance" not in await kb.agent_categories(bot):
         return f"Error 403: Forbidden - Agen ('{bot}') tidak diizinkan membaca berkas Finance/Keuangan ('{name}')."
 
-    if len(text) > DRIVE_MAX_CHARS:
-        text = text[:DRIVE_MAX_CHARS] + f"\n[dipotong: hanya {DRIVE_MAX_CHARS} karakter pertama]"
-    return f"# {name}\n\n{text}"
+    return _part(name, text, start)
 
 
 def _link(name: str, d: dict) -> str:
@@ -400,6 +410,18 @@ async def kb_search(query: str, limit: int = KB_SEARCH_MAX, ctx: Context = None)
     return "\n".join(f"- [{h['name']}] {' '.join(h['text'].split())[:KB_SNIPPET]}" for h in hits)
 
 
+async def kb_read(name: str, start: int = 0, ctx: Context = None) -> str:  # type: ignore[assignment]
+    if err := _check_privilege("kb_read", ctx):
+        return err
+    bot = _bot_from_ctx(ctx)
+    found = await kb.read_named(_user(), name, bot if bot != "default" else None)
+    if isinstance(found, tuple):
+        return _part(*found, start)
+    if not found:
+        return "Belum ada dokumen yang bisa dibaca di Knowledge Base."
+    return "Dokumen tidak ditemukan atau namanya cocok dengan beberapa dokumen. Pilih salah satu nama ini:\n" + "\n".join(f"- {n}" for n in found)
+
+
 def build() -> FastMCP:
     """The tool server. Register new tools here."""
     # shortcut: DNS-rebinding protection is off because the loopback check in BridgeApp already limits callers; revisit with a non-loopback bind
@@ -412,7 +434,7 @@ def build() -> FastMCP:
         return f"ok {datetime.now(timezone.utc).isoformat(timespec='seconds')}"
 
     mcp.tool(description="Search the user's Google Drive by file name or content (read-only). Returns up to 10 files: name, id, type, modified date, link.")(drive_search)
-    mcp.tool(description="Read the plain text of one Google Drive file by id (read-only; Docs, Sheets, Slides, PDF, Word, TXT, MD, CSV). Long files are truncated.")(drive_read)
+    mcp.tool(description="Read the plain text of one Google Drive file by id (read-only; Docs, Sheets and Excel with every sheet, Slides, PDF, Word, TXT, MD, CSV). A long file comes in parts: when the text ends with 'belum selesai', call again with the given start before totalling or listing anything.")(drive_read)
     mcp.tool(description="Create a new Google Doc (kind='doc', from plain text) or a plain text file (kind='text') in the user's Drive; optional folder_id. Max 1 MB of text. Returns name, id, link.")(drive_create)
     mcp.tool(description="Replace the whole content of a Google Doc or plain text file by id (not PDF or binary files). Max 1 MB of text.")(drive_update)
     mcp.tool(description="Rename a Drive file by id.")(drive_rename)
@@ -435,7 +457,8 @@ def build() -> FastMCP:
     mcp.tool(description="Cancel (archive) a task by task_id, with a short reason. Use it when the owner asks to cancel or drop a task or plan; it also cancels its unfinished sub-tasks and can be restored by the owner.")(task_cancel)
     mcp.tool(description="Save a website or Google Drive link into the user's Knowledge Base (reads and stores its text). Use it when the user asks to save/remember a link in the knowledge base. Reversible: the user can delete it on the Pengetahuan page. Afterwards tell the user it is saved and visible on the Pengetahuan page; if it fails, relay the reason.")(kb_add_link)
     mcp.tool(description="Save a short text note (title + text, max 20000 chars) into the user's Knowledge Base. Use it when the user asks to save/remember something in the knowledge base. Reversible: the user can delete it on the Pengetahuan page. Afterwards tell the user it is saved and visible on the Pengetahuan page.")(kb_add_note)
-    mcp.tool(description="Search the user's Knowledge Base by keywords (read-only). Returns up to 5 snippets, each with its source name in brackets.")(kb_search)
+    mcp.tool(description="Search the user's Knowledge Base by keywords (read-only). Returns up to 5 snippets, each with its source name in brackets. Snippets are incomplete: use kb_read for totals, calculations or full lists.")(kb_search)
+    mcp.tool(description="Read one whole Knowledge Base document by name, as shown in brackets by kb_search (read-only; Excel files include every sheet). Use it before totalling, calculating or listing data from a document. A long document comes in parts: when the text ends with 'belum selesai', call again with the given start. An unknown name returns the names you can read.")(kb_read)
     mcp.tool(description="Create an Instagram post draft (image, carousel, or reel) from existing artifact_ids. Does not publish yet.")(social_draft_post)
     mcp.tool(description="Ask the owner to approve and publish an Instagram draft_id. Never publishes without approval.")(social_publish_post)
     mcp.tool(description="Read concise Instagram Business/Creator account summary & insights for '7d' or '30d'.")(social_analytics)

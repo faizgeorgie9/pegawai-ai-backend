@@ -1,6 +1,7 @@
 """MCP bridge: auth (key + loopback), ping through a real MCP client, idempotent registration in Hermes profiles, harden keeps `pegawai`."""
 import asyncio
 import base64
+import re
 
 import httpx
 import pytest
@@ -68,7 +69,7 @@ def test_ping_through_mcp_client(app):
         async with streamable_http_client(URL, http_client=http) as (r, w, _):
             async with ClientSession(r, w) as s:
                 await s.initialize()
-                assert sorted(t.name for t in (await s.list_tools()).tools) == ["action_status", "canva_call", "canva_tools", "drive_create", "drive_move", "drive_read", "drive_rename", "drive_search", "drive_trash", "drive_update", "gmail_create_draft", "gmail_label", "gmail_read", "gmail_search", "gmail_send", "gmail_send_draft", "gmail_trash", "kb_add_link", "kb_add_note", "kb_search", "ping", "social_analytics", "social_draft_post", "social_publish_post", "task_ask_user", "task_cancel", "task_comment", "task_complete", "task_create", "task_list", "task_request_review", "youtube_channel_overview", "youtube_delete_video", "youtube_list_comments", "youtube_list_videos", "youtube_reply_comment", "youtube_update_video", "youtube_upload_video"]
+                assert sorted(t.name for t in (await s.list_tools()).tools) == ["action_status", "canva_call", "canva_tools", "drive_create", "drive_move", "drive_read", "drive_rename", "drive_search", "drive_trash", "drive_update", "gmail_create_draft", "gmail_label", "gmail_read", "gmail_search", "gmail_send", "gmail_send_draft", "gmail_trash", "kb_add_link", "kb_add_note", "kb_read", "kb_search", "ping", "social_analytics", "social_draft_post", "social_publish_post", "task_ask_user", "task_cancel", "task_comment", "task_complete", "task_create", "task_list", "task_request_review", "youtube_channel_overview", "youtube_delete_video", "youtube_list_comments", "youtube_list_videos", "youtube_reply_comment", "youtube_update_video", "youtube_upload_video"]
                 return (await s.call_tool("ping", {})).content[0].text
     out = run_with_manager(app, call)
     assert out.startswith("ok 20")
@@ -189,12 +190,19 @@ def test_drive_search_rejects_bad_limit(app, drive):
     assert "limit must be between" in call_tool(app, "drive_search", {"query": "x", "limit": 0})
 
 
-def test_drive_read_truncates(app, drive):
+def test_drive_read_long_file_comes_in_parts(app, drive):
     with respx.mock:
         respx.get(f"{integrations.DRIVE_API}/files/doc12345").respond(json={"id": "doc12345", "name": "Panjang", "mimeType": "application/vnd.google-apps.document"})
-        respx.get(f"{integrations.DRIVE_API}/files/doc12345/export").respond(text="a" * 60_000)
-        out = call_tool(app, "drive_read", {"file_id": "doc12345"})
-    assert out.startswith("# Panjang") and "[dipotong" in out and out.split("\n")[2] == "a" * bridge.DRIVE_MAX_CHARS
+        respx.get(f"{integrations.DRIVE_API}/files/doc12345/export").respond(text="\n".join(f"baris {i}" for i in range(6000)))
+        got, start = [], 0
+        while start is not None:
+            out = call_tool(app, "drive_read", {"file_id": "doc12345", "start": start})
+            assert out.startswith("# Panjang") and len(out) < bridge.READ_MAX_CHARS + 200
+            got += re.findall(r"^baris (\d+)$", out, re.M)
+            more = re.search(r"start=(\d+)\]$", out)
+            start = int(more[1]) if more else None
+        assert "start must be" in call_tool(app, "drive_read", {"file_id": "doc12345", "start": 10**9})
+    assert [int(g) for g in got] == list(range(6000))  # nothing lost, repeated or cut in half
 
 
 def test_drive_not_connected_message(app, monkeypatch):

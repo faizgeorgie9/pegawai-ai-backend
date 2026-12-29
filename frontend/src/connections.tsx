@@ -100,41 +100,6 @@ const primeApps = () => {
 }
 onLinkIntent('a[href="#/aplikasi"]', primeApps, 'apps-data')
 
-// Marks drawn here in each product's colours (simple shapes, not the official artwork).
-function Mark({ id }: { id: string }) {
-  const p = { width: 28, height: 28, viewBox: '0 0 32 32', 'aria-hidden': true } as const
-  if (id === 'gdrive')
-    return (
-      <svg {...p}>
-        <path d="M11 4h10l10 17H21z" fill="#f4b400" />
-        <path d="M11 4 1 21l5 8 10-17z" fill="#0f9d58" />
-        <path d="M6 29h20l5-8H11z" fill="#4285f4" />
-      </svg>
-    )
-  if (id === 'gmail')
-    return (
-      <svg {...p}>
-        <rect x="2" y="6" width="28" height="20" rx="3" fill="#fff" />
-        <path d="M2 9v14a3 3 0 0 0 3 3h3V13zM30 9v14a3 3 0 0 1-3 3h-3V13z" fill="#4285f4" />
-        <path d="m2 9 14 11L30 9l-1-2a3 3 0 0 0-3-1H6a3 3 0 0 0-3 1z" fill="#ea4335" />
-        <path d="m8 13 8 6 8-6v-3l-8 6-8-6z" fill="#c5221f" />
-      </svg>
-    )
-  if (id === 'whatsapp')
-    return (
-      <svg {...p}>
-        <path d="M16 3a13 13 0 0 0-11 19.7L3 29l6.5-2A13 13 0 1 0 16 3z" fill="#25d366" />
-        <path d="M11.5 10c.5 4.8 4.2 8.5 9 9l1.8-2.2-2.8-1.4-1.2 1c-1.6-.6-3-2-3.6-3.6l1-1.2L13.3 8z" fill="#fff" />
-      </svg>
-    )
-  return (
-    <svg {...p}>
-      <circle cx="16" cy="16" r="13" fill="#2aabee" />
-      <path d="m7.5 15.5 15.500-6-2.600 12.500-4.400-3.200-2.300 2.200-.4-4.400 6.600-5.600-8.200 4.600z" fill="#fff" />
-    </svg>
-  )
-}
-
 // Only "filled or not" per value, from the BFF. Never a secret, never whether it is correct.
 function AdminHint({ c }: { c: Connection }) {
   const missing = c.setup.filter((s) => !s.filled).length
@@ -173,7 +138,7 @@ function AdminHint({ c }: { c: Connection }) {
   )
 }
 
-// Initial in a soft circle for Hermes apps (no official logos); the colour comes from the name so it stays the same.
+// Initial in a soft circle for an app without a logo entry (app-logos.tsx); the colour comes from the name so it stays the same.
 function Initial({ name }: { name: string }) {
   let h = 0
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360
@@ -547,7 +512,7 @@ export function AppsPage() {
       <li key={id} className={`app-card lift ${mode === 'row' ? 'app-row' : 'app-mini'}`} data-app={id} data-s={status}>
         <div className="app-card-head">
           <div className="app-mark">
-            <AppLogo id={id} name={name} size={32} fallback={<Mark id={id} />} />
+            <AppLogo id={id} name={name} size={32} />
           </div>
           <div className="app-top">
             <h3>{name}</h3>
