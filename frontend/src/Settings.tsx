@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, errText } from './bff'
 import type { Money, MonthUsage } from './bff'
-import { useAdminMode, useIsAdmin } from './adminMode'
+import { useIsAdmin } from './adminMode'
 import { AiAccounts } from './ai-accounts'
 import { useData } from './data'
 import { useFeatures } from './features'
@@ -14,7 +14,7 @@ import './workspace.css'
 import { Switch } from './ws-common'
 import { BusinessProfileSection } from './business-profile'
 import MembersSection from './members'
-import { useRp } from './rupiah'
+import { useAmount, useSeesCost } from './rupiah'
 import { ArchivedPanel, PaketChoices, QuotaWarning } from './plan'
 import { TabTrack, useTabIndicatorY } from './tabs'
 
@@ -206,7 +206,7 @@ const dayText = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('id-
 
 function Split({ title, rows, tokens }: { title: string; tokens: boolean; rows: { key: string; name: ReactNode; cost: Money; tokens: number; unpriced: boolean }[] }) {
   const top = Math.max(...rows.map((r) => Number(r.cost.usd)), 0)
-  const rp = useRp()
+  const amount = useAmount(rows.reduce((sum, r) => sum + Number(r.cost.usd), 0))
   const [all, setAll] = useState(false)
   return (
     <div>
@@ -218,7 +218,7 @@ function Split({ title, rows, tokens }: { title: string; tokens: boolean; rows: 
               <span>
                 {r.name} {r.unpriced && <Perkiraan />}
               </span>
-              <b className="num">{rp(r.cost.usd)}</b>
+              <b className="num">{amount(r.cost.usd)}</b>
             </span>
             <span className="bar-sm" aria-hidden="true">
               <span style={{ width: `${top > 0 ? Math.max(2, (Number(r.cost.usd) / top) * 100) : 2}%` }} />
@@ -236,10 +236,10 @@ function Split({ title, rows, tokens }: { title: string; tokens: boolean; rows: 
   )
 }
 
-function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
-  const rp = useRp()
+function UsageDetail({ u, team }: { u: MonthUsage; team: boolean }) {
+  const amount = useAmount(u.cost.usd)
   const [wide] = useState(() => window.matchMedia('(min-width: 641px)').matches)
-  if (u.tokens.runs === 0) return <p className="quiet">Belum ada pemakaian bulan ini. Biaya muncul di sini setelah pegawai mengerjakan tugas.</p>
+  if (u.tokens.runs === 0) return <p className="quiet">Belum ada pemakaian bulan ini. Rinciannya muncul di sini setelah pegawai mengerjakan tugas.</p>
   const days = Math.max(...u.by_day.map((d) => Number(d.cost.usd)), 0)
   const perDay = (
     <details className="usage-days" open={wide}>
@@ -253,7 +253,7 @@ function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
             <span className="bar-sm" aria-hidden="true">
               <span style={{ width: `${days > 0 ? Math.max(2, (Number(d.cost.usd) / days) * 100) : 2}%` }} />
             </span>
-            <b className="amt num">{rp(d.cost.usd)}</b>
+            <b className="amt num">{amount(d.cost.usd)}</b>
           </li>
         ))}
       </ul>
@@ -262,8 +262,8 @@ function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
   return (
     <>
       <div className="usage-split">
-        <Split title="Per pegawai" tokens={admin} rows={u.by_agent.map((a) => ({ key: a.bot_id, name: a.name, cost: a.cost, tokens: a.tokens, unpriced: false }))} />
-        {admin ? (
+        <Split title="Per pegawai" tokens={team} rows={u.by_agent.map((a) => ({ key: a.bot_id, name: a.name, cost: a.cost, tokens: a.tokens, unpriced: false }))} />
+        {team ? (
           <Split
             title="Per model"
             tokens
@@ -273,8 +273,8 @@ function UsageDetail({ u, admin }: { u: MonthUsage; admin: boolean }) {
           perDay
         )}
       </div>
-      {admin && perDay}
-      {admin && u.unpriced_tokens > 0 && <p className="note-box">{nf.format(u.unpriced_tokens)} token belum dihitung karena modelnya belum punya harga.</p>}
+      {team && perDay}
+      {team && u.unpriced_tokens > 0 && <p className="note-box">{nf.format(u.unpriced_tokens)} token belum dihitung karena modelnya belum punya harga.</p>}
     </>
   )
 }
@@ -291,7 +291,7 @@ function fmtBytes(n: number): string {
 }
 
 function Plan() {
-  const admin = useAdminMode()
+  const team = useSeesCost()
   const { me, loadState } = useData()
   const spent = me?.usage.cost.usd // refetch the breakdown when the month's cost changes
   const fn = useCallback(() => api.usageMonth(), [spent])
@@ -302,7 +302,7 @@ function Plan() {
   return (
     <div className="set-sec">
       <h2 className="set-h">Paket &amp; pemakaian</h2>
-      <QuotaWarning u={u} plan={me.plan.name} />
+      <QuotaWarning u={u} />
       <PaketChoices me={me} />
       <p className="quiet">Pegawai AI tidak bisa melakukan tindakan berisiko tanpa izin Anda.</p>
       <h2>Pemakaian bulan ini</h2>
@@ -344,20 +344,20 @@ function Plan() {
           <a href={`mailto:${me.seats.contact}?subject=${encodeURIComponent(`Tambah kursi paket ${me.seats.plan}`)}`}>Hubungi tim Pegawai AI</a>
         </p>
       )}
-      <h2>Rincian biaya</h2>
-      {d && !admin && <p className="quiet small">Dihitung dari pekerjaan pegawai AI bulan ini.</p>}
-      {d && admin && (
+      <h2>{team ? 'Rincian biaya' : 'Rincian pemakaian'}</h2>
+      {d && !team && d.tokens.runs > 0 && <p className="quiet small">Persen dari seluruh pekerjaan pegawai AI bulan ini.</p>}
+      {d && team && (
         <p className="quiet small">
           {new Date(d.period.start).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: d.period.timezone })} ({d.period.timezone}), diperbarui{' '}
           {new Date(d.updated_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: d.period.timezone })}. Dihitung dari token yang benar-benar terpakai (teks masuk, teks keluar, dan teks yang diingat ulang) dikali harga model per 1 juta token. Token adalah potongan kecil teks yang dibaca dan ditulis model. {d.basis === 'estimated' ? 'Angka berlabel "perkiraan" memakai harga yang belum diverifikasi.' : 'Semua harga sudah diverifikasi dari halaman resmi penyedia.'}
         </p>
       )}
-      {m.state === 'loading' && !d && <Preparing what="rincian biaya" size="sm" min={160} />}
+      {m.state === 'loading' && !d && <Preparing what="rincian pemakaian" size="sm" min={160} />}
       {m.state === 'error' && !d && <ErrorLine text={m.error} onRetry={m.retry} />}
       {d && (
         <>
-          {d.tokens.runs > 0 && <p className="quiet small">Semua angka biaya di bawah ini perkiraan.</p>}
-          <UsageDetail u={d} admin={admin} />
+          {team && d.tokens.runs > 0 && <p className="quiet small">Semua angka biaya di bawah ini perkiraan.</p>}
+          <UsageDetail u={d} team={team} />
         </>
       )}
       <ArchivedPanel />

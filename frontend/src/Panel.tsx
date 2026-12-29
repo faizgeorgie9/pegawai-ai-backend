@@ -2,11 +2,11 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExtern
 import type { ReactNode } from 'react'
 import { api, errText } from './bff'
 import type { Bot, Group, Scope, Usage } from './bff'
-import { useAdminMode, useIsAdmin } from './adminMode'
+import { useIsAdmin } from './adminMode'
 import { useData } from './data'
 import { Preparing } from './ai-alive'
 import { CostMeter, Perkiraan } from './ui-basic'
-import { useRp } from './rupiah'
+import { useAmount, useRp, useSeesCost } from './rupiah'
 import { go } from './router'
 import { BotAvatar, CLOSE, ErrorLine, Icon, botColor, clock, nf, roleLabel, teamLabel } from './ui'
 import './panel.css'
@@ -59,7 +59,7 @@ const ICONS: Record<Tab, string> = {
   aktivitas: 'M3 12h4l3-8 4 16 3-8h4',
   info: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5M12 8h.01',
 }
-const LABEL: Record<Tab, string> = { token: 'Biaya', aktivitas: 'Aktivitas', info: 'Info' }
+const LABEL: Record<Tab, string> = { token: 'Pemakaian', aktivitas: 'Aktivitas', info: 'Info' }
 const TABS: Tab[] = ['info', 'token', 'aktivitas']
 
 // One button in the conversation header opens the panel; its Info, Token and Aktivitas tabs are inside the panel.
@@ -219,10 +219,12 @@ function Bar({ ratio, color }: { ratio: number; color: string }) {
 
 function Tokens({ scope, version, bot, members, group }: Scoped) {
   const rp = useRp()
-  const admin = useAdminMode() // token counts are for admins; everyone sees the cost
+  const team = useSeesCost() // tokens and cost are for the platform team; everyone else sees shares and task counts
   const { bots, me } = useData()
   const u = useRemote<Usage>(() => api.usage(scope), scopeKey(scope), version)
   const month = useRemote(() => api.usageBots('month'), 'month', version)
+  const ofChat = useAmount(u.data?.cost.usd ?? 0)
+  const ofMonth = useAmount((month.data ?? []).reduce((sum, b) => sum + Number(b.cost.usd), 0))
   const lookup = (id: string) => members?.find((b) => b.id === id) ?? (bot && bot.id === id ? bot : undefined) ?? bots.find((b) => b.id === id)
 
   return (
@@ -231,10 +233,10 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
         <h3 id="pt1">Percakapan ini</h3>
         {u.loading && <p className="quiet">Memuat...</p>}
         {u.error && !u.data && <ErrorLine text={u.error} onRetry={u.retry} />}
-        {u.data && u.data.total.runs === 0 && <p className="quiet">Belum ada biaya di percakapan ini.</p>}
+        {u.data && u.data.total.runs === 0 && <p className="quiet">Belum ada pemakaian di percakapan ini.</p>}
         {u.data && u.data.total.runs > 0 && (
           <>
-            {admin && (
+            {team && (
             <dl className="stats num">
               <div>
                 <dt>Teks masuk</dt>
@@ -256,11 +258,13 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
               </div>
             </dl>
             )}
-            {admin && <p className="quiet small">Angka di atas dalam token: potongan kecil teks yang dibaca dan ditulis agen. Biaya dihitung dari jumlahnya.</p>}
-            <p className="cost-line">
-              Biaya percakapan ini <b className="num">{rp(u.data.cost.usd)}</b> {u.data.basis === 'estimated' && <Perkiraan reasons={u.data.estimate_reasons} />}
-            </p>
-            {admin && group && (
+            {team && <p className="quiet small">Angka di atas dalam token: potongan kecil teks yang dibaca dan ditulis agen. Biaya dihitung dari jumlahnya.</p>}
+            {team && (
+              <p className="cost-line">
+                Biaya percakapan ini <b className="num">{rp(u.data.cost.usd)}</b> {u.data.basis === 'estimated' && <Perkiraan reasons={u.data.estimate_reasons} />}
+              </p>
+            )}
+            {team && group && (
               <p className="quiet small">
                 Batas per kiriman grup: <b>{me?.limits.group_send_token_budget == null ? 'Tanpa batas' : `${dash(me.limits.group_send_token_budget)} token`}</b>
               </p>
@@ -273,14 +277,16 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
                     <span className="bar-top">
                       <span>{b.name}</span>
                       <span className="num">
-                        {admin ? dash(b.total) : rp(b.cost.usd)} <small className="quiet">· {b.runs} tugas</small>
+                        {team ? dash(b.total) : ofChat(b.cost.usd)} <small className="quiet">· {b.runs} tugas</small>
                       </span>
                     </span>
                     <Bar ratio={b.total / Math.max(1, u.data!.by_bot[0].total)} color="var(--accent)" />
-                    <small className="quiet num">
-                      {admin ? `${dash(b.input)} teks masuk, ${dash(b.output)} teks keluar · ` : ''}{rp(b.cost.usd)}
-                      {b.estimated && ' (perkiraan)'}
-                    </small>
+                    {team && (
+                      <small className="quiet num">
+                        {dash(b.input)} teks masuk, {dash(b.output)} teks keluar · {rp(b.cost.usd)}
+                        {b.estimated && ' (perkiraan)'}
+                      </small>
+                    )}
                   </li>
                 )
               })}
@@ -294,19 +300,15 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
                     {lookup(t.bot_id)?.name ?? t.bot_id}
                   </span>
                   <span className="quiet">{clock(t.created_at)}</span>
-                  <span className="turn-tok">
-                    {admin ? (
-                      <>
-                        <small className="quiet">
-                          {dash(t.input)} / {dash(t.output)}
-                        </small>{' '}
-                        <b>{dash(t.total)}</b>
-                        <small className="quiet"> · {rp(t.cost.usd)}</small>
-                      </>
-                    ) : (
-                      <b>{rp(t.cost.usd)}</b>
-                    )}
-                  </span>
+                  {team && (
+                    <span className="turn-tok">
+                      <small className="quiet">
+                        {dash(t.input)} / {dash(t.output)}
+                      </small>{' '}
+                      <b>{dash(t.total)}</b>
+                      <small className="quiet"> · {rp(t.cost.usd)}</small>
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -326,8 +328,8 @@ function Tokens({ scope, version, bot, members, group }: Scoped) {
                 <span className="bar-top">
                   <span>{b.name}</span>
                   <span className="num">
-                    {rp(b.cost.usd)}
-                    {b.estimated && <small className="quiet"> perkiraan</small>} {admin && <small className="quiet">· {dash(b.total)}</small>}
+                    {ofMonth(b.cost.usd)}
+                    {team && b.estimated && <small className="quiet"> perkiraan</small>} {team && <small className="quiet">· {dash(b.total)}</small>}
                   </span>
                 </span>
                 <Bar ratio={b.total / Math.max(1, month.data![0].total)} color="var(--accent)" />

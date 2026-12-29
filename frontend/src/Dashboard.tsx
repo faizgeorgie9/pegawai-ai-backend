@@ -16,7 +16,6 @@ import { TimAnda } from './TimAnda'
 import { ErrorLine, stamp, taskLine } from './ui'
 import { Preparing } from './ai-alive'
 import { Empty, PageHead, useLoad } from './ui-basic'
-import { useRp } from './rupiah'
 import { QuotaWarning } from './plan'
 import './pages.css'
 import './start.css'
@@ -121,7 +120,7 @@ export default function Dashboard() {
         )}
       </header>
 
-      {ready && <PlanStrip owner={isAdmin} />}
+      {ready && me && <QuotaWarning u={me.usage} on={isAdmin ? 'beranda' : 'staff'} />}
 
       <HandoverAlert />
       {freshStart && <StartChoice />}
@@ -209,73 +208,5 @@ export default function Dashboard() {
         {isAdmin && ready && bots.length === 0 && <Empty title="Belum ada pegawai AI">Mulai dari salah satu pilihan di atas untuk membuat pegawai pertama.</Empty>}
       </div>
     </section>
-  )
-}
-
-// The plan's usage as a quiet status line under the greeting: what this month has used, what is left, and the way
-// to the billing screen. Near the limit the warning keeps its full-width alert below; there is no tall card that
-// has to fill a neighbour's height.
-function PlanStrip({ owner }: { owner: boolean }) {
-  const { me } = useData()
-  const rp = useRp()
-  const u = me?.usage
-  const realPct = u?.percent ?? 0
-  const pct = useCountUp(realPct, 700)
-  const costUsd = Number(u?.cost.usd ?? 0)
-  const shownCost = useCountUp(Number.isFinite(costUsd) ? costUsd : 0, 700)
-  if (!u)
-    return (
-      <div className="dash-plan" data-loading role="status">
-        <span className="quiet small">Memuat pemakaian paket…</span>
-      </div>
-    )
-  return (
-    <>
-      <section className="dash-plan" data-state={u.limit ? u.state : 'none'} aria-labelledby="usage-h">
-        <h2 id="usage-h" className="dash-plan-label">
-          {owner ? 'Pemakaian paket' : 'Pemakaian tim'}
-        </h2>
-        {owner ? (
-          <>
-            <span className="dash-plan-amount">
-              <b className="num">{rp(shownCost)}</b>
-              <small className="usd-note">{u.cost.label}</small>
-            </span>
-            {u.limit ? (
-              <>
-                <span className="dash-plan-meter">
-                  <span className="set-meter" role="img" aria-label={`${realPct} persen dari paket bulan ini`}>
-                    <span style={{ width: `${Math.min(100, realPct)}%` }} />
-                  </span>
-                </span>
-                <span className="dash-plan-note">
-                  <span className="num">{pct}%</span> dari paket bulan ini · sisa <span className="num">{rp(u.remaining?.usd ?? '0')}</span>
-                </span>
-              </>
-            ) : (
-              <span className="dash-plan-note quiet">Tanpa batas biaya bulan ini.</span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="dash-plan-amount">
-              <b className="num">{pct}%</b>
-            </span>
-            {u.limit && (
-              <span className="dash-plan-meter">
-                <span className="set-meter" role="img" aria-label={`${realPct} persen dari paket tim bulan ini`}>
-                  <span style={{ width: `${Math.min(100, realPct)}%` }} />
-                </span>
-              </span>
-            )}
-            <span className="dash-plan-note quiet">dari paket tim bulan ini · tidak ada tagihan untuk staf</span>
-          </>
-        )}
-        <a className="btn link small dash-plan-more" href="#/pengaturan/paket">
-          Lihat rincian
-        </a>
-      </section>
-      {owner && <QuotaWarning u={u} plan={me?.plan.name ?? ''} />}
-    </>
   )
 }
