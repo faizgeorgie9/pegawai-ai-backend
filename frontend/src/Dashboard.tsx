@@ -221,8 +221,6 @@ function PlanStrip({ owner }: { owner: boolean }) {
   const u = me?.usage
   const realPct = u?.percent ?? 0
   const pct = useCountUp(realPct, 700)
-  const costUsd = Number(u?.cost.usd ?? 0)
-  const shownCost = useCountUp(Number.isFinite(costUsd) ? costUsd : 0, 700)
   if (!u)
     return (
       <div className="dash-plan" data-loading role="status">
@@ -238,7 +236,7 @@ function PlanStrip({ owner }: { owner: boolean }) {
         {owner ? (
           <>
             <span className="dash-plan-amount">
-              <b className="num">{rp(shownCost)}</b>
+              <b className="num">{rp(u.cost.usd)}</b>
               <small className="usd-note">{u.cost.label}</small>
             </span>
             {u.limit ? (

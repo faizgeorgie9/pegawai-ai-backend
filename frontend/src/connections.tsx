@@ -374,7 +374,6 @@ export function AppsPage() {
   const [igPosts, setIgPosts] = useState(false)
   const [q, setQ] = useState('')
   const [only, setOnly] = useState('')
-  const [limit, setLimit] = useState(12)
   // The catalog opens as a short list of apps a small business actually uses. The other 50+ stay one click away.
   const [all, setAll] = useState(false)
   const [tab, setTabState] = useState<'apps' | 'skills'>(() => {
@@ -415,7 +414,6 @@ export function AppsPage() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
-  useEffect(() => setLimit(12), [q, only]) // a new search starts at the first page
 
   async function connect(p: ConnProvider) {
     setBusy(p)
@@ -723,7 +721,7 @@ export function AppsPage() {
     return (commonRank.get(idA) ?? 99) - (commonRank.get(idB) ?? 99)
   })
   const expanded = all || !!term || !!only
-  const shown = catalog.slice(0, expanded ? limit : 8)
+  const shown = expanded ? catalog : catalog.slice(0, 8)
   const linkedCount = connectedOauth.length + linkedHermes.length
   const problemCount = problemOauth.length
   const connsReady = !!conns.data
@@ -863,20 +861,8 @@ export function AppsPage() {
                       </StaggerUl>
                     )}
                     {!expanded && catalog.length > shown.length && (
-                      <button
-                        type="button"
-                        className="btn soft apps-more"
-                        onClick={() => {
-                          setAll(true)
-                          setLimit(12)
-                        }}
-                      >
+                      <button type="button" className="btn soft apps-more" onClick={() => setAll(true)}>
                         Lihat semua aplikasi ({catalog.length})
-                      </button>
-                    )}
-                    {expanded && catalog.length > limit && (
-                      <button type="button" className="btn soft apps-more" onClick={() => setLimit((n) => n + 12)}>
-                        Tampilkan 12 aplikasi lagi
                       </button>
                     )}
                     {expanded && (
@@ -887,7 +873,6 @@ export function AppsPage() {
                           setAll(false)
                           setQ('')
                           setOnly('')
-                          setLimit(12)
                         }}
                       >
                         Sembunyikan aplikasi lain

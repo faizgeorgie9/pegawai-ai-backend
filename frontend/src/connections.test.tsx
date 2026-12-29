@@ -92,6 +92,17 @@ describe('Google Drive offered by us and by the Hermes catalog', () => {
   })
 })
 
+it('"Lihat semua aplikasi" shows the whole catalog at once', async () => {
+  h.appsCatalog.mockResolvedValue({
+    categories: [{ id: 'docs', name: 'Dokumen & catatan' }],
+    apps: Array.from({ length: 40 }, (_, i) => ({ id: `app${i}`, name: `App ${i}`, category: 'docs', category_name: 'Dokumen & catatan', description: '', status: 'not_connected' as const, accounts: [], technical: false })),
+  })
+  render(<AppsPage />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Lihat semua aplikasi/ }))
+  expect(screen.getAllByRole('heading', { level: 3, name: /^App \d+$/ })).toHaveLength(40)
+  expect(screen.queryByRole('button', { name: /aplikasi lagi/ })).toBeNull()
+})
+
 describe('Aplikasi OAuth return', () => {
   it('shows the banner and clears the busy button when only the hash changes', async () => {
     history.replaceState(null, '', '#/aplikasi')

@@ -6,6 +6,7 @@ export const motionReduced = () =>
 
 // Writes --i on every child for [data-stagger], including children added later. Once the first batch has
 // entered, the marker is removed: a refresh or poll that swaps children in place never replays the entrance.
+const LAST_STEP = 11 // children after the twelfth enter together, so a list of 60 is complete in under 1.5 s
 export function useStagger<T extends HTMLElement = HTMLElement>() {
   const ref = useRef<T>(null)
   useEffect(() => {
@@ -17,13 +18,13 @@ export function useStagger<T extends HTMLElement = HTMLElement>() {
       if (!parent.hasAttribute('data-stagger')) return
       const kids = Array.from(parent.children) as HTMLElement[]
       if (!kids.length) return
-      kids.forEach((el, i) => el.style.setProperty('--i', String(i)))
+      kids.forEach((el, i) => el.style.setProperty('--i', String(Math.min(i, LAST_STEP))))
       // 620 ms entrance plus 70 ms between children, then the marker goes.
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         parent.removeAttribute('data-stagger')
         mo?.disconnect()
-      }, 620 + (kids.length - 1) * 70 + 40)
+      }, 620 + Math.min(kids.length - 1, LAST_STEP) * 70 + 40)
     }
     mark()
     if (typeof MutationObserver === 'undefined') return
