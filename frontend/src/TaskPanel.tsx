@@ -7,7 +7,7 @@ import { useData } from './data'
 import { Md } from './rich'
 import { BotAvatar, Dialog, ErrorLine, Icon, stamp, taskLine } from './ui'
 import { Preparing } from './ai-alive'
-import { useRp } from './rupiah'
+import { useRp, useSeesCost } from './rupiah'
 
 const STATUS_WORD: Record<string, string> = {
   todo: 'Belum mulai',
@@ -133,6 +133,7 @@ function Edit({ t, onSaved, onCancel }: { t: TaskDetail; onSaved: (d: TaskDetail
 export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: string; edit: boolean; ask: Ask; onChanged: () => void; onClose: () => void }) {
   const { bots } = useData()
   const rp = useRp()
+  const seesCost = useSeesCost()
   const admin = useAdminMode()
   const [t, setT] = useState<TaskDetail | null>(null)
   const [error, setError] = useState('')
@@ -328,7 +329,7 @@ export default function TaskPanel({ id, edit, ask, onChanged, onClose }: { id: s
                   ))}
                   {t.runs.map((r) => (
                     <li key={r.id}>
-                      <span>Pengerjaan pegawai{r.cost ? ` · ${rp(r.cost.usd)}` : ''}</span>
+                      <span>Pengerjaan pegawai{seesCost && r.cost ? ` · ${rp(r.cost.usd)}` : ''}</span>
                       {admin && <span className="quiet small"> ({r.status} {r.id.slice(0, 8)})</span>}
                       <span className="quiet small num"> · {stamp(r.at)}</span>
                     </li>

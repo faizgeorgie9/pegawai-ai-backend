@@ -4,7 +4,7 @@ import { errText } from './bff'
 import { AiGlyph } from './ai-alive'
 import { ErrorLine, I, Icon } from './ui'
 import type { Bot, EstimateReason, LimitInfo } from './bff'
-import { useRp } from './rupiah'
+import { useRp, useSeesCost } from './rupiah'
 
 // Small shared page pieces. This module is imported by the first chunk (the page loader), so it stays
 // free of page-specific forms and model pickers; those live in ui-extra.tsx and load with their screen.
@@ -131,8 +131,7 @@ export function useLoad<T>(fn: () => Promise<T>) {
   return { ...s, retry: () => setN((x) => x + 1) }
 }
 
-// Usage. The BFF sends exact USD; every screen shows rupiah (one rate from /features) with the dollar amount as a
-// small note. A cost with unverified or missing prices is an estimate and is always labeled "perkiraan"; the
+// Usage. The platform team sees rupiah with the dollar amount as a small note, everyone else a percentage. A cost with unverified or missing prices is an estimate and is always labeled "perkiraan"; the
 // reasons are the hover text.
 const REASON: Record<EstimateReason['code'], (m: string) => string> = {
   unverified_price: (m) => `Harga ${m} belum diverifikasi dari halaman resmi penyedia.`,
@@ -151,33 +150,41 @@ export function Perkiraan({ reasons, why }: { reasons?: EstimateReason[]; why?: 
 
 const STATE_TEXT = { normal: 'Aman', warning: 'Hampir habis', exceeded: 'Batas tercapai' } as const
 
-// Spent / limit / remaining with the three states: normal, warning (>= 80%), exceeded (new tasks are refused).
-export function CostMeter({ u, reasons, plan }: { u: LimitInfo; reasons?: EstimateReason[]; plan?: string }) {
+// Used / remaining with the three states: normal, warning (>= 80%), exceeded (new tasks are refused).
+export function CostMeter({ u, reasons }: { u: LimitInfo; reasons?: EstimateReason[] }) {
   const rp = useRp()
+  const seesCost = useSeesCost()
   const pct = u.percent ?? 0
+  const note =
+    u.limit && u.state === 'exceeded'
+      ? 'Tugas baru ditolak sampai bulan depan atau paket dinaikkan.'
+      : [seesCost && u.remaining && `Sisa ${rp(u.remaining.usd)}.`, u.limit && u.state === 'warning' && 'Naikkan paket sebelum tugas mulai ditolak.'].filter(Boolean).join(' ')
   return (
     <div className="cost-meter" data-state={u.limit ? u.state : 'none'}>
       <div className="cost-head">
-        <span className="cost-spent num">{rp(u.cost.usd)}</span>
-        <small className="usd-note">{u.cost.label}</small>
-        <span className="quiet">{u.limit ? `dari ${rp(u.limit.usd)} bulan ini${plan ? ` (paket ${plan})` : ''}` : 'Tanpa batas biaya bulan ini.'}</span>
-        {u.basis === 'estimated' && <Perkiraan reasons={reasons} />}
+        {seesCost ? (
+          <>
+            <span className="cost-spent num">{rp(u.cost.usd)}</span>
+            <small className="usd-note">{u.cost.label}</small>
+            <span className="quiet">{u.limit ? `dari ${rp(u.limit.usd)} bulan ini` : 'Tanpa batas biaya bulan ini.'}</span>
+            {u.basis === 'estimated' && <Perkiraan reasons={reasons} />}
+          </>
+        ) : u.limit ? (
+          <>
+            <span className="cost-spent num">{pct}%</span>
+            <span className="quiet">terpakai bulan ini</span>
+          </>
+        ) : (
+          <span>Tanpa batas</span>
+        )}
         {u.limit && <span className={`pill ${u.state === 'normal' ? 'ok' : u.state === 'warning' ? 'warn' : 'bad'}`}>{STATE_TEXT[u.state]}</span>}
       </div>
       {u.limit && (
-        <span className="set-meter" role="img" aria-label={`${pct} persen dari batas biaya bulan ini`}>
+        <span className="set-meter" role="img" aria-label={`${pct} persen dari paket bulan ini`}>
           <span style={{ width: `${Math.min(100, pct)}%` }} />
         </span>
       )}
-      {u.limit && u.remaining && (
-        <small className="quiet">
-          {u.state === 'exceeded'
-            ? 'Tugas baru ditolak sampai bulan depan atau paket dinaikkan.'
-            : u.state === 'warning'
-              ? `Sisa ${rp(u.remaining.usd)}. Naikkan paket sebelum tugas mulai ditolak.`
-              : `Sisa ${rp(u.remaining.usd)}.`}
-        </small>
-      )}
+      {note && <small className="quiet">{note}</small>}
     </div>
   )
 }

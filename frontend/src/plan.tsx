@@ -5,7 +5,6 @@ import { useData } from './data'
 import { ErrorLine, nf } from './ui'
 import { Preparing } from './ai-alive'
 import { useLoad } from './ui-basic'
-import { useRp } from './rupiah'
 import { StaggerUl } from './stagger'
 import './plan.css'
 
@@ -259,30 +258,28 @@ function releaseText(r: { bots: { name: string }[]; groups: { name: string }[]; 
   return parts.join('; ') || 'tidak ada'
 }
 
-// A plain notice on Beranda and Paket when the month's allowance is nearly or fully spent. A plan with no
-// monthly limit never shows it.
-export function QuotaWarning({ u, plan }: { u: LimitInfo & { period_end?: string }; plan: string }) {
-  const rp = useRp()
+// A plain notice when the month's allowance is nearly or fully spent; below 80%, or on a plan without a monthly limit,
+// nothing shows. On Beranda it links to the details; an employee cannot open those, so they are told whom to ask.
+export function QuotaWarning({ u, on = 'paket' }: { u: LimitInfo & { period_end?: string }; on?: 'paket' | 'beranda' | 'staff' }) {
   if (!u.limit || (u.state !== 'warning' && u.state !== 'exceeded')) return null
-  const pct = u.percent ?? 0
-  if (u.state === 'exceeded') {
-    const until = u.period_end
-      ? new Date(u.period_end).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-      : 'bulan depan'
+  const until = u.period_end ? new Date(u.period_end).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : 'bulan depan'
+  const next =
+    on === 'staff' ? (
+      'Beri tahu pemilik usaha bila paket perlu dinaikkan.'
+    ) : on === 'beranda' ? (
+      <a href="#/pengaturan/paket">Lihat rincian</a>
+    ) : (
+      'Naikkan paket di bawah ini bila perlu.'
+    )
+  if (u.state === 'exceeded')
     return (
       <p className="problem-bar plan-quota" role="alert">
-        Jatah pemakaian bulan ini sudah habis. Pegawai AI bisa bekerja lagi mulai {until}, atau ajukan naik paket.
-        <a className="btn link" href="#/pengaturan/paket">
-          Ajukan naik paket
-        </a>
+        Pemakaian paket bulan ini sudah habis. Pegawai AI bisa bekerja lagi mulai {until}. {next}
       </p>
     )
-  }
   return (
     <p className="note-box plan-quota" role="status">
-      Pemakaian bulan ini sudah {pct}% dari jatah paket {plan}. Sisa {rp(u.remaining?.usd ?? '0')}; pekerjaan baru
-      bisa ditolak bila jatah habis.{' '}
-      <a href="#/pengaturan/paket">Ajukan naik paket</a>
+      Pemakaian paket sudah {u.percent ?? 0}%. Kalau habis, pegawai AI berhenti menerima pekerjaan baru sampai {until}. {next}
     </p>
   )
 }

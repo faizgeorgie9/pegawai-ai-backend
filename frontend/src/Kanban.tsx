@@ -9,7 +9,7 @@ import { BotAvatar, DOTS, Dialog, ErrorLine, Icon, taskLine } from './ui'
 import { Preparing } from './ai-alive'
 import { Empty } from './ui-basic'
 import { TabTrack } from './tabs'
-import { useRp } from './rupiah'
+import { useRp, useSeesCost } from './rupiah'
 import './pages.css'
 import './workspace.css'
 // No AI employee yet: one sentence and the way forward instead of an empty picker (P1-06).
@@ -99,6 +99,7 @@ function useNarrow() {
 
 function Card({ c, ask, act, open, grab }: { c: TaskCard; ask: Ask; act: (f: () => Promise<unknown>) => Promise<void>; open: Open; grab: (id: string, el: HTMLElement) => void }) {
   const rp = useRp()
+  const seesCost = useSeesCost()
   const admin = useAdminMode()
   const [menu, setMenu] = useState(false)
   const [pos, setPos] = useState<{ top?: number | 'auto'; bottom?: number | 'auto'; right: number } | null>(null)
@@ -160,7 +161,7 @@ function Card({ c, ask, act, open, grab }: { c: TaskCard; ask: Ask; act: (f: () 
             {c.priority > 0 && <span className="pill warn cls">Penting</span>}
             {c.outcome && c.outcome !== 'ok' && <span className={`pill ${tone} cls`}>{c.outcome === 'failed' ? 'Gagal' : 'Dibatalkan'}</span>}
             {admin && c.status !== 'scheduled' && <span className="pill plain cls">{STATUS_ID[c.status] ?? 'Menunggu'}</span>}
-            {admin && c.cost && (
+            {seesCost && c.cost && (
               <span className="kc-cost num">
                 {rp(c.cost.usd)}
                 {c.estimated ? ' (perkiraan)' : ''}
