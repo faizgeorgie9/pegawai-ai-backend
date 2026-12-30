@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+
+const REMARK_PLUGINS = [remarkGfm]
 import { useData } from './data'
 import type { Attachment, Bot } from './bff'
 import { AttachmentList } from './attachments'
@@ -929,7 +931,7 @@ function OutputView({ o, meta }: { o: Output; meta: string }) {
         </header>
         <div className="rbody md">
           {o.text ? (
-            <Markdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+            <Markdown remarkPlugins={REMARK_PLUGINS} components={mdComponents}>
               {o.text}
             </Markdown>
           ) : (

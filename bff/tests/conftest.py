@@ -10,7 +10,7 @@ os.environ["JWT_SECRET"] = "uji-jwt-secret-0123456789abcdef0123456789abcdef"
 
 import pytest  # noqa: E402
 
-from bff import auth, bridge, cache, hermes  # noqa: E402
+from bff import auth, bridge, cache, hermes, versions  # noqa: E402
 
 TEST_USER = {
     "id": "default",
@@ -28,9 +28,13 @@ def clear_in_memory_caches():
     """Keep bounded TTL and key caches isolated across unit tests."""
     cache.clear_all()
     hermes._KEY_CACHE.clear()
+    versions._MODEL_MTIME_CACHE.clear()
+    versions._SOUL_MTIME_CACHE.clear()
     yield
     cache.clear_all()
     hermes._KEY_CACHE.clear()
+    versions._MODEL_MTIME_CACHE.clear()
+    versions._SOUL_MTIME_CACHE.clear()
 
 
 @pytest.fixture(autouse=True)

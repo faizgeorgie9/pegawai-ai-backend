@@ -1,5 +1,7 @@
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+
+const REMARK_PLUGINS = [remarkGfm]
 import { useMemo, useState } from 'react'
 import type { RunMeta } from './bff'
 import { diffWords } from './ResultCards'
@@ -66,7 +68,7 @@ export function CompareColumns({ cols, live }: { cols: Col[]; live: string }) {
                 ) : diff && i === 0 && canDiff ? (
                   <p className="cmp-text">{c.text || '(kosong)'}</p>
                 ) : (
-                  <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{c.text || '(kosong)'}</Markdown></div>
+                  <div className="md"><Markdown remarkPlugins={REMARK_PLUGINS}>{c.text || '(kosong)'}</Markdown></div>
                 ))}
               {(c.status === 'error' || c.status === 'stopped') && <p className="err-text">{c.status === 'stopped' ? 'Dihentikan.' : c.error || 'Pegawai AI belum berhasil menyelesaikan tugas ini.'}</p>}
             </div>

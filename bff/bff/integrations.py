@@ -7,13 +7,12 @@ import json as jsonlib
 import logging
 import re
 import secrets
-import time
 from email.message import EmailMessage
 from urllib.parse import quote
 
 import httpx
 
-from . import connections, db, kb
+from . import cache, connections, db, http_pool, kb
 from .errors import ApiError
 
 log = logging.getLogger("bff.integrations")
@@ -70,10 +69,9 @@ async def _request(user_id: str, provider: str, method: str, url: str, *, params
     """Call the provider as the user. The body is read up to `cap` bytes (r.content)."""
     name = connections.NAMES[provider]
     token = await connections.access_token(user_id, provider)
-    own = client is None
-    client = client or httpx.AsyncClient(timeout=30.0)
+    client = client or http_pool.get()
     try:
-        async with client.stream(method, url, params=params, json=json, content=content, headers={"Authorization": f"Bearer {token}", **(headers or {})}) as r:
+        async with client.stream(method, url, params=params, json=json, content=content, headers={"Authorization": f"Bearer {token}", **(headers or {})}, timeout=30.0) as r:
             body = bytearray()
             async for part in r.aiter_bytes():
                 body += part
@@ -84,9 +82,6 @@ async def _request(user_id: str, provider: str, method: str, url: str, *, params
         raise ApiError(504, f"{name} terlalu lama menjawab. Coba lagi.")
     except httpx.HTTPError:
         raise ApiError(502, f"{name} belum bisa dihubungi. Coba lagi sebentar.")
-    finally:
-        if own:
-            await client.aclose()
     if status == 401:
         await connections.mark_reconnect(user_id, provider)
         raise ApiError(409, connections.RECONNECT_MSG.format(name=name), needs="reconnect")
@@ -149,7 +144,7 @@ NEEDS_SCOPE_REASON = {
     "youtube": "Izin unggah video dibutuhkan agar agen bisa menyiapkan video untuk channel YouTube Anda.",
     "tiktok": "Izin unggah video dibutuhkan agar agen bisa menyiapkan video untuk akun TikTok Anda.",
 }
-_cache: dict[tuple, tuple[float, dict]] = {}  # shortcut: per process, lost on restart; fine for a 60 s cache
+_cache = cache.TTLCache(max_entries=256, default_ttl=60.0)
 
 
 async def check(user_id: str, provider: str) -> dict:
@@ -173,13 +168,13 @@ async def list_checked(user_id: str, fresh: bool = False) -> list[dict]:
         if c["status"] != "connected":
             return
         key = (user_id, c["provider"], str(c["connected_at"]))  # a new consent changes connected_at, so it is checked again
-        hit = _cache.get(key)
-        if hit and not fresh and time.monotonic() - hit[0] < CHECK_TTL:
-            res = hit[1]
+        hit = None if fresh else _cache.get(key)
+        if hit is not None:
+            res = hit
         else:
             res = await check(user_id, c["provider"])
             if res.get("needs") != "retry":  # a timeout is not a verdict: ask again next time
-                _cache[key] = (time.monotonic(), res)
+                _cache.set(key, res, ttl=CHECK_TTL)
         if not res["ok"]:
             c["status"] = "reconnect" if res.get("revoked") else "broken"
             c["reason"], c["needs"] = res["reason"], res["needs"]

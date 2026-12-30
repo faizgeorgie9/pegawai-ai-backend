@@ -29,7 +29,7 @@ def r2_env(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "INSTAGRAM_APP_SECRET", "ig-sec-456")
     monkeypatch.setattr(config, "CANVA_CLIENT_ID", "canva-cid-123")
     monkeypatch.setattr(config, "CANVA_CLIENT_SECRET", "canva-sec-456")
-    monkeypatch.setattr(integrations, "_cache", {})
+    integrations._cache.clear()
 
     state = {
         "oauth_states": {},

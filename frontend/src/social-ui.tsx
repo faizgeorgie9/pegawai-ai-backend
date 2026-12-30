@@ -572,7 +572,10 @@ export function SocialPostList() {
   const publishing = items.some((p) => p.status === 'publishing')
   useEffect(() => {
     if (!publishing) return
-    const t = window.setInterval(() => setNonce((n) => n + 1), 5000)
+    const t = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      setNonce((n) => n + 1)
+    }, 5000)
     return () => window.clearInterval(t)
   }, [publishing])
 

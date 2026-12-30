@@ -669,12 +669,30 @@ async def search(user_id: str, text: str, limit: int = CONTEXT_CHUNKS, bot_id: s
 
 async def attached(user_id: str, ids: list[str]) -> list[dict]:
     """The first chunks (about ATTACHED_CHARS) of each ready item the user attached to this message."""
+    if not ids:
+        return []
+    rows = await db.q(
+        """
+        SELECT item_id, name, source, category, pos, text
+        FROM (
+            SELECT i.id AS item_id, i.name, i.source, i.category, c.pos, c.text,
+                   ROW_NUMBER() OVER (PARTITION BY i.id ORDER BY c.pos) AS rn
+            FROM kb_chunks c
+            JOIN kb_items i ON i.id = c.item_id
+            WHERE i.id = ANY(%s::uuid[]) AND i.user_id = %s AND i.status = 'ready'
+        ) t
+        WHERE rn <= 6
+        ORDER BY item_id, pos
+        """,
+        ids, user_id,
+    )
+    by_item: dict[str, list[dict]] = {}
+    for r in rows:
+        by_item.setdefault(str(r["item_id"]), []).append(r)
     out = []
     for iid in ids:
-        rows = await db.q("select i.id as item_id, i.name, i.source, i.category, c.pos, c.text from kb_chunks c join kb_items i on i.id = c.item_id "
-                          "where i.id = %s and i.user_id = %s and i.status = 'ready' order by c.pos limit 6", iid, user_id)
         used = 0
-        for r in rows:
+        for r in by_item.get(str(iid), ()):
             if used and used + len(r["text"]) > ATTACHED_CHARS:
                 break
             used += len(r["text"])

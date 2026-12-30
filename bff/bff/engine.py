@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from . import artifacts, config, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, versions
+from . import artifacts, cache, config, costs, cs_schema, db, hermes, kb, knowledge, plan_requests, settings, versions
 from .errors import ApiError
 from .redact import redact
 
@@ -118,14 +118,28 @@ def run_view(row: dict) -> dict:
 
 # ---------- quota ----------
 
+_PLAN_CACHE = cache.TTLCache(max_entries=256, default_ttl=60.0)
+
+
+def invalidate_plan(user_id: str | None = None) -> None:
+    if user_id is None:
+        _PLAN_CACHE.clear()
+    else:
+        _PLAN_CACHE.invalidate(user_id)
+
+
 async def get_plan(user_id: str) -> dict:
     """The plan that applies here: the workspace's plan for the workspace's tenant account, else the account's own.
     Callers pass the request's tenant id (see main.require_user), so every member is measured against one plan."""
+    hit = _PLAN_CACHE.get(user_id)
+    if hit is not None:
+        return dict(hit)
     row = await db.q1("select p.* from users u left join workspaces w on w.id = u.workspace_id "
                       "join plans p on p.id = coalesce(w.plan_id, u.plan_id) where u.id = %s", user_id)
     if not row:
         raise ApiError(404, "Pengguna tidak ditemukan")
-    return row
+    _PLAN_CACHE.set(user_id, row)
+    return dict(row)
 
 
 async def tokens_month(user_id: str) -> int:

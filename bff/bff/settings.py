@@ -8,7 +8,7 @@ import time
 
 from ruamel.yaml import YAML
 
-from . import db, hermes
+from . import cache, db, hermes
 from .errors import ApiError
 
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
@@ -84,9 +84,23 @@ def clean_settings(body: dict) -> dict:
     return out
 
 
+_SETTINGS_CACHE = cache.TTLCache(max_entries=256, default_ttl=60.0)
+
+
+def invalidate_settings_cache(user_id: str | None = None) -> None:
+    if user_id is None:
+        _SETTINGS_CACHE.clear()
+        return
+    _SETTINGS_CACHE.invalidate_matching(lambda k: isinstance(k, tuple) and len(k) == 2 and (k[0] == user_id or k[1] == user_id))
+
+
 async def get(user_id: str, actor: str | None = None) -> dict:
     """The business settings of tenant `user_id`, with the notification choices of the signed-in person `actor`."""
     actor = actor or user_id
+    cache_key = (user_id, actor)
+    hit = _SETTINGS_CACHE.get(cache_key)
+    if hit is not None:
+        return {**hit, "notify": dict(hit["notify"])}
     rows = {r["user_id"]: r["data"] or {} for r in await db.q("select user_id, data from settings where user_id = any(%s)", [user_id, actor])}
     data = rows.get(user_id, {})
     out = {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS},
@@ -99,6 +113,7 @@ async def get(user_id: str, actor: str | None = None) -> dict:
             "from users left join workspaces w on w.id = users.workspace_id where users.id = %s", user_id)
         if (owner or {}).get("name"):
             out["company_name"] = owner["name"]
+    _SETTINGS_CACHE.set(cache_key, {**out, "notify": dict(out["notify"])})
     return out
 
 
@@ -115,6 +130,9 @@ async def patch(user_id: str, body: dict, actor: str, admin: bool) -> dict:
     for who, data in saves:
         await db.ex("insert into settings (user_id, data) values (%s, %s) on conflict (user_id) do update "
                     "set data = settings.data || excluded.data, updated_at = now()", who, json.dumps(data))
+    invalidate_settings_cache(user_id)
+    if actor != user_id:
+        invalidate_settings_cache(actor)
     return await get(user_id, actor)
 
 
@@ -125,7 +143,7 @@ async def run_params(bot_id: str) -> dict:
 
 # ---------- model catalog ----------
 
-_cache: dict[tuple[str, str], dict] = {}
+_cache = cache.TTLCache(max_entries=128, default_ttl=300.0)
 _CRED_TO_HERMES_SLUGS: dict[str, tuple[str, ...]] = {
     "gemini": ("gemini", "google"),
     "opencode-zen": ("opencode-zen", "opencode"),
@@ -137,9 +155,9 @@ def invalidate_model_cache(user_id: str | None = None, bot_id: str | None = None
     if user_id is None:
         _cache.clear()
         return
-    for k in list(_cache):
-        if k[0] == user_id and (bot_id is None or k[1] == bot_id):
-            _cache.pop(k, None)
+    _cache.invalidate_matching(
+        lambda k: isinstance(k, tuple) and len(k) == 2 and k[0] == user_id and (bot_id is None or k[1] == bot_id)
+    )
 
 
 async def catalog(user_id: str, bot_id: str | None = None) -> dict:
@@ -163,8 +181,8 @@ async def catalog(user_id: str, bot_id: str | None = None) -> dict:
     target_bot_id = bot["id"]
     cache_key = (user_id, target_bot_id)
     cached = _cache.get(cache_key)
-    if cached and time.monotonic() - cached["at"] < 300:
-        return cached["data"]
+    if cached is not None:
+        return cached
 
     r = await hermes.call(target_bot_id, "GET", "/api/model/options", timeout=30)
     connected_slugs: set[str] = set()
@@ -195,16 +213,17 @@ async def catalog(user_id: str, bot_id: str | None = None) -> dict:
     # With no employee of its own there is no profile default to report: "Bawaan" stays unspecific and the plan's
     # own default_model (models_catalog) is what the first hire starts from. `install_default` names the model the
     # installation itself is configured with either way, so the curated list can offer it as the honest default.
+    effort = None if anchored else await asyncio.to_thread(profile_effort, target_bot_id)
     data = {
         "default": (
             {"model": None, "provider": None, "reasoning_effort": None}
             if anchored
-            else {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": profile_effort(target_bot_id)}
+            else {"model": d.get("model"), "provider": d.get("provider"), "reasoning_effort": effort}
         ),
         "install_default": {"model": d.get("model"), "provider": d.get("provider")},
         "providers": provs,
     }
-    _cache[cache_key] = {"at": time.monotonic(), "data": data}
+    _cache.set(cache_key, data)
     return data
 
 

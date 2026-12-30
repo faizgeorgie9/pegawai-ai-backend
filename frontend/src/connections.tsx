@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppLogo } from './app-logos'
 import { createPortal } from 'react-dom'
 import { api, canWhatsApp, errText } from './bff'
@@ -464,7 +464,7 @@ export function AppsPage() {
     setBusy(null)
   }
 
-  const by = new Map<string, Connection>((conns.data ?? []).map((c) => [c.provider, c]))
+  const by = useMemo(() => new Map<string, Connection>((conns.data ?? []).map((c) => [c.provider, c])), [conns.data])
   const term = q.trim().toLowerCase()
   const hit = (name: string, text: string, category: string) => (!term || `${name} ${text}`.toLowerCase().includes(term)) && (!only || only === category)
 

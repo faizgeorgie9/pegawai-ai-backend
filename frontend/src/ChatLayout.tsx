@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIsAdmin } from './adminMode'
 import { api, errText, isAbort } from './bff'
 import type { Bot, Session } from './bff'
 import Chat from './Chat'
 import { useData } from './data'
-import GroupChat from './Group'
+const GroupChat = lazy(() => import('./Group'))
 import { botPath, go, groupPath } from './router'
 import { BotAvatar, CLOSE, DOTS, ErrorLine, I, Icon, PENCIL, PLUS, TRASH, ago, botColor, roleLabel, teamLabel } from './ui'
 import { Preparing } from './ai-alive'
@@ -130,8 +130,11 @@ export function ChatLayout({ botId, sid }: { botId?: string; sid?: string }) {
   const [open, setOpen] = useState(false)
   const [whoOpen, setWhoOpen] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
-  const teams = bots.reduce<Record<string, Bot[]>>((acc, b) => ((acc[b.team] ??= []).push(b), acc), {})
-  for (const list of Object.values(teams)) list.sort((a, b) => Number(isLead(b)) - Number(isLead(a))) // stable: the rest keep their order
+  const teams = useMemo(() => {
+    const grouped = bots.reduce<Record<string, Bot[]>>((acc, b) => ((acc[b.team] ??= []).push(b), acc), {})
+    for (const list of Object.values(grouped)) list.sort((a, b) => Number(isLead(b)) - Number(isLead(a))) // stable: the rest keep their order
+    return grouped
+  }, [bots])
 
   useEffect(() => {
     setOpen(false)
@@ -376,7 +379,9 @@ export function GroupLayout({ groupId }: { groupId?: string }) {
 
       <div className="rail-main">
         {gid ? (
-          <GroupChat key={gid} id={gid} onRail={() => setOpen(true)} />
+          <Suspense fallback={<Preparing what="grup" min={240} />}>
+            <GroupChat key={gid} id={gid} onRail={() => setOpen(true)} />
+          </Suspense>
         ) : loadState !== 'ok' ? (
           <PageState what="Grup" loadState={loadState} error={error} reload={reload} />
         ) : canTeam ? (

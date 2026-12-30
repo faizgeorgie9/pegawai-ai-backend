@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, errText } from './bff'
 import type { Schedule, TaskAction, TaskBoard, TaskCard, TaskColumnId } from './bff'
 import { useAdminMode, useIsAdmin } from './adminMode'
-import { useData } from './data'
+import { readBoard, useData } from './data'
+import { forgetReads, peekRead } from './session-cache'
 import TaskPanel from './TaskPanel'
 import type { Ask } from './TaskPanel'
 import { BotAvatar, DOTS, Dialog, ErrorLine, Icon, taskLine } from './ui'
@@ -573,9 +574,24 @@ export default function Kanban() {
       const mine = ++epoch.current
       if (!quiet) setState((s) => (s === 'ok' ? s : 'loading'))
       api.schedules().then(setRec, () => undefined) // the list of Tugas berulang is a side note: the board loads without it
-      api.tasksBoard({ agent, group, archived }).then(
+      const defaultBoard = !agent && !group && !archived
+      let fresh = false
+      // The board Beranda already read paints at once; the request below still brings tasks added since.
+      if (!quiet && defaultBoard)
+        void peekRead<TaskBoard>('tasks-board')?.then(
+          (b) => {
+            if (fresh || mine !== epoch.current) return
+            setBoard(b)
+            setState('ok')
+          },
+          () => undefined,
+        )
+      if (defaultBoard) forgetReads('tasks-board')
+      const req = defaultBoard ? readBoard() : api.tasksBoard({ agent, group, archived })
+      req.then(
         (b) => {
           if (mine !== epoch.current) return
+          fresh = true
           setBoard(b)
           setState('ok')
         },
@@ -622,7 +638,10 @@ export default function Kanban() {
   const busy = runs.length > 0 || board?.columns.some((c) => c.id === 'running' && c.total > 0)
   useEffect(() => {
     if (!busy) return
-    const id = window.setInterval(() => load(true), 8000)
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      load(true)
+    }, 8000)
     return () => window.clearInterval(id)
   }, [busy, load])
 

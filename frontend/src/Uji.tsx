@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+
+const REMARK_PLUGINS = [remarkGfm]
 import { api, errText } from './bff'
 import type { EvalInput, Evaluation, EvalSummary, RunCtx, RunMeta, Sequence } from './bff'
 import { CompareColumns, Versions, metaValue } from './Compare'
@@ -251,7 +253,10 @@ function UjiPage() {
   const seqId = seq?.id
   useEffect(() => {
     if (!seqId || !seqActive) return
-    const t = window.setInterval(() => void api.sequence(seqId).then((q) => setSeq((cur) => (cur?.id === seqId ? q : cur)), () => {}), 1500)
+    const t = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      void api.sequence(seqId).then((q) => setSeq((cur) => (cur?.id === seqId ? q : cur)), () => {})
+    }, 1500)
     return () => window.clearInterval(t)
   }, [seqId, seqActive])
 
@@ -471,7 +476,7 @@ function UjiPage() {
                       <>
                         <article className="rcard">
                           <header><b>Hasil aktual</b>{t.result.validation?.status === 'invalid' && <span className="pill bad">Tidak lolos validasi v2.1</span>}</header>
-                          <div className="rbody md"><Markdown remarkPlugins={[remarkGfm]}>{t.text || '(kosong)'}</Markdown></div>
+                          <div className="rbody md"><Markdown remarkPlugins={REMARK_PLUGINS}>{t.text || '(kosong)'}</Markdown></div>
                         </article>
                         <Provenance refs={t.result.refs} workflow={sc.group} />
                       </>
